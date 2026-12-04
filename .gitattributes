@@ -1,0 +1,10 @@
+# Fichiers copiés tels quels sur le serveur Linux : toujours en fins de ligne LF, même sous Windows.
+*.sh text eol=lf
+deploy/** text eol=lf
+tools/hooks/* text eol=lf
+# Pages HTML de l'interface : toujours en LF, sinon un build sous Windows (autocrlf) rend web/dist/index.html en CRLF et le CI (Linux) le voit modifié (#319).
+web/index.html text eol=lf
+web/dist/index.html text eol=lf
+# Manifeste de l'application : copié tel quel par Vite dans web/dist, donc toujours en LF lui aussi (#616).
+web/public/manifest.webmanifest text eol=lf
+web/dist/manifest.webmanifest text eol=lf

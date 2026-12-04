@@ -1,0 +1,326 @@
+[
+ {
+  "id": "/53e6f2bc-f026-43f3-b002-fd68cb97b9b5/GrassCutter.GrassCutter:PersistentLevel.AD_Bank_Floor_C_UAID_4C82A94038F6E31903_1198996769",
+  "name": "POP_Essai_Sol_0",
+  "type": "prop",
+  "class": "AD_Bank_Floor_C",
+  "hidden": false,
+  "bounds": {
+   "center": [
+    -3.0517578125e-05,
+    -60044.000007629395,
+    -8.0
+   ],
+   "extent": [
+    256.0,
+    255.99999237060547,
+    8.0
+   ]
+  },
+  "transform": {
+   "location": [
+    0.0,
+    -60300.0,
+    -8.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    -0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  }
+ },
+ {
+  "id": "/53e6f2bc-f026-43f3-b002-fd68cb97b9b5/GrassCutter.GrassCutter:PersistentLevel.AD_Bank_Floor_C_UAID_4C82A94038F6E31903_1199002770",
+  "name": "POP_Essai_Sol_1",
+  "type": "prop",
+  "class": "AD_Bank_Floor_C",
+  "hidden": false,
+  "bounds": {
+   "center": [
+    511.9999694824219,
+    -60044.000007629395,
+    -8.0
+   ],
+   "extent": [
+    256.0,
+    255.99999237060547,
+    8.0
+   ]
+  },
+  "transform": {
+   "location": [
+    512.0,
+    -60300.0,
+    -8.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    -0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  }
+ },
+ {
+  "id": "/53e6f2bc-f026-43f3-b002-fd68cb97b9b5/GrassCutter.GrassCutter:PersistentLevel.AD_Bank_Wall_C_UAID_4C82A94038F6E31903_1199006771",
+  "name": "POP_Essai_Mur",
+  "type": "prop",
+  "class": "AD_Bank_Wall_C",
+  "hidden": false,
+  "bounds": {
+   "center": [
+    400.0,
+    -59688.0,
+    192.0
+   ],
+   "extent": [
+    256.0,
+    12.0,
+    192.0
+   ]
+  },
+  "transform": {
+   "location": [
+    400.0,
+    -59688.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    -0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  }
+ },
+ {
+  "id": "/53e6f2bc-f026-43f3-b002-fd68cb97b9b5/GrassCutter.GrassCutter:PersistentLevel.CP_ArtDeco_Table_01_C_UAID_4C82A94038F6E31903_1199017772",
+  "name": "POP_Essai_Table",
+  "type": "prop",
+  "class": "CP_ArtDeco_Table_01_C",
+  "hidden": false,
+  "bounds": {
+   "center": [
+    200.0,
+    -60150.0,
+    38.910762786865234
+   ],
+   "extent": [
+    75.14982604980469,
+    37.51454162597656,
+    38.91080093383789
+   ]
+  },
+  "transform": {
+   "location": [
+    200.0,
+    -60150.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    -0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  }
+ },
+ {
+  "id": "/53e6f2bc-f026-43f3-b002-fd68cb97b9b5/GrassCutter.GrassCutter:PersistentLevel.CP_ArtDeco_Computer_Chair_01_C_UAID_4C82A94038F6E31903_1199024773",
+  "name": "POP_Essai_Chaise",
+  "type": "prop",
+  "class": "CP_ArtDeco_Computer_Chair_01_C",
+  "hidden": false,
+  "bounds": {
+   "center": [
+    419.97496604919434,
+    -60147.016317367554,
+    62.31795120239258
+   ],
+   "extent": [
+    47.778160095214844,
+    45.834373474121094,
+    62.483219146728516
+   ]
+  },
+  "transform": {
+   "location": [
+    420.0,
+    -60150.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    -0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  }
+ },
+ {
+  "id": "/53e6f2bc-f026-43f3-b002-fd68cb97b9b5/GrassCutter.GrassCutter:PersistentLevel.BP_Outdoor_SmallPottedPlant_A_C_UAID_4C82A94038F6E31903_1199027774",
+  "name": "POP_Essai_Plante",
+  "type": "prop",
+  "class": "BP_Outdoor_SmallPottedPlant_A_C",
+  "hidden": false,
+  "bounds": {
+   "center": [
+    646.8293695449829,
+    -60202.09060096741,
+    180.5456657409668
+   ],
+   "extent": [
+    28.449996948242188,
+    25.440401077270508,
+    40.654239654541016
+   ]
+  },
+  "transform": {
+   "location": [
+    650.0,
+    -60200.0,
+    140.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    -0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  }
+ },
+ {
+  "id": "/53e6f2bc-f026-43f3-b002-fd68cb97b9b5/GrassCutter.GrassCutter:PersistentLevel.CP_ArtDeco_Office_Cabinet_01_C_UAID_4C82A94038F6E31903_1199033775",
+  "name": "POP_Essai_Armoire",
+  "type": "prop",
+  "class": "CP_ArtDeco_Office_Cabinet_01_C",
+  "hidden": false,
+  "bounds": {
+   "center": [
+    650.0000057220459,
+    -59780.0,
+    34.456153869628906
+   ],
+   "extent": [
+    27.056928634643555,
+    27.225004196166992,
+    34.486907958984375
+   ]
+  },
+  "transform": {
+   "location": [
+    650.0,
+    -59780.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    -0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  }
+ },
+ {
+  "id": "/53e6f2bc-f026-43f3-b002-fd68cb97b9b5/GrassCutter.GrassCutter:PersistentLevel.AD_Bank_Stair_F_Rail_C_UAID_4C82A94038F6E31903_1199044776",
+  "name": "POP_Essai_Escalier",
+  "type": "prop",
+  "class": "AD_Bank_Stair_F_Rail_C",
+  "hidden": false,
+  "bounds": {
+   "center": [
+    -156.00112915039057,
+    -59878.00016784668,
+    239.7899932861328
+   ],
+   "extent": [
+    256.0012512207032,
+    131.2012481689453,
+    247.79002380371094
+   ]
+  },
+  "transform": {
+   "location": [
+    100.0,
+    -59750.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    90.00000000000001,
+    -0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  }
+ },
+ {
+  "id": "/53e6f2bc-f026-43f3-b002-fd68cb97b9b5/GrassCutter.GrassCutter:PersistentLevel.BP_JunglePlants_FernPlant_A_C_UAID_4C82A94038F6E31903_1199047777",
+  "name": "POP_Essai_Fougere",
+  "type": "prop",
+  "class": "BP_JunglePlants_FernPlant_A_C",
+  "hidden": false,
+  "bounds": {
+   "center": [
+    -156.9946899414062,
+    -59893.925411224365,
+    168.35576629638672
+   ],
+   "extent": [
+    111.4730453491211,
+    132.6040382385254,
+    73.29044342041016
+   ]
+  },
+  "transform": {
+   "location": [
+    -156.00112915039057,
+    -59878.00016784668,
+    100.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    -0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  }
+ }
+]

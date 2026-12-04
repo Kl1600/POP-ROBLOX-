@@ -1,0 +1,641 @@
+<!-- https://pop-uefn.com/docs/fr/bienvenue -->
+# Bienvenue dans la documentation de POP
+
+POP Forge est l'espace de travail des créateurs de maps Fortnite (UEFN) et de leurs studios, sur votre PC. Cette documentation s'adresse **aux humains** qui utilisent POP et **aux IA** qui travaillent avec eux : elle explique comment tout marche et comment résoudre les problèmes.
+
+## Ce que fait POP
+
+- **Organiser une map** : tâches d'une heure avec leurs dépendances, planning et objectifs, avis de faisabilité de la date de sortie.
+- **Créer** : pages de documentation de la map et tableau blanc en direct.
+- **Construire dans UEFN** : POP Forge relie POP au vrai projet UEFN sur votre PC ; vos IA voient et modifient le niveau, chaque action est journalisée et annulable.
+- **Publier** : préparation Discover, vérifications, playtests, puis suivi de la map en ligne.
+- **Rémunérer** : estimation des revenus de la map, vrai montant d'Epic, part de chacun calculée selon vos règles (POP ne fait aucun virement).
+- **Léo**, l'assistant intégré, répond aux questions et fait des actions simples (« crée une tâche pour demain »).
+
+## Par où commencer
+
+| Vous êtes… | Lisez |
+|---|---|
+| Nouveau sur POP | [Démarrer avec POP](/docs/fr/demarrer) |
+| En train de brancher Claude, ChatGPT, Codex ou Cursor | [Connecter une IA](/docs/fr/connecter-une-ia) |
+| Une IA connectée à POP | [Guide pour les IA](/docs/fr/guide-ia) |
+| Sur le PC où tourne UEFN | [Installer et relier POP Forge](/docs/fr/forge) |
+| Face à un problème | [Dépannage](/docs/fr/depannage) |
+
+## Pour les IA
+
+Chaque page existe en Markdown brut : ajoutez `.md` sous `/doc/` (par exemple `/doc/fr/guide-ia.md`). La liste de toutes les pages est dans [/llms.txt](/llms.txt) et le texte complet dans [/llms-full.txt](/llms-full.txt).
+
+> **Bon à savoir** : POP Forge tourne sur le PC Windows où UEFN est ouvert. Le site sert au compte, à l'abonnement et à sa résiliation, au téléchargement de POP Forge et à cette documentation.
+
+---
+
+<!-- https://pop-uefn.com/docs/fr/demarrer -->
+# Démarrer avec POP
+
+Cette page vous guide de la création du compte à votre première tâche.
+
+## 1. Créer votre compte
+
+Créez votre compte sur [pop-uefn.com](https://pop-uefn.com). POP Forge est **gratuit pour une map**, sans limite de durée et sans carte. Pour plus de maps, un seul abonnement :
+
+| Offre | Prix | Contenu |
+|---|---|---|
+| Gratuit | 0 € | tout POP Forge sur une map |
+| Forge Pro | 24,99 € par mois | maps illimitées, Analyse et l'onglet Discover |
+
+## 2. Choisir : seul ou en studio
+
+- **Seul** : vos maps perso sont dans « Mes maps (seul) » du sélecteur de map (en haut à gauche).
+- **En équipe** : créez un studio depuis le sélecteur de map, puis invitez vos coéquipiers (Équipe → Membres et rôles → Inviter ; le lien est valable 7 jours).
+
+Une map perso peut passer en studio plus tard, avec tout son contenu (Équipe → « Seul ou en équipe »).
+
+### Les rôles d'un studio
+
+| Rôle | Ce qu'il peut faire |
+|---|---|
+| Propriétaire | tout, y compris la rémunération |
+| Admin | membres, intégrations, gains |
+| Membre | pages, tableaux, tâches, planning |
+| Freelance | ses tâches, pages et tableaux |
+| Invité | lecture seule et commentaires |
+
+## 3. Créer votre première map
+
+Dans le sélecteur de map : « Nouvelle map perso » ou « Nouvelle map dans un studio ». Le **Générateur de projet** (sélecteur de map, ou Planifier) découpe la map en tâches d'une heure avec leurs dépendances.
+
+## 4. Les onglets d'une map
+
+- **Dashboard** : où en est la map, ce qui bloque, quoi faire aujourd'hui.
+- **Planifier** : calendrier des objectifs, des tâches et des dates Fortnite ; équipe et faisabilité.
+- **Tâches** : Kanban (À faire, En cours, Bloqué, Fait) et graphe des dépendances. Une tâche ne peut passer « En cours » que lorsque celles dont elle dépend sont faites.
+- **Pages** : la documentation de la map (tapez `/` pour insérer un bloc, `@Prénom` pour mentionner).
+- **Tableau blanc** : post-it, formes, flèches ; votez puis transformez les post-it en tâches.
+- **Lancer et suivre** : Discover, vérifications, playtests, jour J.
+- **Rémunérer** : estimation des revenus, vrai montant importé, part de chacun.
+
+À la première visite de chaque onglet, un didacticiel en présente les parties (Paramètres → Affichage → « Revoir les didacticiels » pour le relancer).
+
+## 5. Aller plus loin
+
+- Branchez votre IA : [Connecter une IA](/docs/fr/connecter-une-ia).
+- Reliez UEFN : [Installer et relier POP Forge](/docs/fr/forge).
+- Demandez à **Léo** (bouton rond en bas à droite) : « liste les tâches en retard », « crée une tâche Spawn pour vendredi », « ouvre le planning ».
+
+## Raccourcis utiles
+
+| Raccourci | Action |
+|---|---|
+| Ctrl+K (Cmd+K) | recherche partout (tâches, pages, tableaux, membres, actions) |
+| Ctrl+Z | annuler sur le tableau blanc |
+| Ctrl+0 | tout voir sur le tableau blanc |
+| Échap | fermer une fenêtre |
+
+---
+
+<!-- https://pop-uefn.com/docs/fr/connecter-une-ia -->
+# Connecter une IA
+
+Votre IA (Claude, ChatGPT, Codex, Gemini, Cursor, VS Code…) se connecte à POP par le protocole **MCP**. Une fois connectée, elle lit et modifie les tâches, les pages, les tableaux et, avec POP Forge, le vrai projet UEFN.
+
+> L'IA de POP (Léo, le moteur de planification) reste locale et gratuite. Une IA externe est **votre** IA, que vous choisissez de connecter : rien dans POP n'en dépend.
+
+## L'adresse à utiliser
+
+```
+https://pop-uefn.com/mcp
+```
+
+Une seule adresse pour toutes les IA (MCP en HTTP, avec repli SSE pour les anciens clients).
+
+## Connexion en 3 étapes (recommandé)
+
+1. Dans POP : **Paramètres → IA connectées**, puis choisissez votre IA.
+2. Ajoutez l'adresse de POP dans votre IA comme connecteur ou serveur MCP (pour Cursor et VS Code, un bouton l'installe en un clic).
+3. Une page POP s'ouvre : choisissez **Peut modifier** ou **Lecture seule**, puis **Autoriser**.
+
+Aucune clé à copier. La liste des IA connectées (Paramètres → IA connectées) permet de révoquer une IA à tout moment.
+
+## Avec une clé API (IA sans connexion automatique)
+
+Pour une IA qui ne propose pas de se connecter elle-même, créez une clé dans **Paramètres → IA connectées** et donnez-la dans l'en-tête `Authorization: Bearer <clé>`. Exemple pour Cursor (`~/.cursor/mcp.json`) :
+
+```json
+{
+  "mcpServers": {
+    "pop": {
+      "url": "https://pop-uefn.com/mcp",
+      "headers": { "Authorization": "Bearer VOTRE_CLÉ" }
+    }
+  }
+}
+```
+
+> Ne mettez jamais une clé dans un fichier partagé, une issue ou un dépôt Git.
+
+## Lecture seule ou modifications
+
+- **Lecture seule** : l'IA lit tout mais ne change rien.
+- **Peut modifier** : l'IA crée et met à jour les tâches, les pages, les tableaux et pilote UEFN. Chaque action est notée « IA » dans l'historique et peut être annulée. Une suppression demandée par une IA attend la validation d'un humain, sauf si un admin du studio a activé « Les IA peuvent supprimer seules ».
+
+## Premier test
+
+Demandez à votre IA :
+
+> « Liste mes maps avec list_maps, choisis la map de travail avec use_map, puis prends la tâche suivante avec next_task et dis-moi ce qu'il faut faire. »
+
+Si l'IA doit travailler dans UEFN, POP Forge doit être ouvert sur le PC (voir [POP Forge](/docs/fr/forge)). La méthode complète pour l'IA est dans le [Guide pour les IA](/docs/fr/guide-ia).
+
+---
+
+<!-- https://pop-uefn.com/docs/fr/guide-ia -->
+# Guide pour les IA
+
+Cette page s'adresse aux IA connectées à POP par MCP (Claude, ChatGPT, Codex, Gemini, Cursor…). Elle décrit la méthode de travail attendue, les règles à respecter et les outils disponibles. Les humains peuvent la lire pour comprendre ce que fait leur IA.
+
+## La méthode, étape par étape
+
+1. **Choisir la map** : `list_maps`, puis `use_map` (POP garde la map choisie pour la suite).
+2. **Lire les règles du studio** : `list_skills`, puis `get_skill` pour la méthode de POP et les consignes propres au studio.
+3. **Prendre une tâche** : `next_task` donne la tâche conseillée ; `claim_task` (ou `set_task_status` « en cours ») la prend. Une tâche qui attend d'autres tâches ne peut pas passer en cours : le message explique ce qu'elle attend.
+4. **Noter la progression** : `save_progress` à chaque étape et avant de s'arrêter, pour qu'une autre IA ou un humain puisse reprendre.
+5. **Terminer la tâche** :
+   - tâche UEFN : `lore_checkin` avec une description qui commence par `#numéro` (« #12 spawn des joueurs posé »). Le check-in Lore passe la tâche en « Fait » tout seul. Sans check-in, elle reste en cours, même si vous dites qu'elle est finie ;
+   - autre tâche : `set_task_status` « done » avec une note.
+6. **Fin de séance** : quand votre humain valide que le travail est fini, appelez `end_session`.
+
+Entre deux actions, lisez les messages de votre humain avec `read_messages` (il peut vous écrire depuis POP Forge) et répondez avec `send_message`. Pour une question bloquante, `ask_user` pose la question et `get_answer` lit la réponse.
+
+## Les règles à respecter
+
+- **Tout est journalisé et annulable** : chaque action UEFN est notée ; `undo_action` l'annule.
+- **Suppressions** : une suppression demandée par une IA attend la validation d'un humain, sauf si un admin du studio a activé « Les IA peuvent supprimer seules » (elle reste alors journalisée et restaurable).
+- **Lore** : ne touchez jamais un fichier ou un acteur verrouillé dans Lore par quelqu'un d'autre.
+- **Pas d'archivage Lore ni d'action irréversible** sur le projet d'un humain sans son accord explicite.
+- **Lecture seule** : si votre accès est en lecture seule, vous pouvez tout lire mais rien modifier ; demandez à votre humain de passer l'accès en « Peut modifier ».
+- **Tâches d'une heure** : découpez le travail en tâches d'environ une heure, liées par leurs dépendances.
+
+## Les outils, par usage
+
+| Usage | Outils |
+|---|---|
+| Maps | `list_maps`, `use_map`, `create_map`, `read_other_map` |
+| Tâches | `list_tasks`, `get_task`, `next_task`, `create_task`, `claim_task`, `set_task_status`, `comment_task`, `assign_task`, `release_task`, `set_task_deps`, `set_task_lot`, `save_progress` |
+| Plan et objectifs | `plan_tasks`, `get_plan`, `edit_plan`, `list_milestones`, `add_milestone`, `get_feasibility`, `list_scenarios`, `propose_scenario` |
+| Pages et tableaux | `list_pages`, `read_page`, `write_page`, `list_boards`, `get_board`, `create_board`, `upsert_board_objects`, `delete_board_objects` |
+| Équipe et échanges | `list_agents`, `read_messages`, `send_message`, `ask_user`, `get_answer`, `end_session` |
+| Méthode | `list_skills`, `get_skill`, `propose_lesson`, `forge_help` |
+| État d'UEFN | `uefn_status`, `check_level`, `capture_island`, `get_island_settings`, `set_island_settings` |
+| Acteurs | `list_actors`, `get_actor`, `update_actors`, `duplicate_actors`, `delete_actors`, `scatter_props`, `place_mesh`, `blockout` |
+| Appareils | `search_devices`, `place_device`, `device_graph`, `list_device_configs`, `save_device_config`, `apply_device_config`, `place_configured_device` |
+| Verse | `list_verse_files`, `read_verse_file`, `write_verse_file`, `compile_verse`, `create_widget`, `search_library`, `get_library_module` |
+| Session de test | `start_session`, `stop_session`, `session_output`, `push_to_session` |
+| Fichiers et miniature | `import_asset`, `blender_build`, `get_thumbnail_kit`, `compose_thumbnail`, `submit_thumbnail` |
+| Enregistrer | `save_level`, `lore_checkin`, `undo_action` |
+
+Les outils UEFN ne marchent que si POP Forge est ouvert sur le PC de l'humain, avec UEFN et son serveur MCP démarrés. `uefn_status` le vérifie ; en cas de problème, `forge_help` donne le diagnostic et la solution.
+
+## Quand quelque chose ne marche pas
+
+1. Lancez `uefn_status` (relais, UEFN, projet relié) ou `forge_help` avec la question.
+2. Consultez la page [Dépannage](/docs/fr/depannage).
+3. Si le problème vient de l'humain (POP Forge fermé, UEFN arrêté, accès en lecture seule), dites-lui exactement quoi faire plutôt que de réessayer en boucle.
+
+---
+
+<!-- https://pop-uefn.com/docs/fr/forge -->
+# Installer et relier POP Forge
+
+POP Forge est l'application de bureau de POP. Elle contient le **relais** qui relie le site POP au projet UEFN ouvert sur votre PC : vos IA voient alors le vrai niveau (acteurs, appareils, Verse) et peuvent le modifier, avec chaque action journalisée et annulable.
+
+> POP Forge est gratuit pour une map ; l'abonnement Forge Pro donne les maps illimitées. UEFN n'existe que sur Windows : POP Forge s'installe sur le PC Windows où UEFN est ouvert. Le site sert au compte, à l'abonnement et à sa résiliation, au téléchargement de POP Forge et à cette documentation.
+
+## Pourquoi un relais ?
+
+Le serveur MCP d'UEFN n'écoute que sur votre PC (`http://127.0.0.1:8000/mcp`) et refuse les demandes venant d'un site en ligne. Le site POP ne peut donc pas parler directement à UEFN : POP Forge fait le lien depuis votre PC.
+
+## Installer
+
+1. Téléchargez POP Forge depuis [pop-uefn.com/forge](https://pop-uefn.com/forge) (ou « Installer Forge » en bas de la barre latérale de POP).
+2. Installez-le, ouvrez-le et connectez-vous avec votre compte POP.
+3. POP Forge se met à jour tout seul quand une nouvelle version sort.
+
+## Préparer UEFN
+
+Dans UEFN, une fois le projet ouvert :
+
+1. Dans les paramètres du projet, activez **UEFN MCP Toolsets** et **Enable Project Python Scripts**, puis redémarrez UEFN.
+2. **Édition → Préférences de l'éditeur → Agentic Workflows → Model Context Protocol → Start Server**. Le démarrage automatique du serveur est actif par défaut ; s'il a été désactivé, POP Forge propose de le réactiver.
+
+L'assistant de l'Accueil de POP Forge vérifie chacun de ces points et dit quoi faire.
+
+## Relier une map à son projet UEFN
+
+1. Dans POP Forge, onglet **Accueil** : chaque map du site a son bouton **Relier**.
+2. POP Forge propose le projet ouvert dans UEFN et ceux trouvés dans Documents ; « Parcourir… » pour un autre dossier.
+3. Une map n'est reliée qu'à un projet à la fois.
+
+Laissez POP Forge ouvert pendant que vous ou vos IA travaillez : le badge en haut passe à **Relais en ligne**.
+
+## Diagnostic
+
+**POP Forge → Réglages → Diagnostic** vérifie le relais, UEFN, son serveur MCP et le projet relié. Gardez le résultat pour l'envoyer au support si besoin. Une IA connectée peut obtenir le même diagnostic avec l'outil `forge_help`.
+
+## Ouvrir une tâche dans POP Forge
+
+Dans le détail d'une tâche, **Ouvrir dans Forge** ouvre directement la map (et la tâche) dans l'application. Si rien ne s'ouvre, POP Forge n'est peut-être pas installé sur ce PC.
+
+---
+
+<!-- https://pop-uefn.com/docs/fr/depannage -->
+# Dépannage
+
+Les problèmes les plus fréquents et leur solution. Une IA connectée peut aussi utiliser `forge_help` (diagnostic de POP Forge et d'UEFN) et `uefn_status`.
+
+## POP Forge et UEFN
+
+### Le relais est hors ligne
+Le relais est hors ligne quand POP Forge n'est pas lancé, ou qu'UEFN ou son serveur MCP n'est pas démarré.
+1. Vérifiez que POP Forge est ouvert sur le PC.
+2. Dans UEFN : **Édition → Préférences de l'éditeur → Agentic Workflows → Model Context Protocol → Start Server**.
+3. Toujours rien : **POP Forge → Réglages → Diagnostic**, et gardez le résultat.
+
+### POP Forge dit que le relais est à mettre à jour
+POP Forge se met à jour tout seul : fermez-le et rouvrez-le. Sinon, réinstallez-le depuis [pop-uefn.com/forge](https://pop-uefn.com/forge).
+
+### Aucun projet UEFN relié
+Dans POP Forge, onglet **Accueil**, cliquez sur **Relier** à côté de la map et choisissez le projet. Voir [Installer et relier POP Forge](/docs/fr/forge).
+
+### Les scripts Python ou les outils UEFN sont refusés
+Dans les paramètres du projet UEFN, activez **Enable Project Python Scripts** et **UEFN MCP Toolsets**, puis redémarrez UEFN. L'assistant de l'Accueil de POP Forge indique le réglage qui manque.
+
+### Une erreur de compilation Verse indique une mauvaise ligne
+Le compilateur d'UEFN compte les lignes et les colonnes **à partir de 0** : ajoutez 1 pour retrouver la ligne dans l'éditeur.
+
+### Une suppression d'acteurs n'est pas annulable avec Ctrl+Z dans UEFN
+C'est un comportement d'UEFN : une suppression faite par script n'entre pas dans son historique. POP garde une copie avant chaque suppression : annulez-la depuis l'historique de POP (ou `undo_action` pour une IA).
+
+### Un agent ne répond plus
+Un agent qui ne donne plus de nouvelles depuis plus de 30 minutes est signalé. Regardez sa dernière progression (`save_progress`), puis relancez-le ou libérez sa tâche pour qu'un autre la reprenne.
+
+## Tâches
+
+### Je ne peux pas commencer une tâche
+Une tâche ne passe « En cours » que lorsque toutes les tâches dont elle dépend sont faites. Ouvrez-la : la section des dépendances montre ce qu'elle attend.
+
+### Une tâche UEFN reste « En cours » alors qu'elle est finie
+Une tâche UEFN se ferme par un **check-in Lore** dont la description commence par `#numéro`. Sans check-in, elle reste en cours.
+
+## IA connectées
+
+### Mon IA ne peut rien modifier
+Son accès est en lecture seule. Dans **Paramètres → IA connectées**, reconnectez-la en choisissant **Peut modifier**.
+
+### Mon IA ne trouve pas POP
+Vérifiez l'adresse `https://pop-uefn.com/mcp`, puis refaites les 3 étapes de [Connecter une IA](/docs/fr/connecter-une-ia). Une clé API révoquée ne marche plus : créez-en une nouvelle.
+
+### Une suppression demandée par l'IA ne se fait pas
+Elle attend la validation d'un humain. Un admin du studio peut activer « Les IA peuvent supprimer seules » (la suppression reste journalisée et restaurable).
+
+## Compte
+
+### Mon compte est bloqué
+Après 5 mots de passe faux, le compte est bloqué 15 minutes. Attendez, ou utilisez « Mot de passe oublié » sur la page de connexion.
+
+### Déconnecter un appareil
+**Paramètres → Appareils connectés** : déconnectez l'appareil inconnu (ou tous les autres), puis changez votre mot de passe.
+
+## Rémunérer
+
+### Pas d'estimation des revenus
+Renseignez le code de l'île (Lancer et suivre → Discover). L'île doit être publique et visible dans Fortnite ; les chiffres sont mis à jour toutes les 3 heures.
+
+### L'estimation ne correspond pas au versement d'Epic
+C'est normal : c'est une estimation à partir des minutes jouées. Importez le vrai montant dans **Rémunérer → Import mensuel** : il remplace l'estimation, et les parts sont calculées sur le vrai montant uniquement.
+
+## Toujours bloqué ?
+
+Écrivez-nous sur le [Discord de POP](https://discord.gg/UVhrZKMUE) avec le résultat du diagnostic de POP Forge si le problème touche UEFN.
+
+---
+
+<!-- https://pop-uefn.com/docs/en/bienvenue -->
+# Welcome to the POP documentation
+
+POP Forge is the workspace for Fortnite (UEFN) map creators and their studios, on your PC. This documentation is for **humans** using POP and for **AIs** working with them: it explains how everything works and how to solve problems.
+
+## What POP does
+
+- **Organize a map**: one-hour tasks with their dependencies, schedule and milestones, a feasibility check of the release date.
+- **Create**: the map's documentation pages and a live whiteboard.
+- **Build in UEFN**: POP Forge links POP to the real UEFN project on your PC; your AIs see and edit the level, and every action is logged and can be undone.
+- **Publish**: Discover readiness, checks, playtests, then tracking the live map.
+- **Pay out**: an estimate of the map's earnings, Epic's actual amount, and everyone's share calculated from your rules (POP never moves money).
+- **Léo**, the built-in assistant, answers questions and does simple actions ("create a task for tomorrow").
+
+## Where to start
+
+| You are… | Read |
+|---|---|
+| New to POP | [Get started with POP](/docs/en/demarrer) |
+| Plugging in Claude, ChatGPT, Codex or Cursor | [Connect an AI](/docs/en/connecter-une-ia) |
+| An AI connected to POP | [Guide for AIs](/docs/en/guide-ia) |
+| On the PC where UEFN runs | [Install and link POP Forge](/docs/en/forge) |
+| Facing a problem | [Troubleshooting](/docs/en/depannage) |
+
+## For AIs
+
+Every page is available as raw Markdown: add `.md` under `/doc/` (for example `/doc/en/guide-ia.md`). The list of all pages is in [/llms.txt](/llms.txt) and the full text in [/llms-full.txt](/llms-full.txt).
+
+> **Good to know**: POP Forge runs on the Windows PC where UEFN is open. The website is for your account, your subscription and cancelling it, downloading POP Forge and this documentation.
+
+---
+
+<!-- https://pop-uefn.com/docs/en/demarrer -->
+# Get started with POP
+
+This page takes you from creating your account to your first task.
+
+## 1. Create your account
+
+Create your account at [pop-uefn.com](https://pop-uefn.com). POP Forge is **free for one map**, with no time limit and no card. For more maps, a single plan:
+
+| Plan | Price | Includes |
+|---|---|---|
+| Free | €0 | all of POP Forge on one map |
+| Forge Pro | €24.99 per month | unlimited maps, Analysis and the Discover tab |
+
+## 2. Choose: solo or studio
+
+- **Solo**: your personal maps are under "My maps (solo)" in the map selector (top left).
+- **Team**: create a studio from the map selector, then invite your teammates (Team → Members and roles → Invite; the link is valid for 7 days).
+
+A personal map can move into a studio later, with all its content (Team → "Solo or team").
+
+### Studio roles
+
+| Role | What they can do |
+|---|---|
+| Owner | everything, including payouts |
+| Admin | members, integrations, earnings |
+| Member | pages, boards, tasks, schedule |
+| Freelancer | their tasks, pages and boards |
+| Guest | read-only and comments |
+
+## 3. Create your first map
+
+In the map selector: "New personal map" or "New map in a studio". The **Project generator** (map selector, or Plan) splits the map into one-hour tasks with their dependencies.
+
+## 4. A map's tabs
+
+- **Dashboard**: where the map stands, what's blocking, what to do today.
+- **Plan**: calendar of milestones, tasks and Fortnite dates; team and feasibility.
+- **Tasks**: Kanban (To do, In progress, Blocked, Done) and the dependency graph. A task can only move to "In progress" once the tasks it depends on are done.
+- **Pages**: the map's documentation (type `/` to insert a block, `@Name` to mention someone).
+- **Whiteboard**: sticky notes, shapes, arrows; vote, then turn sticky notes into tasks.
+- **Launch and track**: Discover, checks, playtests, launch day.
+- **Pay out**: earnings estimate, imported actual amount, everyone's share.
+
+The first time you open each tab, a tutorial walks you through it (Settings → Display → "Show tutorials again" to replay them).
+
+## 5. Going further
+
+- Plug in your AI: [Connect an AI](/docs/en/connecter-une-ia).
+- Link UEFN: [Install and link POP Forge](/docs/en/forge).
+- Ask **Léo** (round button at the bottom right): "list the late tasks", "create a task Spawn for Friday", "open the planning".
+
+## Useful shortcuts
+
+| Shortcut | Action |
+|---|---|
+| Ctrl+K (Cmd+K) | search everything (tasks, pages, boards, members, actions) |
+| Ctrl+Z | undo on the whiteboard |
+| Ctrl+0 | fit everything on the whiteboard |
+| Esc | close a window |
+
+---
+
+<!-- https://pop-uefn.com/docs/en/connecter-une-ia -->
+# Connect an AI
+
+Your AI (Claude, ChatGPT, Codex, Gemini, Cursor, VS Code…) connects to POP through the **MCP** protocol. Once connected, it reads and edits tasks, pages, boards and, with POP Forge, the real UEFN project.
+
+> POP's own AI (Léo, the planning engine) stays local and free. An external AI is **your** AI, which you choose to connect: nothing in POP depends on it.
+
+## The address to use
+
+```
+https://pop-uefn.com/mcp
+```
+
+One address for every AI (MCP over HTTP, with an SSE fallback for older clients).
+
+## Connect in 3 steps (recommended)
+
+1. In POP: **Settings → Connected AIs**, then pick your AI.
+2. Add POP's address to your AI as a connector or MCP server (for Cursor and VS Code, a button installs it in one click).
+3. A POP page opens: choose **Can edit** or **Read-only**, then **Allow**.
+
+No key to copy. The list of connected AIs (Settings → Connected AIs) lets you revoke an AI at any time.
+
+## With an API key (AIs without automatic sign-in)
+
+For an AI that can't sign in by itself, create a key in **Settings → Connected AIs** and send it in the `Authorization: Bearer <key>` header. Example for Cursor (`~/.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "pop": {
+      "url": "https://pop-uefn.com/mcp",
+      "headers": { "Authorization": "Bearer YOUR_KEY" }
+    }
+  }
+}
+```
+
+> Never put a key in a shared file, an issue or a Git repository.
+
+## Read-only or edits
+
+- **Read-only**: the AI reads everything but changes nothing.
+- **Can edit**: the AI creates and updates tasks, pages and boards, and drives UEFN. Every action is marked "AI" in the history and can be undone. A deletion requested by an AI waits for a human to approve it, unless a studio admin turned on "AIs can delete on their own".
+
+## First test
+
+Ask your AI:
+
+> "List my maps with list_maps, pick the working map with use_map, then take the next task with next_task and tell me what needs doing."
+
+If the AI has to work in UEFN, POP Forge must be open on the PC (see [POP Forge](/docs/en/forge)). The full method for the AI is in the [Guide for AIs](/docs/en/guide-ia).
+
+---
+
+<!-- https://pop-uefn.com/docs/en/guide-ia -->
+# Guide for AIs
+
+This page is for AIs connected to POP over MCP (Claude, ChatGPT, Codex, Gemini, Cursor…). It describes the expected working method, the rules to follow and the available tools. Humans can read it to understand what their AI does.
+
+## The method, step by step
+
+1. **Pick the map**: `list_maps`, then `use_map` (POP remembers the chosen map).
+2. **Read the studio's rules**: `list_skills`, then `get_skill` for POP's method and the studio's own instructions.
+3. **Take a task**: `next_task` gives the recommended task; `claim_task` (or `set_task_status` "in progress") takes it. A task waiting on other tasks can't move to in progress: the message says what it's waiting for.
+4. **Record progress**: `save_progress` at each step and before stopping, so another AI or a human can pick up.
+5. **Finish the task**:
+   - UEFN task: `lore_checkin` with a description starting with `#number` ("#12 player spawn placed"). The Lore check-in moves the task to "Done" by itself. Without a check-in it stays in progress, even if you say it's done;
+   - other task: `set_task_status` "done" with a note.
+6. **End of session**: when your human confirms the work is done, call `end_session`.
+
+Between actions, read your human's messages with `read_messages` (they can write to you from POP Forge) and answer with `send_message`. For a blocking question, `ask_user` asks it and `get_answer` reads the reply.
+
+## The rules
+
+- **Everything is logged and can be undone**: every UEFN action is recorded; `undo_action` reverts it.
+- **Deletions**: a deletion requested by an AI waits for a human to approve it, unless a studio admin turned on "AIs can delete on their own" (it then stays logged and restorable).
+- **Lore**: never touch a file or actor locked in Lore by someone else.
+- **No Lore check-in or irreversible action** on a human's project without their explicit approval.
+- **Read-only**: if your access is read-only, you can read everything but change nothing; ask your human to switch access to "Can edit".
+- **One-hour tasks**: split work into tasks of about an hour, linked by their dependencies.
+
+## Tools by purpose
+
+| Purpose | Tools |
+|---|---|
+| Maps | `list_maps`, `use_map`, `create_map`, `read_other_map` |
+| Tasks | `list_tasks`, `get_task`, `next_task`, `create_task`, `claim_task`, `set_task_status`, `comment_task`, `assign_task`, `release_task`, `set_task_deps`, `set_task_lot`, `save_progress` |
+| Plan and milestones | `plan_tasks`, `get_plan`, `edit_plan`, `list_milestones`, `add_milestone`, `get_feasibility`, `list_scenarios`, `propose_scenario` |
+| Pages and boards | `list_pages`, `read_page`, `write_page`, `list_boards`, `get_board`, `create_board`, `upsert_board_objects`, `delete_board_objects` |
+| Team and messages | `list_agents`, `read_messages`, `send_message`, `ask_user`, `get_answer`, `end_session` |
+| Method | `list_skills`, `get_skill`, `propose_lesson`, `forge_help` |
+| UEFN state | `uefn_status`, `check_level`, `capture_island`, `get_island_settings`, `set_island_settings` |
+| Actors | `list_actors`, `get_actor`, `update_actors`, `duplicate_actors`, `delete_actors`, `scatter_props`, `place_mesh`, `blockout` |
+| Devices | `search_devices`, `place_device`, `device_graph`, `list_device_configs`, `save_device_config`, `apply_device_config`, `place_configured_device` |
+| Verse | `list_verse_files`, `read_verse_file`, `write_verse_file`, `compile_verse`, `create_widget`, `search_library`, `get_library_module` |
+| Test session | `start_session`, `stop_session`, `session_output`, `push_to_session` |
+| Files and thumbnail | `import_asset`, `blender_build`, `get_thumbnail_kit`, `compose_thumbnail`, `submit_thumbnail` |
+| Save | `save_level`, `lore_checkin`, `undo_action` |
+
+UEFN tools only work when POP Forge is open on the human's PC, with UEFN and its MCP server running. `uefn_status` checks this; if something's wrong, `forge_help` gives the diagnosis and the fix.
+
+## When something doesn't work
+
+1. Run `uefn_status` (relay, UEFN, linked project) or `forge_help` with the question.
+2. Check the [Troubleshooting](/docs/en/depannage) page.
+3. If the problem is on the human's side (POP Forge closed, UEFN stopped, read-only access), tell them exactly what to do rather than retrying in a loop.
+
+---
+
+<!-- https://pop-uefn.com/docs/en/forge -->
+# Install and link POP Forge
+
+POP Forge is POP's desktop app. It contains the **relay** that links the POP website to the UEFN project open on your PC: your AIs then see the real level (actors, devices, Verse) and can edit it, with every action logged and reversible.
+
+> POP Forge is free for one map; the Forge Pro subscription gives you unlimited maps. UEFN only exists on Windows: POP Forge installs on the Windows PC where UEFN is open. The website is for your account, your subscription and cancelling it, downloading POP Forge and this documentation.
+
+## Why a relay?
+
+UEFN's MCP server only listens on your PC (`http://127.0.0.1:8000/mcp`) and rejects requests coming from an online website. The POP website therefore can't talk to UEFN directly: POP Forge makes the link from your PC.
+
+## Install
+
+1. Download POP Forge from [pop-uefn.com/forge](https://pop-uefn.com/forge) (or "Install Forge" at the bottom of POP's sidebar).
+2. Install it, open it and sign in with your POP account.
+3. POP Forge updates itself when a new version comes out.
+
+## Prepare UEFN
+
+In UEFN, with the project open:
+
+1. In the project settings, turn on **UEFN MCP Toolsets** and **Enable Project Python Scripts**, then restart UEFN.
+2. **Edit → Editor Preferences → Agentic Workflows → Model Context Protocol → Start Server**. Automatic server start is on by default; if it was turned off, POP Forge offers to turn it back on.
+
+The assistant on POP Forge's Home screen checks each of these points and tells you what to do.
+
+## Link a map to its UEFN project
+
+1. In POP Forge, **Home** tab: each map from the website has a **Link** button.
+2. POP Forge suggests the project open in UEFN and those found in Documents; "Browse…" for another folder.
+3. A map is linked to one project at a time.
+
+Keep POP Forge open while you or your AIs work: the badge at the top switches to **Relay online**.
+
+## Diagnostics
+
+**POP Forge → Settings → Diagnostics** checks the relay, UEFN, its MCP server and the linked project. Keep the result to send to support if needed. A connected AI can get the same diagnosis with the `forge_help` tool.
+
+## Open a task in POP Forge
+
+In a task's details, **Open in Forge** opens the map (and the task) straight in the app. If nothing opens, POP Forge may not be installed on this PC.
+
+---
+
+<!-- https://pop-uefn.com/docs/en/depannage -->
+# Troubleshooting
+
+The most common problems and how to fix them. A connected AI can also use `forge_help` (POP Forge and UEFN diagnosis) and `uefn_status`.
+
+## POP Forge and UEFN
+
+### The relay is offline
+The relay is offline when POP Forge isn't running, or UEFN or its MCP server isn't started.
+1. Check that POP Forge is open on the PC.
+2. In UEFN: **Edit → Editor Preferences → Agentic Workflows → Model Context Protocol → Start Server**.
+3. Still nothing: **POP Forge → Settings → Diagnostics**, and keep the result.
+
+### POP Forge says the relay needs an update
+POP Forge updates itself: close it and open it again. Otherwise, reinstall it from [pop-uefn.com/forge](https://pop-uefn.com/forge).
+
+### No UEFN project linked
+In POP Forge, **Home** tab, click **Link** next to the map and choose the project. See [Install and link POP Forge](/docs/en/forge).
+
+### Python scripts or UEFN tools are refused
+In the UEFN project settings, turn on **Enable Project Python Scripts** and **UEFN MCP Toolsets**, then restart UEFN. The assistant on POP Forge's Home screen shows which setting is missing.
+
+### A Verse compile error points to the wrong line
+UEFN's compiler counts lines and columns **from 0**: add 1 to find the line in the editor.
+
+### An actor deletion can't be undone with Ctrl+Z in UEFN
+That's how UEFN behaves: a deletion made by script doesn't go into its history. POP keeps a copy before every deletion: undo it from POP's history (or `undo_action` for an AI).
+
+### An agent stopped responding
+An agent with no news for more than 30 minutes is flagged. Check its last progress (`save_progress`), then restart it or release its task so someone else can pick it up.
+
+## Tasks
+
+### I can't start a task
+A task only moves to "In progress" once all the tasks it depends on are done. Open it: the dependencies section shows what it's waiting for.
+
+### A UEFN task stays "In progress" although it's finished
+A UEFN task is closed by a **Lore check-in** whose description starts with `#number`. Without a check-in it stays in progress.
+
+## Connected AIs
+
+### My AI can't change anything
+Its access is read-only. In **Settings → Connected AIs**, reconnect it and choose **Can edit**.
+
+### My AI can't find POP
+Check the address `https://pop-uefn.com/mcp`, then redo the 3 steps of [Connect an AI](/docs/en/connecter-une-ia). A revoked API key no longer works: create a new one.
+
+### A deletion requested by the AI doesn't happen
+It's waiting for a human to approve it. A studio admin can turn on "AIs can delete on their own" (the deletion stays logged and restorable).
+
+## Account
+
+### My account is locked
+After 5 wrong passwords, the account is locked for 15 minutes. Wait, or use "Forgot password" on the sign-in page.
+
+### Sign out a device
+**Settings → Connected devices**: sign out the unknown device (or all the others), then change your password.
+
+## Pay out
+
+### No earnings estimate
+Enter the island code (Launch and track → Discover). The island must be public and discoverable in Fortnite; figures update every 3 hours.
+
+### The estimate doesn't match Epic's payout
+That's expected: it's an estimate based on minutes played. Import the actual amount in **Pay out → Monthly import**: it replaces the estimate, and shares are calculated on the actual amount only.
+
+## Still stuck?
+
+Write to us on the [POP Discord](https://discord.gg/UVhrZKMUE) with POP Forge's diagnostics result if the problem involves UEFN.

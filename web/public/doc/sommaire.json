@@ -1,0 +1,16 @@
+[
+  {"titre": {"fr": "Commencer", "en": "Getting started"}, "pages": [
+    {"slug": "bienvenue", "titre": {"fr": "Bienvenue", "en": "Welcome"}},
+    {"slug": "demarrer", "titre": {"fr": "Démarrer avec POP", "en": "Get started with POP"}}
+  ]},
+  {"titre": {"fr": "IA connectées", "en": "Connected AIs"}, "pages": [
+    {"slug": "connecter-une-ia", "titre": {"fr": "Connecter une IA", "en": "Connect an AI"}},
+    {"slug": "guide-ia", "titre": {"fr": "Guide pour les IA", "en": "Guide for AIs"}}
+  ]},
+  {"titre": {"fr": "POP Forge", "en": "POP Forge"}, "pages": [
+    {"slug": "forge", "titre": {"fr": "Installer et relier POP Forge", "en": "Install and link POP Forge"}}
+  ]},
+  {"titre": {"fr": "Aide", "en": "Help"}, "pages": [
+    {"slug": "depannage", "titre": {"fr": "Dépannage", "en": "Troubleshooting"}}
+  ]}
+]

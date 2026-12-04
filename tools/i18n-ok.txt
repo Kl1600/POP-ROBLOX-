@@ -1,0 +1,26 @@
+# Textes en français volontairement non traduits par tr() (tools/i18n.py) : une ligne par texte exact.
+# Prénom d'exemple du formulaire de la liste d'attente (traduit par la page d'accueil, langue par langue).
+Léa
+# Noms propres et termes identiques en anglais (marques, réglages d'UEFN, valeurs d'exemple).
+Claude Code
+Cursor
+Windsurf
+Gemini CLI
+Tycoon, box fight…
+Freelance
+Action
+Personal API token
+TikTok
+YouTube
+Enable Project Python Scripts
+Start Server
+Orange
+Arrow
+Serif
+Mono
+Markdown
+Lore / UEFN
+Discord
+Application ID
+Public Key
+GitHub

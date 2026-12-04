@@ -1,0 +1,58 @@
+/* Site connecté (#867, proposition B) : la barre latérale noire de POP Forge et le grand panneau du thème. */
+.esp-app .esp-brand{flex-direction:column;align-items:center;gap:3px}
+.esp-app .esp-brand img{height:40px}
+.esp-app .esp-brand small{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:rgb(163,163,163)}
+.esp-side .nav{display:flex;flex-direction:column;gap:2px}
+.esp-side .navsec{display:block}
+.esp-profil{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid rgb(46,46,46);border-radius:12px;color:#fff}
+.esp-profil .acct-av{flex:none}
+.esp-profil-txt{display:flex;flex-direction:column;min-width:0;flex:1;font-size:13px;line-height:1.3}
+.esp-profil-txt b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.esp-profil-txt span{color:rgb(150,150,150);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.esp-sortir{display:grid;place-items:center;width:32px;height:32px;flex:none;border:0;border-radius:8px;background:none;color:rgb(163,163,163);cursor:pointer}
+.esp-sortir:hover{background:rgb(26,26,26);color:#fff}
+
+.esp{max-width:1080px;padding:40px 48px 60px !important}
+.esp>*{margin-left:0 !important;margin-right:0 !important}
+.esp-fil{font-size:13px;color:var(--text2)}
+.esp-alerte{margin-top:16px}
+.esp-dl{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:28px;margin-top:20px;padding:32px;border-radius:20px;border:1px solid rgba(255,255,255,.08);background:#0B0B0C;color:#F5F5F4;overflow:hidden}
+.esp-trainee{position:absolute;right:-30px;top:-170px;width:120px;height:560px;transform:rotate(-38deg);background:linear-gradient(180deg,rgba(237,117,62,0),rgba(237,117,62,.7) 50%,rgba(237,117,62,0));filter:blur(28px);pointer-events:none}
+.esp-icone{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:88px;height:88px;flex:none;border-radius:22px;background:linear-gradient(160deg,#23242A,#121317);border:1px solid rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
+.esp-icone img{height:30px;width:auto}
+.esp-icone small{font-size:8px;letter-spacing:.2em;text-transform:uppercase;color:#EF8D46}
+.esp-dl-txt{position:relative;flex:1;min-width:240px}
+.esp-bonjour{margin:0 0 6px;font-size:14px;color:rgba(245,245,244,.6)}
+.esp-dl-txt h1{margin:0;font-size:32px;letter-spacing:-.02em;font-weight:700;color:#F5F5F4}
+.esp-dl-txt>p:last-child{margin:8px 0 0;font-size:15px;color:rgba(245,245,244,.65)}
+.esp-btn{position:relative;display:inline-flex;align-items:center;gap:10px;padding:14px 24px;border-radius:12px;background:#ED753E;color:#0B0B0C !important;font-weight:700;font-size:16px;text-decoration:none;transition:transform .15s,background .15s}
+.esp-btn:hover{background:#EF8D46;transform:translateY(-1px)}
+.esp-intro{margin:18px 0 0;max-width:760px;font-size:15px;line-height:1.6;color:var(--text2)}
+.esp-h2{margin:40px 0 16px;font-size:20px;font-weight:600}
+.esp-grille{display:grid;gap:14px}
+.esp-grille.trois{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.esp-grille.deux{grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-top:14px}
+.esp-carte{display:flex;flex-direction:column;gap:8px;padding:22px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+.esp-carte.doux{background:var(--hover)}
+.esp-carte>b{font-size:16px}
+.esp-carte>span{font-size:14px;line-height:1.55;color:var(--text2)}
+.esp-carte ul,.esp-carte ol{margin:2px 0 0;padding-left:18px;font-size:14px;line-height:1.75;color:var(--text2)}
+.esp-rond{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--text);color:var(--bg) !important;font-size:13px;font-weight:700;margin-bottom:4px}
+.esp-note{margin:22px 0 0}
+@media (max-width:760px){
+  .esp{padding:24px 16px 40px !important}
+  .esp-dl{padding:24px}
+  .esp-btn{width:100%;justify-content:center;box-sizing:border-box}
+  .esp-side .navsec{display:none}
+  .esp-app .esp-brand img{height:auto !important;max-width:100%;width:40px}
+  .esp-app .esp-brand small{display:none}
+  .esp-dl{gap:18px}
+  .esp-dl-txt{min-width:0;flex-basis:100%}
+  .esp-dl-txt h1{font-size:24px}
+  .esp-icone{width:64px;height:64px;border-radius:16px}
+}
+/* Sous-onglets de l'administration (#988), sous « Administration » dans la barre latérale. */
+.esp-side .esp-sous{display:flex;flex-direction:column;gap:1px;margin:2px 0 6px 21px;padding-left:12px;border-left:1px solid rgba(255,255,255,.1)}
+.esp-side .esp-sous a{display:block;padding:6px 10px;border-radius:8px;font-size:13.5px;color:rgba(255,255,255,.55);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.esp-side .esp-sous a:hover{color:#fff;background:rgba(255,255,255,.05)}
+.esp-side .esp-sous a.on{color:#fff;background:rgba(255,255,255,.08)}

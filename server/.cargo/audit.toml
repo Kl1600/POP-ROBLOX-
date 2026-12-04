@@ -1,0 +1,5 @@
+# Exceptions de `cargo audit` pour le serveur. Chaque ligne dit pourquoi et jusqu'à quand.
+# Aucune aujourd'hui : sqlx 0.9 apporte SQLite 3.54 (RUSTSEC-2026-0459 corrigée) et `rsa` n'est plus dans
+# Cargo.lock (RUSTSEC-2023-0071 sans objet) (#28).
+[advisories]
+ignore = []

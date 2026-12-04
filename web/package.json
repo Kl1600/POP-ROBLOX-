@@ -1,0 +1,40 @@
+{
+  "name": "pop-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/geist-mono": "^5.3.0",
+    "@fontsource/plus-jakarta-sans": "^5.3.0",
+    "@lobehub/icons-static-svg": "^1.106.0",
+    "@tabler/icons-react": "^3.53.0",
+    "@types/qrcode": "^1.5.6",
+    "@types/three": "^0.181.0",
+    "flag-icons": "^7.6.0",
+    "lib0": "^0.2.120",
+    "lucide-react": "^0.460.0",
+    "marked": "^14.1.4",
+    "monaco-editor": "^0.52.0",
+    "qrcode": "^1.5.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^7.18.5",
+    "simple-icons": "^16.38.1",
+    "three": "^0.181.2",
+    "y-monaco": "^0.1.6",
+    "y-protocols": "^1.0.7",
+    "yjs": "^13.6.33"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11"
+  }
+}

@@ -1,0 +1,458 @@
+[
+ {
+  "kit": "Ancients",
+  "title": "Temple ancien",
+  "mood": "Pierre verdie et moussue, motifs en losange : ruines, jungle, aventure.",
+  "keywords": [
+   "pierre",
+   "mousse",
+   "ruines",
+   "jungle",
+   "temple",
+   "aventure",
+   "antique",
+   "exploration",
+   "tropical",
+   "végétation"
+  ],
+  "palette": [
+   "#6f7b7e",
+   "#a49d93",
+   "#4f5a57"
+  ],
+  "images": [
+   "/kits/Ancients-34.jpg",
+   "/kits/Ancients-face.jpg"
+  ]
+ },
+ {
+  "kit": "ArtDeco_Bank",
+  "title": "Banque Art déco",
+  "mood": "Pierre sombre, portes vitrées et intérieurs chics : braquage, casino, hôtel des années 30.",
+  "keywords": [
+   "pierre",
+   "art déco",
+   "années 30",
+   "banque",
+   "braquage",
+   "casino",
+   "hôtel",
+   "luxe",
+   "chic",
+   "intérieur",
+   "ville"
+  ],
+  "palette": [
+   "#534e64",
+   "#8d7b75",
+   "#aaa7a6",
+   "#342f45"
+  ],
+  "images": [
+   "/kits/ArtDeco_Bank-34.jpg",
+   "/kits/ArtDeco_Bank-face.jpg"
+  ]
+ },
+ {
+  "kit": "Brimstone",
+  "title": "Forteresse de pierre",
+  "mood": "Pierre grise taillée et arcades : prison, donjon, citadelle.",
+  "keywords": [
+   "pierre",
+   "forteresse",
+   "prison",
+   "donjon",
+   "citadelle",
+   "médiéval",
+   "sombre",
+   "château",
+   "arcades"
+  ],
+  "palette": [
+   "#8b8392",
+   "#a79ca3",
+   "#7a6b79",
+   "#58495c"
+  ],
+  "images": [
+   "/kits/Brimstone-34.jpg",
+   "/kits/Brimstone-face.jpg"
+  ]
+ },
+ {
+  "kit": "BurntTires",
+  "title": "Charpente métallique",
+  "mood": "Poutres rouges croisées : chantier, entrepôt, zone industrielle.",
+  "keywords": [
+   "métal",
+   "acier",
+   "industriel",
+   "chantier",
+   "entrepôt",
+   "usine",
+   "poutres",
+   "moderne"
+  ],
+  "palette": [
+   "#b8848a",
+   "#574059",
+   "#966c75"
+  ],
+  "images": [
+   "/kits/BurntTires-34.jpg",
+   "/kits/BurntTires-face.jpg"
+  ]
+ },
+ {
+  "kit": "Estate",
+  "title": "Manoir clair",
+  "mood": "Murs blancs, boiseries et sols de terre cuite : villa, maison de maître.",
+  "keywords": [
+   "villa",
+   "manoir",
+   "maison",
+   "terre cuite",
+   "méditerranéen",
+   "ensoleillé",
+   "chaud",
+   "désert",
+   "enduit",
+   "bois",
+   "luxe"
+  ],
+  "palette": [
+   "#7f717b",
+   "#e1d8de",
+   "#c28474",
+   "#614957",
+   "#c2b7bf"
+  ],
+  "images": [
+   "/kits/Estate-34.jpg",
+   "/kits/Estate-face.jpg"
+  ]
+ },
+ {
+  "kit": "GenericSet",
+  "title": "Villa résidentielle",
+  "mood": "Murs crépis clairs, sols de terre cuite : quartier pavillonnaire, ville moderne.",
+  "keywords": [
+   "villa",
+   "maison",
+   "pavillon",
+   "quartier",
+   "ville",
+   "moderne",
+   "enduit",
+   "terre cuite",
+   "résidentiel"
+  ],
+  "palette": [
+   "#aea0ac",
+   "#e3dde2",
+   "#5d3c52",
+   "#996a68"
+  ],
+  "images": [
+   "/kits/GenericSet-34.jpg",
+   "/kits/GenericSet-face.jpg"
+  ]
+ },
+ {
+  "kit": "GrandStation",
+  "title": "Gare vitrée",
+  "mood": "Verrières, cadres blancs et sol orangé : gare, centre commercial, terminal.",
+  "keywords": [
+   "verre",
+   "gare",
+   "centre commercial",
+   "terminal",
+   "aéroport",
+   "moderne",
+   "ville",
+   "métal"
+  ],
+  "palette": [
+   "#e1735e",
+   "#c0bac3",
+   "#e7e0e4",
+   "#57495a",
+   "#a1959a"
+  ],
+  "images": [
+   "/kits/GrandStation-34.jpg",
+   "/kits/GrandStation-face.jpg"
+  ]
+ },
+ {
+  "kit": "GrayBox",
+  "title": "Volumes gris",
+  "mood": "Murs unis gris, sans décor : prototype, arène d'entraînement, style épuré.",
+  "keywords": [
+   "gris",
+   "prototype",
+   "entraînement",
+   "arène",
+   "épuré",
+   "minimaliste",
+   "neutre",
+   "compétitif"
+  ],
+  "palette": [
+   "#857b8c",
+   "#776671",
+   "#614f5f"
+  ],
+  "images": [
+   "/kits/GrayBox-34.jpg",
+   "/kits/GrayBox-face.jpg"
+  ]
+ },
+ {
+  "kit": "HLOD_City",
+  "title": "Immeubles de ville",
+  "mood": "Façades d'immeubles à étages (styles Brick, Deco, Sand) : rue, centre-ville, décor de fond.",
+  "keywords": [
+   "ville",
+   "immeuble",
+   "rue",
+   "centre-ville",
+   "brique",
+   "urbain",
+   "moderne",
+   "décor de fond"
+  ],
+  "palette": [
+   "#e1d9db",
+   "#cbc2c6",
+   "#afacb6"
+  ],
+  "images": [
+   "/kits/HLOD_City-34.jpg",
+   "/kits/HLOD_City-face.jpg"
+  ]
+ },
+ {
+  "kit": "LightCastle",
+  "title": "Château clair",
+  "mood": "Pierre claire en moellons et portes ornées : château, fief médiéval.",
+  "keywords": [
+   "pierre",
+   "château",
+   "médiéval",
+   "fief",
+   "fantaisie",
+   "royaume",
+   "rempart"
+  ],
+  "palette": [
+   "#c8b8bc",
+   "#948288",
+   "#b99c97",
+   "#5d5267"
+  ],
+  "images": [
+   "/kits/LightCastle-34.jpg",
+   "/kits/LightCastle-face.jpg"
+  ]
+ },
+ {
+  "kit": "Oak",
+  "title": "Fortin de pierre",
+  "mood": "Panneaux de pierre grise et bois : bunker, avant-poste, abri.",
+  "keywords": [
+   "pierre",
+   "bois",
+   "bunker",
+   "avant-poste",
+   "abri",
+   "militaire",
+   "fortin",
+   "survie"
+  ],
+  "palette": [
+   "#7e7c8a",
+   "#685967",
+   "#c0a9a3"
+  ],
+  "images": [
+   "/kits/Oak-34.jpg",
+   "/kits/Oak-face.jpg"
+  ]
+ },
+ {
+  "kit": "PrincessCastle",
+  "title": "Château de princesse",
+  "mood": "Blanc et rose, liserés turquoise : conte, château enchanté, fête.",
+  "keywords": [
+   "château",
+   "conte",
+   "princesse",
+   "enchanté",
+   "fête",
+   "rose",
+   "fantaisie",
+   "coloré",
+   "enfant"
+  ],
+  "palette": [
+   "#eae0e6",
+   "#b0a6b7",
+   "#c1c5cf"
+  ],
+  "images": [
+   "/kits/PrincessCastle-34.jpg",
+   "/kits/PrincessCastle-face.jpg"
+  ]
+ },
+ {
+  "kit": "Quarry",
+  "title": "Échafaudage de bois",
+  "mood": "Treillis de poutres en bois : carrière, mine, chantier.",
+  "keywords": [
+   "bois",
+   "échafaudage",
+   "carrière",
+   "mine",
+   "chantier",
+   "poutres",
+   "désert",
+   "canyon"
+  ],
+  "palette": [
+   "#a77c78",
+   "#876265",
+   "#4a3a4c"
+  ],
+  "images": [
+   "/kits/Quarry-34.jpg",
+   "/kits/Quarry-face.jpg"
+  ]
+ },
+ {
+  "kit": "RealityFortress",
+  "title": "Forteresse de planches",
+  "mood": "Planches grises horizontales : fort de bois, camp, village fortifié.",
+  "keywords": [
+   "bois",
+   "planches",
+   "fort",
+   "camp",
+   "village",
+   "palissade",
+   "survie",
+   "médiéval"
+  ],
+  "palette": [
+   "#b0a9b8",
+   "#705d6a",
+   "#96858c"
+  ],
+  "images": [
+   "/kits/RealityFortress-34.jpg",
+   "/kits/RealityFortress-face.jpg"
+  ]
+ },
+ {
+  "kit": "SharkBait",
+  "title": "Ossature de poutres",
+  "mood": "Cadres de bois ouverts : cabanes de pêcheurs, port, construction en cours.",
+  "keywords": [
+   "bois",
+   "cabane",
+   "pêcheur",
+   "port",
+   "plage",
+   "ponton",
+   "tropical",
+   "île"
+  ],
+  "palette": [
+   "#8e879c",
+   "#95787e",
+   "#6c5d6f"
+  ],
+  "images": [
+   "/kits/SharkBait-34.jpg",
+   "/kits/SharkBait-face.jpg"
+  ]
+ },
+ {
+  "kit": "SunGold",
+  "title": "Palais crème",
+  "mood": "Murs crème et boiseries claires : palais, temple ensoleillé, désert.",
+  "keywords": [
+   "désert",
+   "oasis",
+   "palais",
+   "temple",
+   "ensoleillé",
+   "sable",
+   "crème",
+   "oriental",
+   "chaud",
+   "antique"
+  ],
+  "palette": [
+   "#ebe4e7",
+   "#a09092",
+   "#cec4c9",
+   "#7d7079"
+  ],
+  "images": [
+   "/kits/SunGold-34.jpg",
+   "/kits/SunGold-face.jpg"
+  ]
+ },
+ {
+  "kit": "Vaults",
+  "title": "Coffres industriels",
+  "mood": "Briques grises avec lueur orangée au pied : coffre-fort, base secrète, usine.",
+  "keywords": [
+   "brique",
+   "industriel",
+   "coffre-fort",
+   "base secrète",
+   "usine",
+   "laboratoire",
+   "sombre",
+   "espion"
+  ],
+  "palette": [
+   "#b6a8b1",
+   "#926d7b",
+   "#6b4758"
+  ],
+  "images": [
+   "/kits/Vaults-34.jpg",
+   "/kits/Vaults-face.jpg"
+  ]
+ },
+ {
+  "kit": "Village",
+  "title": "Palissade de bois",
+  "mood": "Murs et clôtures en planches brunes : village, ferme, western.",
+  "keywords": [
+   "bois",
+   "village",
+   "ferme",
+   "western",
+   "palissade",
+   "campagne",
+   "clôture",
+   "désert",
+   "far west"
+  ],
+  "palette": [
+   "#91716b",
+   "#7e5d57",
+   "#49444f",
+   "#ac857c",
+   "#322d3e"
+  ],
+  "images": [
+   "/kits/Village-34.jpg",
+   "/kits/Village-face.jpg"
+  ]
+ }
+]

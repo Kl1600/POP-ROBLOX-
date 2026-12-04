@@ -1,0 +1,632 @@
+[
+ {
+  "kit": "ArtDeco_Bank",
+  "role": "mur",
+  "style": "",
+  "class": "/Game/Creative/Sets/ArtDeco_Bank/BuildingPieces/AD_Bank_Wall.AD_Bank_Wall_C"
+ },
+ {
+  "kit": "ArtDeco_Bank",
+  "role": "mur-porte",
+  "style": "",
+  "class": "/Game/Creative/Sets/ArtDeco_Bank/BuildingPieces/AD_Bank_DoorWall_01.AD_Bank_DoorWall_01_C"
+ },
+ {
+  "kit": "ArtDeco_Bank",
+  "role": "porte",
+  "style": "",
+  "class": "/Game/Creative/Sets/ArtDeco_Bank/BuildingPieces/AD_Bank_DoubleDoor_Main_01.AD_Bank_DoubleDoor_Main_01_C"
+ },
+ {
+  "kit": "ArtDeco_Bank",
+  "role": "fenetre",
+  "style": "",
+  "class": "/Game/Creative/Sets/ArtDeco_Bank/BuildingPieces/AD_Window_01.AD_Window_01_C"
+ },
+ {
+  "kit": "ArtDeco_Bank",
+  "role": "sol",
+  "style": "",
+  "class": "/Game/Creative/Sets/ArtDeco_Bank/BuildingPieces/AD_Bank_Floor.AD_Bank_Floor_C"
+ },
+ {
+  "kit": "ArtDeco_Bank",
+  "role": "plafond",
+  "style": "",
+  "class": "/Game/Creative/Sets/ArtDeco_Bank/BuildingPieces/AD_Bank_Ceiling02_b.AD_Bank_Ceiling02_b_C"
+ },
+ {
+  "kit": "ArtDeco_Bank",
+  "role": "escalier",
+  "style": "",
+  "class": "/Game/Creative/Sets/ArtDeco_Bank/BuildingPieces/AD_Bank_Stair_F_Rail.AD_Bank_Stair_F_Rail_C"
+ },
+ {
+  "kit": "ArtDeco_Bank",
+  "role": "escalier-large",
+  "style": "",
+  "class": "/Game/Creative/Sets/ArtDeco_Bank/BuildingPieces/AD_Bank_Stair_W_Rail.AD_Bank_Stair_W_Rail_C"
+ },
+ {
+  "kit": "ArtDeco_Bank",
+  "role": "garde-corps",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/GlacierHotel/Blueprints/Railings/BP_GlacierHotel_Interior_Railing_A_B.BP_GlacierHotel_Interior_Railing_A_B_C"
+ },
+ {
+  "kit": "HLOD_City",
+  "role": "etage-bas",
+  "style": "Brick",
+  "class": "/Game/Creative/Sets/HLOD_City/Blueprint/CP_BGBuilding_City_Brick_Base_01.CP_BGBuilding_City_Brick_Base_01_C"
+ },
+ {
+  "kit": "HLOD_City",
+  "role": "etage-milieu",
+  "style": "Brick",
+  "class": "/Game/Creative/Sets/HLOD_City/Blueprint/CP_BGBuilding_City_Brick_Mid_01.CP_BGBuilding_City_Brick_Mid_01_C"
+ },
+ {
+  "kit": "HLOD_City",
+  "role": "toit",
+  "style": "Brick",
+  "class": "/Game/Creative/Sets/HLOD_City/Blueprint/CP_BGBuilding_City_Brick_Top_01.CP_BGBuilding_City_Brick_Top_01_C"
+ },
+ {
+  "kit": "HLOD_City",
+  "role": "etage-bas",
+  "style": "Deco",
+  "class": "/Game/Creative/Sets/HLOD_City/Blueprint/CP_BGBuilding_City_Deco_Base_01.CP_BGBuilding_City_Deco_Base_01_C"
+ },
+ {
+  "kit": "HLOD_City",
+  "role": "etage-milieu",
+  "style": "Deco",
+  "class": "/Game/Creative/Sets/HLOD_City/Blueprint/CP_BGBuilding_City_Deco_Mid_01.CP_BGBuilding_City_Deco_Mid_01_C"
+ },
+ {
+  "kit": "HLOD_City",
+  "role": "toit",
+  "style": "Deco",
+  "class": "/Game/Creative/Sets/HLOD_City/Blueprint/CP_BGBuilding_City_Deco_Top_01.CP_BGBuilding_City_Deco_Top_01_C"
+ },
+ {
+  "kit": "HLOD_City",
+  "role": "etage-bas",
+  "style": "Sand",
+  "class": "/Game/Creative/Sets/HLOD_City/Blueprint/CP_BGBuilding_City_Sand_Base_01.CP_BGBuilding_City_Sand_Base_01_C"
+ },
+ {
+  "kit": "HLOD_City",
+  "role": "etage-milieu",
+  "style": "Sand",
+  "class": "/Game/Creative/Sets/HLOD_City/Blueprint/CP_BGBuilding_City_Sand_Mid_01.CP_BGBuilding_City_Sand_Mid_01_C"
+ },
+ {
+  "kit": "HLOD_City",
+  "role": "toit",
+  "style": "Sand",
+  "class": "/Game/Creative/Sets/HLOD_City/Blueprint/CP_BGBuilding_City_Sand_Top_01.CP_BGBuilding_City_Sand_Top_01_C"
+ },
+ {
+  "kit": "HLOD_City",
+  "role": "garde-corps",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/GlacierHotel/Blueprints/Railings/BP_GlacierHotel_Interior_Railing_A_B.BP_GlacierHotel_Interior_Railing_A_B_C"
+ },
+ {
+  "kit": "GenericSet",
+  "role": "mur",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/GenericSet/Blueprints/Walls/BP_Blockout_Wall_A_A.BP_Blockout_Wall_A_A_C"
+ },
+ {
+  "kit": "GenericSet",
+  "role": "fenetre",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/GenericSet/Blueprints/Villa/Walls/Window/BP_GenericSet_Window_A_A_A.BP_GenericSet_Window_A_A_A_C"
+ },
+ {
+  "kit": "GenericSet",
+  "role": "sol",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/GenericSet/Blueprints/Villa/Floors/BP_GenericSet_Floor_A_A.BP_GenericSet_Floor_A_A_C"
+ },
+ {
+  "kit": "GenericSet",
+  "role": "escalier",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/GenericSet/Blueprints/Villa/Stairs/BP_GenericSet_Stairs_A_B.BP_GenericSet_Stairs_A_B_C"
+ },
+ {
+  "kit": "GenericSet",
+  "role": "escalier-large",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/GenericSet/Blueprints/Villa/Stairs/BP_GenericSet_Stairs_C_B.BP_GenericSet_Stairs_C_B_C"
+ },
+ {
+  "kit": "GenericSet",
+  "role": "garde-corps",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/GenericSet/Blueprints/Villa/Railings/BP_GenericSet_Railing_A_A.BP_GenericSet_Railing_A_A_C"
+ },
+ {
+  "kit": "PrincessCastle",
+  "role": "mur",
+  "style": "",
+  "class": "/Game/Creative/Sets/PrincessCastle/BuildingPieces/PC_Wall_1.PC_Wall_1_C"
+ },
+ {
+  "kit": "PrincessCastle",
+  "role": "fenetre",
+  "style": "",
+  "class": "/Game/Creative/Sets/PrincessCastle/BuildingPieces/PCastle_BayWindow_02a.PCastle_BayWindow_02a_C"
+ },
+ {
+  "kit": "PrincessCastle",
+  "role": "sol",
+  "style": "",
+  "class": "/Game/Creative/Sets/PrincessCastle/BuildingPieces/PC_Tower_Floor_2.PC_Tower_Floor_2_C"
+ },
+ {
+  "kit": "PrincessCastle",
+  "role": "plafond",
+  "style": "",
+  "class": "/Game/Creative/Sets/PrincessCastle/Props/CP_PrincessCastle_CeilingTile_03.CP_PrincessCastle_CeilingTile_03_C"
+ },
+ {
+  "kit": "PrincessCastle",
+  "role": "escalier",
+  "style": "",
+  "class": "/Game/Creative/Sets/PrincessCastle/BuildingPieces/PCastle_Stair_F_Rail_02.PCastle_Stair_F_Rail_02_C"
+ },
+ {
+  "kit": "PrincessCastle",
+  "role": "escalier-large",
+  "style": "",
+  "class": "/Game/Creative/Sets/PrincessCastle/BuildingPieces/PCastle_Stair_W_02.PCastle_Stair_W_02_C"
+ },
+ {
+  "kit": "PrincessCastle",
+  "role": "garde-corps",
+  "style": "",
+  "class": "/Game/Creative/Sets/PrincessCastle/BuildingPieces/PCastle_Interior_Railing_Half_01b.PCastle_Interior_Railing_Half_01b_C"
+ },
+ {
+  "kit": "SunGold",
+  "role": "mur",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/SunGold/Blueprints/Walls/GoldenTemple/BP_SunGold_GoldenTemple_Wall_A_F.BP_SunGold_GoldenTemple_Wall_A_F_C"
+ },
+ {
+  "kit": "SunGold",
+  "role": "sol",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/SunGold/Blueprints/Floors/BP_SunGold_Floor_A_A.BP_SunGold_Floor_A_A_C"
+ },
+ {
+  "kit": "SunGold",
+  "role": "plafond",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/SunGold/Blueprints/Floors/BP_SunGold_Ceiling_A_A.BP_SunGold_Ceiling_A_A_C"
+ },
+ {
+  "kit": "SunGold",
+  "role": "escalier-large",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/SunGold/Blueprints/Stairs/BP_SunGold_Stairs_C_B.BP_SunGold_Stairs_C_B_C"
+ },
+ {
+  "kit": "SunGold",
+  "role": "garde-corps",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/SunGold/Blueprints/Railings/BP_SunGold_Railing_A_A.BP_SunGold_Railing_A_A_C"
+ },
+ {
+  "kit": "RealityFortress",
+  "role": "mur",
+  "style": "",
+  "class": "/Game/Environments/Asteria/Sets/RealityFortress/Blueprints/Walls/RealityFortress_Wall_A.RealityFortress_Wall_A_C"
+ },
+ {
+  "kit": "RealityFortress",
+  "role": "mur-porte",
+  "style": "",
+  "class": "/Game/Environments/Asteria/Sets/RealityFortress/Blueprints/Doors/RealityFortress_Wall_LargeDoor_A.RealityFortress_Wall_LargeDoor_A_C"
+ },
+ {
+  "kit": "RealityFortress",
+  "role": "fenetre",
+  "style": "",
+  "class": "/Game/Environments/Asteria/Sets/RealityFortress/Blueprints/Walls/RealityFortress_Wall_Window_A.RealityFortress_Wall_Window_A_C"
+ },
+ {
+  "kit": "RealityFortress",
+  "role": "sol",
+  "style": "",
+  "class": "/Game/Environments/Asteria/Sets/RealityFortress/Blueprints/Floors/RealityFortress_Floor_A.RealityFortress_Floor_A_C"
+ },
+ {
+  "kit": "RealityFortress",
+  "role": "escalier",
+  "style": "",
+  "class": "/Game/Environments/Asteria/Sets/RealityFortress/Blueprints/Stairs/BP_RealityFortress_Stairs_Half_C.BP_RealityFortress_Stairs_Half_C_C"
+ },
+ {
+  "kit": "RealityFortress",
+  "role": "escalier-large",
+  "style": "",
+  "class": "/Game/Environments/Asteria/Sets/RealityFortress/Blueprints/Stairs/BP_RealityFortress_Stairs_A.BP_RealityFortress_Stairs_A_C"
+ },
+ {
+  "kit": "RealityFortress",
+  "role": "garde-corps",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/GlacierHotel/Blueprints/Railings/BP_GlacierHotel_Interior_Railing_A_B.BP_GlacierHotel_Interior_Railing_A_B_C"
+ },
+ {
+  "kit": "Ancients",
+  "role": "mur",
+  "style": "",
+  "class": "/Game/Environments/Asteria/Sets/Ancients/Blueprints/Walls/BP_Ancients_Wall_B_A.BP_Ancients_Wall_B_A_C"
+ },
+ {
+  "kit": "Ancients",
+  "role": "fenetre",
+  "style": "",
+  "class": "/Game/Environments/Asteria/Sets/Ancients/Blueprints/Walls/BP_Ancients_Window_A_Center.BP_Ancients_Window_A_Center_C"
+ },
+ {
+  "kit": "Ancients",
+  "role": "sol",
+  "style": "",
+  "class": "/Game/Environments/Asteria/Sets/Ancients/Blueprints/Floors/BP_Ancients_Floor_A_A.BP_Ancients_Floor_A_A_C"
+ },
+ {
+  "kit": "Ancients",
+  "role": "plafond",
+  "style": "",
+  "class": "/Game/Environments/Asteria/Sets/Ancients/Blueprints/Floors/BP_Ancients_Ceiling_A_B.BP_Ancients_Ceiling_A_B_C"
+ },
+ {
+  "kit": "Ancients",
+  "role": "escalier-large",
+  "style": "",
+  "class": "/Game/Environments/Asteria/Sets/Ancients/Blueprints/Stairs/BP_Ancients_Stair_T.BP_Ancients_Stair_T_C"
+ },
+ {
+  "kit": "Ancients",
+  "role": "garde-corps",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/GlacierHotel/Blueprints/Railings/BP_GlacierHotel_Interior_Railing_A_B.BP_GlacierHotel_Interior_Railing_A_B_C"
+ },
+ {
+  "kit": "Brimstone",
+  "role": "mur",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/Brimstone/Blueprints/Walls/BP_Brimstone_Wall_A_B.BP_Brimstone_Wall_A_B_C"
+ },
+ {
+  "kit": "Brimstone",
+  "role": "sol",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/Brimstone/Blueprints/Floors/BP_Brimstone_Floor_Str_B_A.BP_Brimstone_Floor_Str_B_A_C"
+ },
+ {
+  "kit": "Brimstone",
+  "role": "escalier-large",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/Brimstone/Blueprints/Stairs/BP_Brimstone_Stair_A_B.BP_Brimstone_Stair_A_B_C"
+ },
+ {
+  "kit": "Brimstone",
+  "role": "garde-corps",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/GlacierHotel/Blueprints/Railings/BP_GlacierHotel_Interior_Railing_A_B.BP_GlacierHotel_Interior_Railing_A_B_C"
+ },
+ {
+  "kit": "LightCastle",
+  "role": "mur",
+  "style": "",
+  "class": "/Game/Environments/Asteria/Sets/LightCastle/BluePrints/Walls/BP_LightCastle_Wall_A.BP_LightCastle_Wall_A_C"
+ },
+ {
+  "kit": "LightCastle",
+  "role": "sol",
+  "style": "",
+  "class": "/Game/Environments/Asteria/Sets/LightCastle/BluePrints/Floors/Asteria_LightCastle_Floor_B.Asteria_LightCastle_Floor_B_C"
+ },
+ {
+  "kit": "LightCastle",
+  "role": "escalier-large",
+  "style": "",
+  "class": "/Game/Environments/Asteria/Sets/LightCastle/BluePrints/Stairs/BP_LightCastle_OuterStair_Str.BP_LightCastle_OuterStair_Str_C"
+ },
+ {
+  "kit": "LightCastle",
+  "role": "garde-corps",
+  "style": "",
+  "class": "/Game/Environments/Asteria/Sets/LightCastle/BluePrints/Walls/BP_LightCastle_Railing_B_Str.BP_LightCastle_Railing_B_Str_C"
+ },
+ {
+  "kit": "SharkBait",
+  "role": "mur",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/SharkBait/Blueprints/Walls/BP_SharkBait_Wall_Bridge_A_A.BP_SharkBait_Wall_Bridge_A_A_C"
+ },
+ {
+  "kit": "SharkBait",
+  "role": "fenetre",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/SharkBait/Blueprints/Walls/BP_SharkBait_Hull_Window_A_A.BP_SharkBait_Hull_Window_A_A_C"
+ },
+ {
+  "kit": "SharkBait",
+  "role": "sol",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/SharkBait/Blueprints/Floor/BP_SharkBait_Stern_Floor_A_A.BP_SharkBait_Stern_Floor_A_A_C"
+ },
+ {
+  "kit": "SharkBait",
+  "role": "escalier",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/SharkBait/Blueprints/Stairs/BP_SharkBait_Stairs_Rail_A_A.BP_SharkBait_Stairs_Rail_A_A_C"
+ },
+ {
+  "kit": "SharkBait",
+  "role": "escalier-large",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/SharkBait/Blueprints/Stairs/BP_SharkBait_Stairs_Rail_C_B.BP_SharkBait_Stairs_Rail_C_B_C"
+ },
+ {
+  "kit": "SharkBait",
+  "role": "garde-corps",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/SharkBait/Blueprints/Railings/BP_SharkBait_Bow_Railing_A_C.BP_SharkBait_Bow_Railing_A_C_C"
+ },
+ {
+  "kit": "GrandStation",
+  "role": "mur",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/GrandStation/Blueprints/Walls/BP_GrandStation_Wall_C_A.BP_GrandStation_Wall_C_A_C"
+ },
+ {
+  "kit": "GrandStation",
+  "role": "fenetre",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/GrandStation/Blueprints/Walls/Window/BP_GrandStation_Wall_A_Window_A.BP_GrandStation_Wall_A_Window_A_C"
+ },
+ {
+  "kit": "GrandStation",
+  "role": "sol",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/GrandStation/Blueprints/Floor/BP_GrandStation_Floor_C_F.BP_GrandStation_Floor_C_F_C"
+ },
+ {
+  "kit": "GrandStation",
+  "role": "plafond",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/GrandStation/Blueprints/Floor/BP_GrandStation_CeilingFloor_A_B.BP_GrandStation_CeilingFloor_A_B_C"
+ },
+ {
+  "kit": "GrandStation",
+  "role": "garde-corps",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/GlacierHotel/Blueprints/Railings/BP_GlacierHotel_Interior_Railing_A_B.BP_GlacierHotel_Interior_Railing_A_B_C"
+ },
+ {
+  "kit": "BurntTires",
+  "role": "mur",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/BurntTires/Blueprints/Walls/BP_BurntTires_WallGirder_A_A_A.BP_BurntTires_WallGirder_A_A_A_C"
+ },
+ {
+  "kit": "BurntTires",
+  "role": "fenetre",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/BurntTires/Blueprints/Walls/Window/BP_BurntTires_Window_A_A_B.BP_BurntTires_Window_A_A_B_C"
+ },
+ {
+  "kit": "BurntTires",
+  "role": "sol",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/BurntTires/Blueprints/Floors/BP_BurntTires_Floor_B_A_A.BP_BurntTires_Floor_B_A_A_C"
+ },
+ {
+  "kit": "BurntTires",
+  "role": "garde-corps",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/GlacierHotel/Blueprints/Railings/BP_GlacierHotel_Interior_Railing_A_B.BP_GlacierHotel_Interior_Railing_A_B_C"
+ },
+ {
+  "kit": "Estate",
+  "role": "mur",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/Estate/Blueprints/Walls/BP_Estate_Wall_A_A.BP_Estate_Wall_A_A_C"
+ },
+ {
+  "kit": "Estate",
+  "role": "fenetre",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/Estate/Blueprints/Walls/Window/BP_Estate_Entrance_Window_A_A.BP_Estate_Entrance_Window_A_A_C"
+ },
+ {
+  "kit": "Estate",
+  "role": "sol",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/Estate/Blueprints/Floors/BP_Estate_Floor_Rounded_A_A.BP_Estate_Floor_Rounded_A_A_C"
+ },
+ {
+  "kit": "Estate",
+  "role": "plafond",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/Estate/Blueprints/Floors/BP_Estate_Ceiling_A_A.BP_Estate_Ceiling_A_A_C"
+ },
+ {
+  "kit": "Estate",
+  "role": "escalier",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/Estate/Blueprints/Stairs/BP_Estate_Stairs_Rail_A_A.BP_Estate_Stairs_Rail_A_A_C"
+ },
+ {
+  "kit": "Estate",
+  "role": "escalier-large",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/Estate/Blueprints/Stairs/BP_Estate_Stairs_C_B.BP_Estate_Stairs_C_B_C"
+ },
+ {
+  "kit": "Estate",
+  "role": "garde-corps",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/Estate/Blueprints/Railings/BP_Estate_Railing_B_A.BP_Estate_Railing_B_A_C"
+ },
+ {
+  "kit": "GrayBox",
+  "role": "mur",
+  "style": "",
+  "class": "/Game/Creative/Sets/GrayBox/Blueprints/Walls/GrayBox_Solid_Wall.GrayBox_Solid_Wall_C"
+ },
+ {
+  "kit": "GrayBox",
+  "role": "fenetre",
+  "style": "",
+  "class": "/Game/Creative/Sets/GrayBox/Blueprints/Walls/GrayBox_Window_C.GrayBox_Window_C_C"
+ },
+ {
+  "kit": "GrayBox",
+  "role": "sol",
+  "style": "",
+  "class": "/Game/Creative/Sets/GrayBox/Blueprints/Floors/GrayBox_Floor.GrayBox_Floor_C"
+ },
+ {
+  "kit": "GrayBox",
+  "role": "escalier",
+  "style": "",
+  "class": "/Game/Creative/Sets/GrayBox/Blueprints/Stairs/GrayBox_Stair_F.GrayBox_Stair_F_C"
+ },
+ {
+  "kit": "GrayBox",
+  "role": "escalier-large",
+  "style": "",
+  "class": "/Game/Creative/Sets/GrayBox/Blueprints/Stairs/GrayBox_Stair_R.GrayBox_Stair_R_C"
+ },
+ {
+  "kit": "GrayBox",
+  "role": "garde-corps",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/GlacierHotel/Blueprints/Railings/BP_GlacierHotel_Interior_Railing_A_B.BP_GlacierHotel_Interior_Railing_A_B_C"
+ },
+ {
+  "kit": "Village",
+  "role": "mur",
+  "style": "",
+  "class": "/Game/Environments/Asteria/Sets/Village/Blueprints/Walls/BP_Village_Closed_Wall_W_A.BP_Village_Closed_Wall_W_A_C"
+ },
+ {
+  "kit": "Village",
+  "role": "fenetre",
+  "style": "",
+  "class": "/Game/Environments/Asteria/Sets/Village/Blueprints/Walls/BP_Village_Wall_Windows_B.BP_Village_Wall_Windows_B_C"
+ },
+ {
+  "kit": "Village",
+  "role": "sol",
+  "style": "",
+  "class": "/Game/Environments/Asteria/Sets/Village/Blueprints/Floors/BP_Village_Floor_A.BP_Village_Floor_A_C"
+ },
+ {
+  "kit": "Village",
+  "role": "escalier",
+  "style": "",
+  "class": "/Game/Environments/Asteria/Sets/Village/Blueprints/Stairs/BP_Village_Stair_A.BP_Village_Stair_A_C"
+ },
+ {
+  "kit": "Village",
+  "role": "escalier-large",
+  "style": "",
+  "class": "/Game/Environments/Asteria/Sets/Village/Blueprints/Stairs/BP_Village_Stairs_B.BP_Village_Stairs_B_C"
+ },
+ {
+  "kit": "Village",
+  "role": "garde-corps",
+  "style": "",
+  "class": "/Game/Environments/Asteria/Sets/Village/Blueprints/Railings/BP_Village_Railings_A.BP_Village_Railings_A_C"
+ },
+ {
+  "kit": "Oak",
+  "role": "mur",
+  "style": "",
+  "class": "/Game/Creative/Sets/Oak/BuildingPieces/Oak_Solid_Wall.Oak_Solid_Wall_C"
+ },
+ {
+  "kit": "Oak",
+  "role": "fenetre",
+  "style": "",
+  "class": "/Game/Creative/Sets/Oak/BuildingPieces/Oak_Window_C.Oak_Window_C_C"
+ },
+ {
+  "kit": "Oak",
+  "role": "sol",
+  "style": "",
+  "class": "/Game/Creative/Sets/Oak/BuildingPieces/Oak_Floor.Oak_Floor_C"
+ },
+ {
+  "kit": "Oak",
+  "role": "escalier",
+  "style": "",
+  "class": "/Game/Creative/Sets/Oak/BuildingPieces/Oak_Stair_F.Oak_Stair_F_C"
+ },
+ {
+  "kit": "Oak",
+  "role": "escalier-large",
+  "style": "",
+  "class": "/Game/Creative/Sets/Oak/BuildingPieces/Oak_Stair_T.Oak_Stair_T_C"
+ },
+ {
+  "kit": "Oak",
+  "role": "garde-corps",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/GlacierHotel/Blueprints/Railings/BP_GlacierHotel_Interior_Railing_A_B.BP_GlacierHotel_Interior_Railing_A_B_C"
+ },
+ {
+  "kit": "Vaults",
+  "role": "mur",
+  "style": "",
+  "class": "/Game/Environments/Apollo/Sets/Vaults/Apollo_Vault_Wall.Apollo_Vault_Wall_C"
+ },
+ {
+  "kit": "Vaults",
+  "role": "sol",
+  "style": "",
+  "class": "/Game/Environments/Apollo/Sets/Vaults/Apollo_Vault_Floor.Apollo_Vault_Floor_C"
+ },
+ {
+  "kit": "Vaults",
+  "role": "garde-corps",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/GlacierHotel/Blueprints/Railings/BP_GlacierHotel_Interior_Railing_A_B.BP_GlacierHotel_Interior_Railing_A_B_C"
+ },
+ {
+  "kit": "Quarry",
+  "role": "mur",
+  "style": "",
+  "class": "/Game/Environments/Asteria/Sets/Quarry/Quarry_Scaffolding_A/Blueprints/Asteria_Quarry_ScaffoldingWall_B.Asteria_Quarry_ScaffoldingWall_B_C"
+ },
+ {
+  "kit": "Quarry",
+  "role": "sol",
+  "style": "",
+  "class": "/Game/Environments/Asteria/Sets/Quarry/Quarry_Scaffolding_A/Blueprints/Asteria_Quarry_ScaffoldingFloor_A.Asteria_Quarry_ScaffoldingFloor_A_C"
+ },
+ {
+  "kit": "Quarry",
+  "role": "escalier",
+  "style": "",
+  "class": "/Game/Environments/Asteria/Sets/Quarry/Quarry_Scaffolding_A/Blueprints/Asteria_Quarry_ScaffoldingStairF_A.Asteria_Quarry_ScaffoldingStairF_A_C"
+ },
+ {
+  "kit": "Quarry",
+  "role": "garde-corps",
+  "style": "",
+  "class": "/Game/Environments/Helios/Sets/GlacierHotel/Blueprints/Railings/BP_GlacierHotel_Interior_Railing_A_B.BP_GlacierHotel_Interior_Railing_A_B_C"
+ }
+]
