@@ -367,6 +367,25 @@ impl Studio {
             .appel_brut("list_roblox_studios", json!({}), DELAI)
             .await?;
         self.studios = lire_studios(&txt);
+        // Liste illisible (format de Studio inconnu) mais Studio répond : on prend le Studio actif, et la place
+        // ouverte se lit par execute_luau (nom, identifiant).
+        if self.studios.is_empty() && !txt.trim().is_empty() && self.a_outil("execute_luau") {
+            self.choisi = Some(StudioOuvert {
+                id: Value::Null,
+                nom: String::new(),
+                place_id: None,
+            });
+            if let Ok((nom, place_id)) = self.identite().await {
+                let actif = StudioOuvert {
+                    id: Value::Null,
+                    nom,
+                    place_id,
+                };
+                self.studios = vec![actif];
+            } else {
+                self.studios.clear();
+            }
+        }
         self.choisi = choisir(&self.studios, &self.place);
         if let (Some(c), true) = (&self.choisi, self.a_outil("set_active_studio")) {
             if self.actif_envoye.as_ref() != Some(&c.id) {
@@ -434,6 +453,19 @@ impl Studio {
                     .join(", ")
             )
         }
+    }
+
+    /// Nom et identifiant de la place ouverte dans le Studio choisi, lus dans Studio (`game.Name`, `game.PlaceId`).
+    pub async fn identite(&mut self) -> Result<(String, Option<String>)> {
+        let txt = self.luau(LUA_IDENTITE).await?;
+        let v =
+            extraire_json(&txt).ok_or_else(|| anyhow!("réponse de Studio illisible : {txt}"))?;
+        let nom = v["nom"].as_str().unwrap_or("").to_string();
+        let place_id = v["place_id"]
+            .as_i64()
+            .filter(|p| *p > 0)
+            .map(|p| p.to_string());
+        Ok((nom, place_id))
     }
 
     /// Exécute du Luau dans la place ouverte (modèle de données « Edit »), rend le texte de Studio.
@@ -775,6 +807,10 @@ pub fn lire_studios(txt: &str) -> Vec<StudioOuvert> {
             .unwrap_or_else(|| vec![v.clone()]),
         _ => vec![],
     };
+    // Réponse en texte (une ligne par Studio, « clé : valeur ») : lue ligne à ligne.
+    if liste.is_empty() {
+        return lire_studios_texte(txt);
+    }
     let champ = |o: &Value, cles: &[&str]| -> Option<Value> {
         cles.iter()
             .find_map(|k| o.get(*k).filter(|x| !x.is_null()).cloned())
@@ -809,6 +845,64 @@ pub fn lire_studios(txt: &str) -> Vec<StudioOuvert> {
 
 /// Studio de la place `place` (même nom, sans la casse ni l'extension `.rbxl`), sinon le seul ouvert si `place` est
 /// vide.
+/// `list_roblox_studios` rendu en texte : chaque ligne qui porte un identifiant de Studio donne un Studio. Clés
+/// reconnues (casse, espaces et `_` ignorés) : `studio_id`/`id`/`instance_id`, `name`/`place_name`/`place`/`nom`,
+/// `place_id`. Un nom sans clé avant une parenthèse (« Ma place (id: …) ») compte aussi.
+pub fn lire_studios_texte(txt: &str) -> Vec<StudioOuvert> {
+    let cle = |k: &str| {
+        k.trim()
+            .trim_start_matches(['-', '*', '•', ' '])
+            .to_lowercase()
+            .replace([' ', '_', '-'], "")
+    };
+    let propre = |v: &str| {
+        v.trim()
+            .trim_matches(['"', '\'', '`', '*', ' '])
+            .to_string()
+    };
+    let mut out = vec![];
+    for ligne in txt.lines() {
+        let (mut id, mut nom, mut place_id) = (None::<String>, None::<String>, None::<String>);
+        let mut tete = ligne;
+        if let Some(i) = ligne.find('(') {
+            let avant = &ligne[..i];
+            if !avant.contains(':') && !avant.contains('=') && !propre(avant).is_empty() {
+                nom = Some(propre(avant.trim_start_matches(['-', '*', '•', ' '])));
+            }
+            tete = &ligne[i + 1..];
+        }
+        for morceau in tete.split([',', ';', '|', ')', '(']) {
+            let Some(i) = morceau.find([':', '=']) else {
+                continue;
+            };
+            let (k, v) = (cle(&morceau[..i]), propre(&morceau[i + 1..]));
+            if v.is_empty() {
+                continue;
+            }
+            match k.as_str() {
+                "studioid" | "id" | "instanceid" | "studioinstanceid" => id = Some(v),
+                "name" | "placename" | "place" | "nom" | "title" | "studioname" => nom = Some(v),
+                "placeid" => place_id = Some(v),
+                _ => {}
+            }
+        }
+        if let Some(id) = id {
+            out.push(StudioOuvert {
+                id: Value::String(id),
+                nom: nom.unwrap_or_default(),
+                place_id,
+            });
+        }
+    }
+    out
+}
+
+/// Script Luau qui rend le nom et les identifiants de la place ouverte (repère `POPJSON:`).
+const LUA_IDENTITE: &str = r#"local H = game:GetService("HttpService")
+local r = "POPJSON:" .. H:JSONEncode({ nom = game.Name, place_id = game.PlaceId, universe_id = game.GameId })
+print(r)
+return r"#;
+
 pub fn choisir(studios: &[StudioOuvert], place: &str) -> Option<StudioOuvert> {
     let norm = |s: &str| {
         let s = s.trim().to_lowercase();
@@ -1564,14 +1658,31 @@ pub async fn places_ouvertes(commande: Vec<String>) -> Vec<String> {
     }
     s.studios
         .iter()
-        .map(|x| x.nom.clone())
-        .filter(|n| !n.is_empty())
+        .filter_map(|x| {
+            Some(x.nom.clone())
+                .filter(|n| !n.is_empty())
+                .or_else(|| x.place_id.clone())
+        })
         .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn studios_lus_en_texte() {
+        let l = lire_studios(
+            "Connected Studio instances:\n- 12052026_1 (studio_id: abc-123, place_id: 93015743479529, active: true)\n- Studio ID: def-456 | Name: Lobby | Place ID: 42",
+        );
+        assert_eq!(l.len(), 2);
+        assert_eq!(l[0].id, json!("abc-123"));
+        assert_eq!(l[0].nom, "12052026_1");
+        assert_eq!(l[0].place_id.as_deref(), Some("93015743479529"));
+        assert_eq!(l[1].nom, "Lobby");
+        assert_eq!(choisir(&l, "93015743479529").unwrap().id, json!("abc-123"));
+        assert!(lire_studios("Aucun Studio connecté.").is_empty());
+    }
 
     #[test]
     fn studios_lus_et_choisis() {

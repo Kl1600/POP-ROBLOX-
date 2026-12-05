@@ -5795,5 +5795,7 @@ const EN: Record<string, string> = {
  "Mettez POP Roblox à jour pour interrompre un agent.": "Update POP Roblox to interrupt an agent.",
  "Modification du message : {0} reprend juste avant, sans voir l’ancienne version.": "Editing the message: {0} restarts just before it, without seeing the old version.",
  "Modification du dernier message : {0} reçoit la correction.": "Editing the last message: {0} receives the correction.",
+ "« {0} » est reliée à la place Roblox « {1} » ouverte dans Studio.": "“{0}” is linked to the Roblox place “{1}” open in Studio.",
+ "Liaison automatique à Roblox Studio impossible : {0}": "Could not link to Roblox Studio automatically: {0}",
 }
 export default EN
