@@ -354,6 +354,8 @@ fn commande(exe: &Path, args: &[String], dossier: &Path, token: &str) -> Command
     };
     c.args(args)
         .current_dir(dossier)
+        // macOS et Linux : PATH complété (Homebrew, ~/.local/bin, npm) quand l'appli est ouverte depuis le Finder.
+        .env("PATH", crate::agents_locaux::path_etendu())
         .env("POP_TOKEN", token)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

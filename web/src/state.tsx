@@ -1,4 +1,3 @@
-import { assurerSessionForge, reprendreSessionForge } from './session'
 import { tr } from './i18n/t'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api } from './api'
@@ -50,14 +49,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const reload = useCallback(async () => {
     try {
-      let m: Me
-      try { m = await api.get<Me>('/api/me') } catch (e) {
-        // Dans Forge, une session perdue se rouvre avec le jeton gardé sur le PC (#536).
-        if (!(await reprendreSessionForge())) throw e
-        m = await api.get<Me>('/api/me')
-      }
+      const m = await api.get<Me>('/api/me')
       setMe(m)
-      assurerSessionForge()
       // Map courante du compte (#296), la même dans Forge et sur le site ; localStorage ne sert qu'en secours.
       if (m.current_map && !first.current) setMapIdState(m.current_map)
       first.current = true

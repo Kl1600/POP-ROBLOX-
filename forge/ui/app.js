@@ -1,13 +1,19 @@
 // Page locale de POP Roblox : écran de démarrage pendant que le serveur intégré démarre, puis l'application s'ouvre.
 // Elle reste visible seulement si le serveur ne démarre pas (avec « Réessayer »), ou pour relier un projet.
 const invoke = window.__TAURI__.core.invoke;
-// Barre de titre (#78) : glisser déplace la fenêtre, double-clic l'agrandit, boutons à droite.
+// Barre de titre (#78) : glisser déplace la fenêtre, double-clic l'agrandit, boutons à droite. macOS (issue #3) : les
+// boutons natifs restent à gauche et la barre ne dessine pas les siens.
 (() => {
   const barre = document.getElementById('barre');
+  invoke('plateforme').then(p => { if (p === 'macos') barre.classList.add('mac'); }).catch(() => {});
   const fen = action => invoke('fenetre', { action }).catch(() => {});
   barre.addEventListener('mousedown', e => { if (e.button === 0 && e.detail === 1 && !e.target.closest('button')) fen('deplacer'); });
   barre.addEventListener('dblclick', e => { if (!e.target.closest('button')) fen('agrandir'); });
   barre.querySelectorAll('button').forEach(b => b.addEventListener('click', () => fen(b.dataset.action)));
+  // F5, ou Ctrl+R (Cmd+R sous macOS) : recharger la page locale.
+  addEventListener('keydown', e => {
+    if (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'r')) { e.preventDefault(); location.reload(); }
+  });
 })();
 const $ = (id) => document.getElementById(id);
 

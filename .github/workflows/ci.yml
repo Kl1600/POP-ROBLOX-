@@ -66,10 +66,16 @@ jobs:
             os: windows-latest
             bundles: nsis
             sortie: forge/target/release/bundle/nsis/*.exe
+          # Apple Silicon (machine du CI) et Intel (compilé pour x86_64 sur la même machine, sans tests).
           - nom: macOS
             os: macos-latest
             bundles: dmg
             sortie: forge/target/release/bundle/dmg/*.dmg
+          - nom: macOS-Intel
+            os: macos-latest
+            cible: x86_64-apple-darwin
+            bundles: dmg
+            sortie: forge/target/x86_64-apple-darwin/release/bundle/dmg/*.dmg
           - nom: Linux
             os: ubuntu-22.04
             bundles: appimage,deb
@@ -86,9 +92,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
+          targets: ${{ matrix.cible }}
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: forge
+          key: ${{ matrix.cible }}
+          workspaces: |
+            forge
+            link
       - name: Dépendances système (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -97,14 +107,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: fmt et tests
+      # Tests du relais et de l'application sur chaque système (issue #3).
+      - name: fmt et tests (relais)
+        if: ${{ !matrix.cible }}
+        working-directory: link
+        shell: bash
+        run: cargo fmt --check && cargo test
+      - name: fmt et tests (application)
+        if: ${{ !matrix.cible }}
         working-directory: forge
         shell: bash
         run: cargo fmt --check && cargo test
       - name: Installateur non signé
         working-directory: forge
         shell: bash
-        run: npx --yes @tauri-apps/cli@2 build --bundles ${{ matrix.bundles }}
+        run: npx --yes @tauri-apps/cli@2 build --bundles ${{ matrix.bundles }} ${{ matrix.cible && format('--target {0}', matrix.cible) || '' }}
       - uses: actions/upload-artifact@v4
         with:
           name: pop-roblox-${{ matrix.nom }}

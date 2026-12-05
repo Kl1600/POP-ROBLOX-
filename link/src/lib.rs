@@ -61,6 +61,27 @@ pub fn embedded() -> Option<Value> {
     serde_json::from_str(&txt[i + 9..j]).ok()
 }
 
+/// Dossier des données de POP Roblox hors de la base (Blender, terrain…), qui ne bouge pas avec les mises à jour :
+/// `%LOCALAPPDATA%\POP Roblox` sous Windows, `~/Library/Application Support/POP Roblox` sous macOS,
+/// `$XDG_DATA_HOME/POP Roblox` (ou `~/.local/share/POP Roblox`) sous Linux.
+pub fn dossier_donnees() -> PathBuf {
+    dossier_donnees_avec(|k| std::env::var_os(k))
+}
+
+fn dossier_donnees_avec(lire: impl Fn(&str) -> Option<std::ffi::OsString>) -> PathBuf {
+    let base = if cfg!(windows) {
+        lire("LOCALAPPDATA").map(PathBuf::from)
+    } else if cfg!(target_os = "macos") {
+        lire("HOME").map(|h| PathBuf::from(h).join("Library/Application Support"))
+    } else {
+        lire("XDG_DATA_HOME")
+            .filter(|d| !d.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| lire("HOME").map(|h| PathBuf::from(h).join(".local/share")))
+    };
+    base.unwrap_or_else(std::env::temp_dir).join("POP Roblox")
+}
+
 pub fn config_path() -> PathBuf {
     if let Ok(p) = std::env::var("POP_LINK_CONFIG") {
         return PathBuf::from(p);
@@ -1196,6 +1217,33 @@ pub fn pause() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Issue #3 : le dossier des données suit l'usage de chaque système.
+    #[test]
+    fn dossier_donnees_par_systeme() {
+        let env = |k: &str| -> Option<std::ffi::OsString> {
+            match k {
+                "LOCALAPPDATA" => Some("L".into()),
+                "HOME" => Some("/h".into()),
+                "XDG_DATA_HOME" => Some("/x".into()),
+                _ => None,
+            }
+        };
+        let d = dossier_donnees_avec(env);
+        let attendu = if cfg!(windows) {
+            PathBuf::from("L")
+        } else if cfg!(target_os = "macos") {
+            PathBuf::from("/h/Library/Application Support")
+        } else {
+            PathBuf::from("/x")
+        };
+        assert_eq!(d, attendu.join("POP Roblox"));
+        if cfg!(target_os = "linux") {
+            let sans_xdg = dossier_donnees_avec(|k| (k == "HOME").then(|| "/h".into()));
+            assert_eq!(sans_xdg, PathBuf::from("/h/.local/share/POP Roblox"));
+        }
+        assert!(blender::dossier().ends_with("POP Roblox/blender"));
+    }
 
     #[test]
     fn echec_note_en_erreur_dans_le_journal() {

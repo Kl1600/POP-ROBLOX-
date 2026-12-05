@@ -9,8 +9,9 @@ import { Routes, useLocation, useNavigate } from 'react-router-dom'
 import { navSite } from '../components/navSite'
 import { CreateHost, openCreate } from '../components/MapSwitcher'
 import { ForgeMapPicker } from '../components/ForgeMapPicker'
+import { BarreTitre } from '../components/BarreTitre'
 import { siteRoutes } from '../siteRoutes'
-import { AlertTriangle, Bell, Lock, Bot, Building2, CalendarDays, FileText, ChevronDown, ChevronsUpDown, ClipboardCheck, ExternalLink, FolderOpen, Grid3x3, GripVertical, History, Home, LayoutList, Pin, Pinned, Settings, Library, Lightbulb, ListChecks, Minus, Moon, Play, Plus, RefreshCw, Rocket, ShieldCheck, Square, Sun, Users, Wrench, X } from '../icons'
+import { AlertTriangle, Bell, Lock, Bot, Building2, CalendarDays, FileText, ChevronDown, ChevronsUpDown, ClipboardCheck, ExternalLink, FolderOpen, Grid3x3, GripVertical, History, Home, LayoutList, Pin, Pinned, Settings, Library, Lightbulb, ListChecks, Moon, Play, Plus, RefreshCw, Rocket, ShieldCheck, Sun, Users, Wrench } from '../icons'
 import LangPicker from '../components/LangPicker'
 import { ForgeAgents, type Mission } from '../components/ForgeAgents'
 import { ForgeEquipe } from '../components/ForgeEquipe'
@@ -242,9 +243,9 @@ export default function Forge() {
   const [ouverture, setOuverture] = useState<boolean | null>(lien.map || site ? false : null)
   useEffect(() => { if (ouverture === null && app.me) setOuverture(app.me.ui_prefs?.forge_ouverture !== false) }, [app.me, ouverture])
   const [vue, setVue] = useState<'map' | 'gerer'>('map')
-  // F5 recharge Forge, comme l'ancien menu de Windows.
+  // F5 recharge Forge, comme l'ancien menu de Windows ; Ctrl+R (Cmd+R sous macOS) aussi (issue #3).
   useEffect(() => {
-    const f = (e: KeyboardEvent) => { if (e.key === 'F5') { e.preventDefault(); location.reload() } }
+    const f = (e: KeyboardEvent) => { if (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'r')) { e.preventDefault(); location.reload() } }
     window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f)
   }, [])
 
@@ -272,14 +273,14 @@ export default function Forge() {
   }
   if (ouverture === null) return null
   if (ouverture) return <div className="forge-shell">
-    <TitleBar invoke={invoke} />
+    <BarreTitre invoke={invoke} />
     <div className={'app forge forge-ouverture-app' + (app.dark ? ' dark' : '')}>
       <Ouverture invoke={invoke} liaison={liaison} choisir={choisirMap} gerer={() => { setVue('gerer'); setSection('accueil'); setOuverture(false) }} />
     </div>
   </div>
 
   return <div className="forge-shell">
-  <TitleBar invoke={invoke} />
+  <BarreTitre invoke={invoke} />
   <div className={'app forge' + (app.dark ? ' dark' : '')}>
     <aside className="side">
       <div className="brand" style={{ flexDirection: 'column', alignItems: 'center', gap: 4, position: 'relative' }}>
@@ -342,20 +343,6 @@ export default function Forge() {
     {leo && <GuideDrawer forge naviguer={allerLeo} onClose={() => setLeo(false)} />}
     <CreateHost />
   </div>
-  </div>
-}
-
-/** Barre de titre de Forge (retour de Kl1600 du 24/11) : remplace le cadre et le menu de Windows. Glisser déplace la
- * fenêtre, un double-clic l'agrandit ; boutons réduire, agrandir et fermer à droite, comme sous Windows. */
-function TitleBar({ invoke }: { invoke: Invoke }) {
-  const fen = (action: string) => { invoke('fenetre', { action }).catch(() => {}) }
-  return <div className="forge-titlebar" onMouseDown={e => { if (e.button === 0 && e.detail === 1 && !(e.target as HTMLElement).closest('button')) fen('deplacer') }}
-    onDoubleClick={e => { if (!(e.target as HTMLElement).closest('button')) fen('agrandir') }}>
-    <span className="forge-titlebar-nom">POP Roblox</span>
-    <div style={{ flex: 1 }} />
-    <button aria-label={tr("Réduire")} title={tr("Réduire")} onClick={() => fen('reduire')}><Minus size={16} strokeWidth={1.5} /></button>
-    <button aria-label={tr("Agrandir")} title={tr("Agrandir")} onClick={() => fen('agrandir')}><Square size={13} strokeWidth={1.5} /></button>
-    <button className="fermer" aria-label={tr("Fermer")} title={tr("Fermer")} onClick={() => fen('fermer')}><X size={17} strokeWidth={1.5} /></button>
   </div>
 }
 
