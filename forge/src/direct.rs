@@ -1186,14 +1186,14 @@ mod tests {
         );
         let m = super::mcp_gemini(
             Some(r#"{"mcpServers":{"autre":{"command":"x"}}}"#),
-            "https://pop-uefn.com/",
+            "http://127.0.0.1:8190/",
         )
         .unwrap();
         let v: serde_json::Value = serde_json::from_str(&m).unwrap();
         assert_eq!(v["mcpServers"]["autre"]["command"], "x");
         assert_eq!(
             v["mcpServers"]["pop-roblox"]["serverUrl"],
-            "https://pop-uefn.com/mcp"
+            "http://127.0.0.1:8190/mcp"
         );
         assert!(!m.contains("pop_") && !m.contains("Authorization"));
         let r = super::reglages_gemini(Some(
@@ -1262,7 +1262,7 @@ mod tests {
         assert_eq!(&b[5..], ["--resume", "s1", "Suite"]);
         let m = super::mcp_cursor(
             Some(r#"{"mcpServers":{"autre":{"url":"x"}},"z":1}"#),
-            "https://pop-uefn.com/",
+            "http://127.0.0.1:8190/",
         )
         .unwrap();
         let v: serde_json::Value = serde_json::from_str(&m).unwrap();
@@ -1270,7 +1270,7 @@ mod tests {
         assert_eq!(v["z"], 1);
         assert_eq!(
             v["mcpServers"]["pop-roblox"]["url"],
-            "https://pop-uefn.com/mcp"
+            "http://127.0.0.1:8190/mcp"
         );
         assert_eq!(
             v["mcpServers"]["pop-roblox"]["headers"]["Authorization"],
@@ -1308,8 +1308,8 @@ mod tests {
 
     #[test]
     fn codex_arguments() {
-        let c = super::config_codex("https://pop-uefn.com/");
-        assert_eq!(c[1], "mcp_servers.pop.url=https://pop-uefn.com/mcp");
+        let c = super::config_codex("http://127.0.0.1:8190/");
+        assert_eq!(c[1], "mcp_servers.pop.url=http://127.0.0.1:8190/mcp");
         let a = super::arguments_codex(&c, None, "Bonjour");
         assert_eq!(
             &a[4..],

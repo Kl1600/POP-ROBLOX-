@@ -143,9 +143,22 @@ mod tests {
     #[test]
     fn retour_reste_dans_l_application() {
         assert_eq!(retour(None), "/forge");
-        assert_eq!(retour(Some("/forge?map=12&tache=3")), "/forge?map=12&tache=3");
-        assert_eq!(retour(Some("/forge/terminal?map=1")), "/forge/terminal?map=1");
-        for mauvais in ["https://exemple.com", "//exemple.com", "/forge//x", "/autre", "/forgerie", "/forge\\x"] {
+        assert_eq!(
+            retour(Some("/forge?map=12&tache=3")),
+            "/forge?map=12&tache=3"
+        );
+        assert_eq!(
+            retour(Some("/forge/terminal?map=1")),
+            "/forge/terminal?map=1"
+        );
+        for mauvais in [
+            "https://exemple.com",
+            "//exemple.com",
+            "/forge//x",
+            "/autre",
+            "/forgerie",
+            "/forge\\x",
+        ] {
             assert_eq!(retour(Some(mauvais)), "/forge", "{mauvais}");
         }
     }

@@ -367,7 +367,7 @@ mod tests {
             "t",
             "INFO",
             "relais",
-            &format!("connexion wss://pop-uefn.com/api/relay/ws?token={jeton}"),
+            &format!("connexion ws://127.0.0.1:8190/api/relay/ws?token={jeton}"),
         )
         .unwrap();
         j.ecrire("t", "ERREUR", "relais", "Authorization: Bearer abcdefgh")

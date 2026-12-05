@@ -319,7 +319,7 @@ fn gh(st: &AppState, method: reqwest::Method, url: String, token: &str) -> reqwe
         .request(method, url)
         .header("authorization", format!("Bearer {token}"))
         .header("accept", "application/vnd.github+json")
-        .header("user-agent", "pop-uefn")
+        .header("user-agent", "pop-roblox")
         .header("x-github-api-version", "2022-11-28")
 }
 

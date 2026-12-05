@@ -93,7 +93,7 @@ fn autoriser(app: &AppHandle, u: &Url) {
         .permission("allow-etat-relais")
         .permission("allow-corriger-adresse-relais")
         .permission("allow-relier")
-                .permission("allow-ignorer")
+        .permission("allow-ignorer")
         .permission("allow-forge-version")
         // Journal sur le disque (#597, #619) : Réglages → Diagnostic.
         .permission("allow-journal-ouvrir-dossier")
@@ -1848,7 +1848,10 @@ mod tests {
 
     #[test]
     fn seul_le_serveur_local_s_ouvre_dans_la_fenetre() {
-        let s = super::local::adresse().as_str().trim_end_matches('/').to_string();
+        let s = super::local::adresse()
+            .as_str()
+            .trim_end_matches('/')
+            .to_string();
         assert_eq!(s, format!("http://127.0.0.1:{}", pop_server::PORT_DEFAUT));
         assert!(page_pop(
             &s,

@@ -40,7 +40,10 @@ pub fn demarrer(app: &AppHandle) {
     let donnees = match app.path().app_local_data_dir() {
         Ok(d) => d,
         Err(e) => {
-            noter(app, Etat::Erreur(format!("Dossier des données introuvable : {e}")));
+            noter(
+                app,
+                Etat::Erreur(format!("Dossier des données introuvable : {e}")),
+            );
             return;
         }
     };
@@ -51,7 +54,10 @@ pub fn demarrer(app: &AppHandle) {
         jeton_local: None,
         sauvegardes: Some(donnees.join("sauvegardes")),
     };
-    pop_link::journal::info("forge", &format!("serveur local : base {}", cfg.base.display()));
+    pop_link::journal::info(
+        "forge",
+        &format!("serveur local : base {}", cfg.base.display()),
+    );
     let h = app.clone();
     tauri::async_runtime::spawn(async move {
         let (tx, rx) = tokio::sync::oneshot::channel();

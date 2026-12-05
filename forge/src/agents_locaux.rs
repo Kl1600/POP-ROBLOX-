@@ -326,9 +326,9 @@ mod tests {
 
     #[test]
     fn aucune_cle_dans_la_config() {
-        let c = config_claude("https://pop-uefn.com/");
-        assert!(c.contains("https://pop-uefn.com/mcp") && c.contains("${POP_TOKEN}"));
-        let a = arguments("codex", "https://pop-uefn.com", Path::new("x.json"), "go").unwrap();
+        let c = config_claude("http://127.0.0.1:8190/");
+        assert!(c.contains("http://127.0.0.1:8190/mcp") && c.contains("${POP_TOKEN}"));
+        let a = arguments("codex", "http://127.0.0.1:8190", Path::new("x.json"), "go").unwrap();
         assert!(a.contains(&"mcp_servers.pop.bearer_token_env_var=POP_TOKEN".to_string()));
         assert!(arguments("cursor", "https://x", Path::new("x"), "go").is_none());
         assert!(
@@ -342,7 +342,7 @@ mod tests {
         // #413 : après `--mcp-config`, Claude Code lisait la consigne comme un second fichier de configuration.
         let a = arguments(
             "claude_code",
-            "https://pop-uefn.com",
+            "http://127.0.0.1:8190",
             Path::new("pop.json"),
             "go",
         )

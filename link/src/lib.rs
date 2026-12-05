@@ -2108,29 +2108,6 @@ mod tests {
             .contains("reliez ce projet de nouveau"));
     }
 
-    /// #602, avec le vrai serveur (réseau requis, lancé à la main : `cargo test -- --ignored`) : par son adresse IP,
-    /// le POP de production coupe la connexion sécurisée, et la cause est « certificat ».
-    #[tokio::test]
-    #[ignore]
-    async fn vraie_ancienne_adresse() {
-        let ip = tokio::net::lookup_host("pop-uefn.com:443")
-            .await
-            .unwrap()
-            .find(|a| a.is_ipv4())
-            .unwrap()
-            .ip();
-        let req = format!("wss://{ip}/api/relay/ws")
-            .into_client_request()
-            .unwrap();
-        let e = tokio_tungstenite::connect_async(req).await.err().unwrap();
-        assert_eq!(Cause::de(&e), Cause::Certificat, "{e}");
-        let req = "wss://pop-uefn.com/api/relay/ws"
-            .into_client_request()
-            .unwrap();
-        let e = tokio_tungstenite::connect_async(req).await.err().unwrap();
-        assert_eq!(Cause::de(&e), Cause::Refusee, "sans jeton : {e}");
-    }
-
     #[tokio::test]
     async fn start_refuse_sans_projet() {
         let e = start(cfg("/dossier/qui/n/existe/pas")).err().unwrap();

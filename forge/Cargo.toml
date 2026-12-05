@@ -37,9 +37,6 @@ sha1 = "0.10"
 rand = "0.8"
 
 [target.'cfg(windows)'.dependencies]
-# Dictée rapide (#685) : whisper.cpp sur la carte graphique par Vulkan (NVIDIA, AMD, Intel). Le chargeur vulkan-1.dll est
-# livré avec Forge (tauri.windows.conf.json) ; sans carte compatible, whisper.cpp repasse sur le processeur.
-whisper-rs = { version = "0.16", features = ["vulkan"] }
 xcap = "0.9"
 # Jeton de reprise de session chiffré pour l'utilisateur Windows (DPAPI, #536).
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
