@@ -13,7 +13,6 @@ mod dictee;
 mod direct;
 mod local;
 mod relay;
-mod session;
 
 use serde::{Deserialize, Serialize};
 use std::{path::PathBuf, sync::Mutex, time::Duration};
@@ -128,8 +127,6 @@ fn autoriser(app: &AppHandle, u: &Url) {
         .permission("allow-blender-supprimer")
         .permission("allow-texte-creer")
         .permission("allow-lowmesh-reduire")
-        .permission("allow-jeton-lire")
-        .permission("allow-jeton-ecrire")
         .permission("allow-creation-garder")
         .permission("allow-importer")
         .permission("allow-projet-ouvert")
@@ -1765,8 +1762,6 @@ fn main() {
             blender_supprimer,
             texte_creer,
             lowmesh_reduire,
-            session::jeton_lire,
-            session::jeton_ecrire,
             creation_garder,
             journal_ouvrir_dossier,
             journal_dernieres_lignes

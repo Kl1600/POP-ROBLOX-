@@ -320,8 +320,6 @@ fn api() -> Router<AppState> {
         .route("/api/local", get(local::etat))
         .route("/api/local/entrer", get(local::entrer))
         .route("/api/auth/logout", post(auth::logout))
-        .route("/api/auth/forge-jeton", post(auth::forge_jeton))
-        .route("/api/auth/forge-reprise", post(auth::forge_reprise))
         .route("/api/auth/forgot", post(account::forgot))
         .route("/api/auth/reset", post(account::reset))
         .route("/api/me/profile", post(account::update_profile))

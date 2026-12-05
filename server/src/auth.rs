@@ -173,65 +173,6 @@ pub async fn open_session_opt(
     Ok(jar.add(cookie_session(state, token, remember)))
 }
 
-/// `POST /api/auth/forge-jeton` (#536) : jeton de reprise pour POP Roblox, lié à la session « Rester connecté » en
-/// cours. Forge le garde chiffré sur le PC et le présente si sa WebView a perdu le cookie (fermeture, mise à jour).
-pub async fn forge_jeton(State(st): State<AppState>, u: AuthUser) -> ApiResult<Value> {
-    let jeton = random_token();
-    let n =
-        sqlx::query("UPDATE sessions SET resume_hash = ? WHERE token_hash = ? AND remember = 1")
-            .bind(sha256_hex(&jeton))
-            .bind(&u.sid)
-            .execute(&st.db)
-            .await?
-            .rows_affected();
-    if n == 0 {
-        return Ok(Json(json!({ "jeton": null })));
-    }
-    Ok(Json(json!({ "jeton": jeton })))
-}
-
-#[derive(Deserialize)]
-pub struct RepriseIn {
-    jeton: String,
-}
-
-/// `POST /api/auth/forge-reprise` (#536) : rouvre la session de Forge avec son jeton de reprise. Le cookie et le
-/// jeton sont renouvelés (l'ancien jeton ne sert plus). Une session effacée (déconnexion, « Déconnecter partout »)
-/// ne se reprend pas.
-pub async fn forge_reprise(
-    State(st): State<AppState>,
-    crate::security::ClientIp(ip): crate::security::ClientIp,
-    jar: CookieJar,
-    Json(b): Json<RepriseIn>,
-) -> Result<(CookieJar, Json<Value>), AppError> {
-    rate_limit(&st, &format!("reprise:{ip}"))?;
-    let ancien = sha256_hex(b.jeton.trim());
-    let row: Option<(i64,)> = sqlx::query_as(
-        "SELECT s.user_id FROM sessions s JOIN users u ON u.id = s.user_id
-         WHERE s.resume_hash = ? AND s.remember = 1 AND s.expires_at > datetime('now') AND u.disabled = 0
-           AND COALESCE(s.last_seen, s.created_at, datetime('now')) > datetime('now', '-90 days')",
-    )
-    .bind(&ancien)
-    .fetch_optional(&st.db)
-    .await?;
-    let Some((uid,)) = row else {
-        return Err(AppError::Unauthorized);
-    };
-    let (token, jeton) = (random_token(), random_token());
-    sqlx::query("UPDATE sessions SET token_hash = ?, resume_hash = ?, last_seen = datetime('now'), expires_at = datetime('now', ?) WHERE resume_hash = ?")
-        .bind(sha256_hex(&token))
-        .bind(sha256_hex(&jeton))
-        .bind(format!("+{LONG_DAYS} days"))
-        .bind(&ancien)
-        .execute(&st.db)
-        .await?;
-    crate::security::audit(&st, Some(uid), "reprise_forge", "", &ip).await;
-    Ok((
-        jar.add(cookie_session(&st, token, true)),
-        Json(json!({ "jeton": jeton })),
-    ))
-}
-
 #[derive(Deserialize)]
 pub struct LoginIn {
     /// Identifiant ou adresse e-mail.
@@ -436,9 +377,9 @@ mod tests_rester_connecte {
             .unwrap()
     }
 
-    /// Critère 5 de #536 : durée de session selon « Rester connecté », et jeton de reprise de Forge.
+    /// Critère 5 de #536 : durée de session selon « Rester connecté ».
     #[tokio::test]
-    async fn duree_et_reprise() {
+    async fn duree_de_session() {
         let st = crate::test_state().await;
         compte(&st).await;
         // Coché (par défaut) : 90 jours, cookie qui survit à la fermeture.
@@ -453,69 +394,5 @@ mod tests_rester_connecte {
             None
         );
         assert!((jours(&st).await - 1.0).abs() < 0.01);
-
-        // Jeton de reprise de Forge (session « Rester connecté » seulement).
-        let tok = c.value().to_string();
-        let u = user_from_token(&st, &tok).await.unwrap().unwrap();
-        let Json(j) = forge_jeton(State(st.clone()), u.clone()).await.unwrap();
-        let jeton = j["jeton"].as_str().unwrap().to_string();
-        let u2 = user_from_token(
-            &st,
-            jar2.get(cookie_name(st.secure_cookies)).unwrap().value(),
-        )
-        .await
-        .unwrap()
-        .unwrap();
-        let Json(j2) = forge_jeton(State(st.clone()), u2).await.unwrap();
-        assert!(
-            j2["jeton"].is_null(),
-            "pas de reprise sans « Rester connecté »"
-        );
-        // La WebView a perdu son cookie : le jeton rouvre la session, avec un nouveau cookie et un nouveau jeton.
-        let ip = || crate::security::ClientIp("203.0.113.9".into());
-        let (jar3, Json(r)) = forge_reprise(
-            State(st.clone()),
-            ip(),
-            CookieJar::new(),
-            Json(RepriseIn {
-                jeton: jeton.clone(),
-            }),
-        )
-        .await
-        .unwrap();
-        let neuf = jar3
-            .get(cookie_name(st.secure_cookies))
-            .unwrap()
-            .value()
-            .to_string();
-        assert_eq!(user_from_token(&st, &neuf).await.unwrap().unwrap().id, 1);
-        assert!(
-            user_from_token(&st, &tok).await.unwrap().is_none(),
-            "l'ancien cookie ne sert plus"
-        );
-        assert!(
-            forge_reprise(
-                State(st.clone()),
-                ip(),
-                CookieJar::new(),
-                Json(RepriseIn { jeton })
-            )
-            .await
-            .is_err(),
-            "l'ancien jeton ne sert plus"
-        );
-        // Se déconnecter efface la session : le jeton ne la rouvre plus.
-        let mut jar4 = CookieJar::new();
-        jar4 = jar4.add(Cookie::new(cookie_name(st.secure_cookies), neuf));
-        logout(State(st.clone()), jar4).await.unwrap();
-        let nouveau = r["jeton"].as_str().unwrap().to_string();
-        assert!(forge_reprise(
-            State(st.clone()),
-            ip(),
-            CookieJar::new(),
-            Json(RepriseIn { jeton: nouveau })
-        )
-        .await
-        .is_err());
     }
 }
