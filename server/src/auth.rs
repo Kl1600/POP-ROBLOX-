@@ -35,7 +35,6 @@ pub fn session_token(jar: &CookieJar) -> Option<String> {
         .or_else(|| jar.get(COOKIE))
         .map(|c| c.value().to_string())
 }
-const SESSION_DAYS: i64 = 30;
 /// « Rester connecté » (#536) : session de 90 jours, prolongée à chaque utilisation.
 pub const LONG_DAYS: i64 = 90;
 
@@ -85,16 +84,6 @@ impl FromRequestParts<AppState> for AuthUser {
         let u = user_from_token(state, &token)
             .await?
             .ok_or(AppError::Unauthorized)?;
-        // Essai terminé sans abonnement : seuls le choix d'un abonnement, l'export et la déconnexion restent ouverts.
-        if crate::stripe::configured()
-            && !crate::stripe::allowed_when_expired(parts.uri.path())
-            && crate::stripe::access_state(state, u.id).await? == "expired"
-        {
-            return Err(AppError::Guard(
-                "abonnement",
-                "Votre essai est terminé : choisissez Starter ou Pro pour continuer.".into(),
-            ));
-        }
         // Dernière activité (au plus une écriture toutes les 5 minutes par session) ; « Rester connecté » prolonge la
         // session de 90 jours à chaque utilisation (#536).
         let _ = sqlx::query("UPDATE sessions SET last_seen = datetime('now'), expires_at = CASE WHEN remember = 1 THEN datetime('now', ?) ELSE expires_at END WHERE token_hash = ? AND (last_seen IS NULL OR last_seen < datetime('now', '-5 minutes'))")
@@ -139,17 +128,6 @@ pub fn hit(state: &AppState, key: &str, max: u32, window: Duration) -> bool {
     }
     e.0 += 1;
     e.0 <= max
-}
-
-pub async fn open_session(
-    state: &AppState,
-    jar: CookieJar,
-    user_id: i64,
-    ip: &str,
-    ua: &str,
-    mfa: bool,
-) -> Result<CookieJar, AppError> {
-    open_session_opt(state, jar, user_id, ip, ua, mfa, true).await
 }
 
 /// Cookie de session : 90 jours avec « Rester connecté », sinon cookie du navigateur (effacé à sa fermeture).
@@ -255,82 +233,6 @@ pub async fn forge_reprise(
 }
 
 #[derive(Deserialize)]
-pub struct RegisterIn {
-    email: String,
-    name: String,
-    password: String,
-    invite: Option<String>,
-    access: Option<String>,
-    #[serde(default)]
-    accept_terms: bool,
-}
-
-pub async fn register(
-    State(st): State<AppState>,
-    crate::security::ClientIp(ip): crate::security::ClientIp,
-    headers: axum::http::HeaderMap,
-    jar: CookieJar,
-    Json(b): Json<RegisterIn>,
-) -> Result<(CookieJar, Json<Value>), AppError> {
-    if !b.accept_terms {
-        return Err(bad("Acceptez les conditions d’utilisation et la politique de confidentialité pour continuer."));
-    }
-    rate_limit(&st, &b.email)?;
-    rate_limit(&st, &format!("ip:reg:{ip}"))?;
-    let email = b.email.trim().to_lowercase();
-    if !email.contains('@') || email.len() > 200 {
-        return Err(bad("Adresse e-mail invalide."));
-    }
-    crate::error::check_nom("Nom", &b.name, 1, 80)?;
-    crate::security::password_policy(&b.password, &email)?;
-    // Inscriptions sur liste d'attente : il faut une invitation de studio ou un lien d'accès validé.
-    let wid = crate::admin::signup_allowed(&st, &email, &ip, b.invite.as_deref(), b.access.as_deref()).await.map_err(|e| match e {
-        AppError::Forbidden => AppError::Conflict("Les inscriptions se font sur liste d’attente : demandez l’accès à la bêta depuis la page d’accueil.".into()),
-        other => other,
-    })?;
-    // Après le contrôle d'accès (#17) : sans invitation ni lien d'accès, on ne peut pas tester qui a un compte.
-    let exists: Option<(i64,)> = sqlx::query_as("SELECT id FROM users WHERE email = ?")
-        .bind(&email)
-        .fetch_optional(&st.db)
-        .await?;
-    if exists.is_some() {
-        return Err(AppError::Conflict(
-            "Un compte existe déjà avec cette adresse.".into(),
-        ));
-    }
-    let hash = hash_password(&b.password)?;
-    // Jamais administrateur selon l'adresse IP : un en-tête ou un proxy mal réglé suffirait à se faire passer pour
-    // l'ordinateur du serveur. Les administrateurs sont nommés par `pop-server admin ajouter <e-mail>` ou POP_ADMIN_EMAILS.
-    let id: i64 = sqlx::query_scalar("INSERT INTO users (email, name, password_hash, terms_at, plan, plan_source) VALUES (?, ?, ?, datetime('now'), 'starter', 'trial') RETURNING id")
-        .bind(&email)
-        .bind(b.name.trim())
-        .bind(hash)
-        .fetch_one(&st.db)
-        .await?;
-    if let Some(w) = wid {
-        crate::admin::mark_registered(&st, w, id).await;
-    }
-    if let Some(tok) = b.invite.filter(|t| !t.is_empty()) {
-        // Déjà acceptée par `mark_registered` si elle était pour cette adresse (#952) : le compte est créé de toute façon.
-        let _ = crate::studio::accept_invite_for(&st, id, &tok).await;
-    }
-    crate::security::audit(&st, Some(id), "compte_créé", &email, &ip).await;
-    // Lien de vérification de l'adresse (sans SMTP : compte vérifié d'office, voir verify.rs).
-    let mailed = crate::verify::start(&st, id, &email).await?;
-    let ua = headers
-        .get("user-agent")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("");
-    let jar = open_session(&st, jar, id, &ip, ua, false).await?;
-    Ok((
-        jar,
-        Json(
-            json!({ "id": id, "email": email, "name": b.name.trim(), "email_verified": !mailed, "verification_sent": mailed }),
-        ),
-    ))
-}
-
-#[derive(Deserialize)]
 pub struct LoginIn {
     /// Identifiant ou adresse e-mail.
     #[serde(alias = "login")]
@@ -367,10 +269,12 @@ pub async fn login(
             return Err(bad("Identifiant ou mot de passe incorrect."));
         }
     };
-    // Compte créé par l'admin, pas encore activé : il n'a pas de mot de passe connu (#42).
+    // Compte sans mot de passe connu (ancien compte créé par l'administration de POP) : refusé.
     if pending == 1 {
         let _ = verify_password(&b.password, &st.dummy_hash);
-        return Err(AppError::Conflict(crate::activation::PENDING_MSG.into()));
+        return Err(AppError::Conflict(
+            "Ce compte n'a pas de mot de passe.".into(),
+        ));
     }
     if locked == 1 {
         let _ = verify_password(&b.password, &st.dummy_hash);
@@ -448,16 +352,6 @@ async fn me_json(st: &AppState, u: AuthUser) -> ApiResult<Value> {
         .bind(u.id)
         .execute(&st.db)
         .await;
-    let staff = crate::admin::staff(&st, u.id).await?;
-    let admin = staff == crate::admin::Staff::Admin;
-    let moderator = staff == crate::admin::Staff::Moderator;
-    let pending: i64 = if staff > crate::admin::Staff::None {
-        sqlx::query_scalar("SELECT COUNT(*) FROM waitlist WHERE status = 'pending'")
-            .fetch_one(&st.db)
-            .await?
-    } else {
-        0
-    };
     let studios: Vec<(i64, String, String, i64)> = sqlx::query_as(
         "SELECT s.id, s.name, m.role, s.personal FROM memberships m JOIN studios s ON s.id = m.studio_id WHERE m.user_id = ? ORDER BY s.personal DESC, s.id",
     )
@@ -471,9 +365,8 @@ async fn me_json(st: &AppState, u: AuthUser) -> ApiResult<Value> {
                 .bind(sid)
                 .fetch_all(&st.db)
                 .await?;
-        let analyse = crate::billing::studio_analyse(&st, sid).await?;
         out.push(json!({
-            "id": sid, "name": sname, "role": role, "personal": personal == 1, "analyse": analyse,
+            "id": sid, "name": sname, "role": role, "personal": personal == 1,
             "maps": maps.into_iter().map(|(id, name, genre, rd, status)| json!({"id": id, "name": name, "genre": genre, "release_date": rd, "status": status})).collect::<Vec<_>>()
         }));
     }
@@ -484,8 +377,8 @@ async fn me_json(st: &AppState, u: AuthUser) -> ApiResult<Value> {
         .await?;
     let ui_prefs: Value = serde_json::from_str(&ui_prefs).unwrap_or_else(|_| json!({}));
     Ok(Json(
-        json!({ "user": u, "ui_prefs": ui_prefs, "credits": credits, "studios": out, "admin": admin, "moderator": moderator, "admin_pending": pending, "username": username, "must_change_password": must_change == 1, "email_verified": email_verified, "announcement": crate::announce::for_user(&st, u.id).await?,
-        "plan": crate::billing::user_plan(&st, u.id).await?, "trial_until": crate::billing::trial_until(&st, u.id).await?, "billing_state": crate::stripe::access_state(&st, u.id).await?, "analyse": crate::billing::user_analyse(&st, u.id).await?, "current_map": crate::courante::lire(&st, u.id).await?, "forge": crate::billing::has_forge(&st, u.id).await?, "beta": crate::billing::user_beta(&st, u.id).await?, "limite_maps": crate::billing::limite_maps(&st, u.id).await? }),
+        json!({ "user": u, "ui_prefs": ui_prefs, "credits": credits, "studios": out, "admin": false, "moderator": false, "admin_pending": 0, "username": username, "must_change_password": must_change == 1, "email_verified": email_verified, "announcement": null,
+        "plan": "pro", "trial_until": null, "billing_state": "active", "analyse": false, "current_map": crate::courante::lire(&st, u.id).await?, "forge": true, "beta": false, "limite_maps": null }),
     ))
 }
 

@@ -4036,6 +4036,7 @@ const EN: Record<string, string> = {
  "Un compte existe déjà avec cette adresse.": "An account already exists with this address.",
  "Les inscriptions se font sur liste d’attente : demandez l’accès à la bêta depuis la page d’accueil.": "Sign-ups go through a waitlist: request beta access from the home page.",
  "Identifiant ou mot de passe incorrect.": "Wrong username or password.",
+ "Ce compte n'a pas de mot de passe.": "This account has no password.",
  "Trop d’essais : ce compte est bloqué 15 minutes. Utilisez « Mot de passe oublié » si besoin.": "Too many attempts: this account is locked for 15 minutes. Ask the POP team for help if needed.",
  "Studio de {0}": "{0}’s studio",
  "Distributeur d’objets": "Item spawner",

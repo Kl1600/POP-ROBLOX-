@@ -295,7 +295,6 @@ pub async fn demander(
     Path(mid): Path<i64>,
     Json(b): Json<DemandeIn>,
 ) -> ApiResult<Value> {
-    crate::billing::require_forge(&st, u.id).await?;
     let ctx = map_ctx(&st, &u, mid).await?;
     ctx.can_edit()?;
     let texte: String = b.texte.trim().chars().take(600).collect();

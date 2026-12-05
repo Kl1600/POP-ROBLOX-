@@ -77,7 +77,6 @@ async fn image_de(
     (mid, aid, id): (i64, i64, i64),
     stockage: impl Fn() -> Result<S3, AppError>,
 ) -> Result<Response, AppError> {
-    crate::billing::require_forge(st, u.id).await?;
     map_ctx(st, u, mid).await?;
     mon_agent(st, mid, aid, u.id).await?;
     let key: String = sqlx::query_scalar(
@@ -114,7 +113,6 @@ pub async fn route_fil(
     Path((mid, aid)): Path<(i64, i64)>,
     axum::extract::Query(q): axum::extract::Query<std::collections::HashMap<String, String>>,
 ) -> ApiResult<Value> {
-    crate::billing::require_forge(&st, u.id).await?;
     map_ctx(&st, &u, mid).await?;
     mon_agent(&st, mid, aid, u.id).await?;
     let canal = q
@@ -131,7 +129,6 @@ pub async fn route_ecrire(
     Path((mid, aid)): Path<(i64, i64)>,
     Json(b): Json<MessageIn>,
 ) -> ApiResult<Value> {
-    crate::billing::require_forge(&st, u.id).await?;
     map_ctx(&st, &u, mid).await?;
     mon_agent(&st, mid, aid, u.id).await?;
     let b = texte(&b.body)?;
@@ -153,7 +150,6 @@ pub async fn route_equipe(
     Path(mid): Path<i64>,
     Json(b): Json<MessageIn>,
 ) -> ApiResult<Value> {
-    crate::billing::require_forge(&st, u.id).await?;
     map_ctx(&st, &u, mid).await?;
     let choix = b.agents.clone();
     let b = texte(&b.body)?;

@@ -3672,61 +3672,6 @@ mod tests_compte {
         .is_err());
     }
 
-    /// #847 : POP Forge ouvert à tout compte qui a accès à POP (bêta, Starter, essai, Pro), plus seulement au Pro.
-    #[tokio::test]
-    async fn forge_pour_tous_les_comptes() {
-        let m = monde().await;
-        let t = jeton(&m, Some(m.equipe), "write").await;
-        let aid: i64 = sqlx::query_scalar("SELECT id FROM api_tokens WHERE token_hash = ?")
-            .bind(sha256_hex(&t))
-            .fetch_one(&m.st.db)
-            .await
-            .unwrap();
-        let u = AuthUser {
-            id: m.uid,
-            email: "ia@a.fr".into(),
-            name: "Yanis".into(),
-            sid: String::new(),
-        };
-        let ecrire = || {
-            crate::messages::route_ecrire(
-                State(m.st.clone()),
-                u.clone(),
-                Path((m.equipe, aid)),
-                Json(serde_json::from_value(json!({ "body": "coucou" })).unwrap()),
-            )
-        };
-        let comptes = [
-            ("bêta", "UPDATE users SET plan = 'starter', plan_source = 'manual', sub_status = NULL, trial_until = NULL WHERE id = ?"),
-            ("Starter", "UPDATE users SET plan = 'starter', plan_source = 'stripe', sub_status = 'active', trial_until = NULL WHERE id = ?"),
-            ("essai", "UPDATE users SET plan = 'starter', plan_source = 'stripe', sub_status = NULL, trial_until = datetime('now', '+3 days') WHERE id = ?"),
-            ("Pro", "UPDATE users SET plan = 'pro', plan_source = 'stripe', sub_status = 'active', trial_until = NULL WHERE id = ?"),
-        ];
-        for (nom, sql) in comptes {
-            sqlx::query(sql)
-                .bind(m.uid)
-                .execute(&m.st.db)
-                .await
-                .unwrap();
-            assert!(
-                crate::billing::has_forge(&m.st, m.uid).await.unwrap(),
-                "{nom} : Forge"
-            );
-            assert!(
-                crate::billing::require_forge(&m.st, m.uid).await.is_ok(),
-                "{nom} : routes de Forge"
-            );
-            assert!(
-                ecrire().await.is_ok(),
-                "{nom} : message à une IA depuis Forge"
-            );
-            assert!(
-                !mcp_call(&m.st, &t, "list_tasks", json!({})).await.0,
-                "{nom} : MCP"
-            );
-        }
-    }
-
     /// #95 : un agent lancé depuis Forge reçoit sa map dès la création, seulement si le compte peut la modifier.
     #[tokio::test]
     async fn jeton_avec_sa_map() {

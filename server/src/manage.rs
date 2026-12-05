@@ -660,26 +660,18 @@ pub async fn delete_me(
 
 // ---------- Sauvegardes ----------
 
-/// Copie cohérente de la base chaque jour (VACUUM INTO), 14 jours gardés, dans « backups/ » à côté de la base.
-pub async fn backup_loop(st: AppState, db_url: String) {
-    let path = db_url
-        .trim_start_matches("sqlite://")
-        .trim_start_matches("sqlite:")
-        .to_string();
-    let dir = std::path::Path::new(&path)
-        .parent()
-        .map(|p| p.join("backups"))
-        .unwrap_or_else(|| "backups".into());
-    let dir = if dir.as_os_str().is_empty() || dir == std::path::Path::new("backups") {
-        std::path::PathBuf::from("backups")
-    } else {
-        dir
-    };
+/// Copie cohérente de la base chaque jour (VACUUM INTO), 14 jours gardés, dans `dir` (aucune sans dossier).
+/// Nettoie aussi les jetons OAuth expirés, toutes les heures.
+pub async fn backup_loop(st: AppState, dir: Option<std::path::PathBuf>) {
     loop {
         let day = chrono::Utc::now().format("%Y-%m-%d").to_string();
+        let Some(dir) = dir.as_ref() else {
+            crate::oauth::cleanup(&st).await;
+            tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
+            continue;
+        };
         let file = dir.join(format!("pop-{day}.db"));
-        if !file.exists() && std::fs::create_dir_all(&dir).is_ok() {
-            crate::legal::purge(&st).await;
+        if !file.exists() && std::fs::create_dir_all(dir).is_ok() {
             match sqlx::query(crate::sql!(
                 "VACUUM INTO '{}'",
                 file.to_string_lossy().replace('\'', "''")
@@ -690,7 +682,7 @@ pub async fn backup_loop(st: AppState, db_url: String) {
                 Ok(_) => tracing::info!("sauvegarde : {}", file.display()),
                 Err(e) => tracing::warn!("sauvegarde impossible : {e}"),
             }
-            if let Ok(rd) = std::fs::read_dir(&dir) {
+            if let Ok(rd) = std::fs::read_dir(dir) {
                 let mut olds: Vec<_> = rd
                     .flatten()
                     .map(|e| e.path())
