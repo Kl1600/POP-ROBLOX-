@@ -1,8 +1,0 @@
-# Faire la miniature de la map
-
-1. **Photos seulement si l'humain les demande** (la consigne de la tâche le dit) : alors 2 ou 3 vraies photos de l'île avec `capture_island` (angles qui montrent le gameplay, pas le vide). Sinon, pas de `capture_island` : fabriquez le fond vous-même (1920 × 1080, dessiné par un script), inspiré du contexte de la map (`get_plan`, documentation avec `list_pages` / `read_page`, `list_actors`) et des exemples de la bibliothèque (`get_thumbnail_kit`), sans les recopier. La miniature doit être fidèle à l'univers et au gameplay de la map.
-2. **S'inspirer sans recopier** : `get_thumbnail_kit` avec des mots-clés du genre de la map. Regardez les inspirations pour les couleurs, le placement du titre et le style ; ne les recopiez jamais et ne les mettez jamais dans l'image.
-3. **Composer** : `compose_thumbnail` avec la meilleure photo (`capture`) ou votre fond (`background_png_base64`), un titre court (3 à 4 mots, 40 caractères au plus), un sous-titre facultatif, des couleurs contrastées (`#RRVVBB`) et la position du titre. Les polices, cadres et effets viennent seulement des ingrédients (`font`, `overlays`).
-4. **Règles d'Epic** : pas de XP, AFK, farm, pièces, V-Bucks, Robux, « gratuit », ni de nom d'Epic, de Fortnite ou d'un autre jeu ; pas de touche ni de manette ; pas de faux éléments d'interface, pas de texte racoleur ; pas de skins ni de logos d'autres jeux.
-5. **Refus** : POP rend la raison (mot interdit, commande, image trop proche d'une inspiration). Corrigez et recommencez, sans contourner la règle.
-6. Montrez les liens de la miniature et du logo à l'humain : c'est lui qui choisit et envoie à Epic.

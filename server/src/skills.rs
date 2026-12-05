@@ -13,32 +13,43 @@ use axum::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-/// Compétences fournies par POP : (nom, titre, contenu).
+/// Compétences fournies par POP : (nom, titre, contenu). Chaque fait Roblox est vérifié dans la doc officielle
+/// (create.roblox.com/docs) ; la source est en tête de chaque fichier.
 pub const POP: &[(&str, &str, &str)] = &[
     (
-        "verse",
-        "Écrire du Verse pour UEFN avec POP",
-        include_str!("../skills/verse.md"),
+        "luau",
+        "Écrire du Luau pour Roblox : types de scripts, emplacements, ModuleScripts",
+        include_str!("../skills/luau.md"),
     ),
     (
-        "appareils",
-        "Placer et régler des appareils",
-        include_str!("../skills/appareils.md"),
+        "client-serveur",
+        "Client et serveur : RemoteEvents, RemoteFunctions et sécurité (ne jamais faire confiance au client)",
+        include_str!("../skills/client-serveur.md"),
     ),
     (
-        "session-test",
-        "Tester en session et corriger en boucle",
-        include_str!("../skills/session-test.md"),
+        "donnees",
+        "Sauvegarder avec DataStoreService",
+        include_str!("../skills/donnees.md"),
     ),
     (
-        "lore",
-        "Archiver dans Lore",
-        include_str!("../skills/lore.md"),
+        "achats",
+        "Vendre avec MarketplaceService : passes et produits de développeur",
+        include_str!("../skills/achats.md"),
     ),
     (
-        "level-design",
-        "Faire le level design d'une map : brief, plan, blockout, kit modulaire, habillage, audit, captures",
-        include_str!("../skills/level-design.md"),
+        "teleportation",
+        "Téléporter avec TeleportService",
+        include_str!("../skills/teleportation.md"),
+    ),
+    (
+        "test-studio",
+        "Tester dans Roblox Studio et lire la sortie (serveur MCP de Studio)",
+        include_str!("../skills/test-studio.md"),
+    ),
+    (
+        "regles-roblox",
+        "Règles de Roblox à respecter : Community Standards, filtrage du texte, maturité, publication",
+        include_str!("../skills/regles-roblox.md"),
     ),
     (
         "blockout",
@@ -46,23 +57,8 @@ pub const POP: &[(&str, &str, &str)] = &[
         include_str!("../skills/blockout.md"),
     ),
     (
-        "habillage",
-        "Habiller une map par zones, avec les props du catalogue, puis l'auditer",
-        include_str!("../skills/habillage.md"),
-    ),
-    (
-        "rangement",
-        "Ranger le niveau et modifier les acteurs par lot",
-        include_str!("../skills/rangement.md"),
-    ),
-    (
-        "miniature",
-        "Faire la miniature de la map",
-        include_str!("../skills/miniature.md"),
-    ),
-    (
         "studio3d",
-        "Modéliser avec Blender pour UEFN : échelle, méthode, budgets, exemples vérifiés",
+        "Modéliser avec Blender (échelle encore celle d'UEFN : conversion Roblox prévue à l'étape 4)",
         include_str!("../skills/studio3d.md"),
     ),
 ];
@@ -346,49 +342,111 @@ mod tests {
             l.as_array().unwrap().len(),
             POP.len() + COMPETENCES_BLENDER.len()
         );
-        let Json(verse) = get(State(st.clone()), v.clone(), Path((s1, "verse".into())))
-            .await
-            .unwrap();
-        assert!(verse["content"]
-            .as_str()
-            .unwrap()
-            .contains("search_library"));
-        // Blockout en couleurs (#667) : listé et lisible comme par list_skills et get_skill.
+        // Compétences Roblox (étape 3) : plus aucune compétence UEFN, et les points clés de la doc Roblox sont là.
         let noms = liste(&st, s1).await.unwrap();
-        assert!(noms.iter().any(|s| s["name"] == "blockout"));
-        assert!(noms.iter().any(|s| s["name"] == "level-design"));
-        assert!(noms.iter().any(|s| s["name"] == "habillage"));
-        let ld = lire(&st, s1, "level-design").await.unwrap();
-        let texte = ld.to_string();
-        for outil in [
-            "blockout_from_plan",
-            "build_modular",
-            "dress_zone",
-            "audit_level",
-            "capture_island",
-            "Lisibilité",
-            "paint_terrain",
-            "ask_user",
-            "« Créer un terrain »",
+        for ancienne in [
+            "verse",
+            "appareils",
+            "session-test",
+            "lore",
+            "level-design",
+            "habillage",
+            "rangement",
+            "miniature",
         ] {
             assert!(
-                texte.contains(outil),
-                "level-design ne parle pas de {outil}"
+                !noms.iter().any(|s| s["name"] == ancienne),
+                "{ancienne} encore listée"
+            );
+            assert!(lire(&st, s1, ancienne).await.is_err(), "{ancienne}");
+        }
+        for (nom, faits) in [
+            (
+                "luau",
+                &[
+                    "RunContext",
+                    "ModuleScript",
+                    "LocalScript",
+                    "ServerScriptService",
+                    "task.wait",
+                ][..],
+            ),
+            (
+                "client-serveur",
+                &[
+                    "FireServer",
+                    "OnServerEvent",
+                    "InvokeClient",
+                    "math.isfinite",
+                    "FilterStringAsync",
+                ][..],
+            ),
+            (
+                "donnees",
+                &[
+                    "pcall",
+                    "UpdateAsync",
+                    "Enable Studio Access to API Services",
+                    "BindToClose",
+                    "LocalScript",
+                ][..],
+            ),
+            (
+                "achats",
+                &[
+                    "ProcessReceipt",
+                    "PurchaseGranted",
+                    "NotProcessedYet",
+                    "PurchaseId",
+                    "UserOwnsGamePassAsync",
+                ][..],
+            ),
+            (
+                "teleportation",
+                &["TeleportAsync", "TeleportInitFailed", "GetJoinData"][..],
+            ),
+            (
+                "test-studio",
+                &[
+                    "get_console_output",
+                    "start_stop_play",
+                    "execute_luau",
+                    "save_place",
+                ][..],
+            ),
+            (
+                "regles-roblox",
+                &["Community Standards", "Restricted", "FilterStringAsync"][..],
+            ),
+        ] {
+            let c = get(State(st.clone()), v.clone(), Path((s1, nom.into())))
+                .await
+                .unwrap()
+                .0["content"]
+                .as_str()
+                .unwrap()
+                .to_string();
+            assert!(
+                c.contains("create.roblox.com") || c.contains("about.roblox.com"),
+                "{nom} : source"
+            );
+            for f in faits {
+                assert!(c.contains(f), "{nom} ne parle pas de {f}");
+            }
+            assert!(
+                !c.contains("UEFN") && !c.contains("Verse"),
+                "{nom} parle encore d'UEFN"
             );
         }
-        // Le terrain se demande dès le brief (#889), pas à l'étape du sol : la question avant le plan, la lecture de la
-        // réponse à l'étape 5 bis.
-        let sol = texte
-            .find("À l'étape 1 (brief)")
-            .expect("question du terrain à l'étape 1");
-        let lecture = texte
-            .find("À l'étape 5 bis")
-            .expect("lecture de la réponse à l'étape 5 bis");
-        assert!(sol < lecture && texte[sol..lecture].contains("ask_user"));
-        assert!(texte[lecture..].contains("get_answer") && !texte[lecture..].contains("ask_user"));
+        // Blockout en couleurs (#667) : listé, palette gardée, en Roblox (Part ancrée, studs).
+        assert!(noms.iter().any(|s| s["name"] == "blockout"));
         let bl = lire(&st, s1, "blockout").await.unwrap();
         let c = bl["content"].as_str().unwrap();
-        assert!(c.contains("equipe-a") && c.contains("5,12"), "{c}");
+        assert!(
+            c.contains("equipe-a") && c.contains("Anchored = true") && c.contains("stud"),
+            "{c}"
+        );
+        assert!(!c.contains("Fortnite") && !c.contains("UEFN"), "{c}");
         // Un membre ajoute une compétence ; l'invité ne peut pas.
         let b = |n: &str| {
             Json(serde_json::from_value::<SkillIn>(json!({ "name": n, "title": "Règles du studio", "content": "Toujours nommer en français." })).unwrap())
