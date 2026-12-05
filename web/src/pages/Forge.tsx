@@ -84,7 +84,8 @@ const SECTIONS: [Section, string, any][] = [
  * sous les mêmes clés. Plus d'écran « Vérifications » (#884) : il est dans Lancer et suivre (Vérification, Test). */
 const GROUPES: [string, string, Section[]][] = [
   ['', '', ['accueil']],
-  ['construire', tr("Construire"), ['agents', 'equipe', 'plan', 'bibliotheque', 'outils']],
+  // Masqués pour le moment (décision de Kl1600, 05/12) : Équipe, Documentation, Plan 2D, Bibliothèque. Le code reste.
+  ['construire', tr("Construire"), ['agents', 'outils']],
 ]
 const CATEGORIES = ['', 'construire', 'organiser', 'publier', 'studio']
 /** Préférences de la barre latérale, gardées sur le compte (ui_prefs.forge_nav) : ordre par catégorie (#871), catégories
