@@ -716,12 +716,12 @@ if G.get("POP_APERCU_VUES") is True:
     n = 384
     vues = [((1.0, -1.2, 0.8), False), ((0, -1, 0), True), ((1, 0, 0), True), ((0, 0, 1), True)]
     planche = np.zeros((2 * n, 2 * n, 4), dtype=np.float32)
-    # Repère d'échelle dans la vue de face : un joueur de Fortnite (192 cm), gris, à droite de l'objet.
-    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.25, depth=1.92, location=(hi.x + 0.45, c.y, 0.96))
+    # Repère d'échelle dans la vue de face : un avatar Roblox d'environ 5,5 studs (154 cm), gris, à droite de l'objet.
+    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.25, depth=1.54, location=(hi.x + 0.45, c.y, 0.77))
     joueur = bpy.context.object
-    joueur.name = "pop_joueur_192cm"
+    joueur.name = "pop_avatar_154cm"
     joueur.data.materials.append(pop_materiau("pop_gris", (0.5, 0.5, 0.5)))
-    jl, jh = Vector((lo.x, lo.y, min(lo.z, 0))), Vector((hi.x + 0.7, hi.y, max(hi.z, 1.92)))
+    jl, jh = Vector((lo.x, lo.y, min(lo.z, 0))), Vector((hi.x + 0.7, hi.y, max(hi.z, 1.54)))
     for i, (d, ortho) in enumerate(vues):
         f = os.path.join(T, "vue%d.png" % i)
         joueur.hide_render = i != 1

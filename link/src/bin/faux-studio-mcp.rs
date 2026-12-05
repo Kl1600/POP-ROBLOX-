@@ -160,6 +160,39 @@ fn op(place: &mut Place, op: &str, a: &Value) -> Result<Value, String> {
             };
             r = json!({ "actors": fiches, "missing": m, "echecs": echecs, "renames": renames });
         }
+        // Blender → Roblox : InsertService:LoadAsset simulé ; l'asset 404 n'appartient pas au créateur.
+        "inserer" => {
+            let id = a["asset_id"].as_i64().unwrap_or(0);
+            if id == 404 {
+                return Err(format!(
+                    "POP_LOADASSET:User is not authorized to access Asset {id}"
+                ));
+            }
+            let attendu = vec3(&a["attendu"]).unwrap_or([4.0, 4.0, 4.0]);
+            let mut props = serde_json::Map::from_iter([("Anchored".to_string(), json!(true))]);
+            if let Some(t) = a["texture"].as_str() {
+                props.insert("TextureID".into(), json!(t));
+            }
+            let i = Inst {
+                nom: a["name"].as_str().unwrap_or("Model").into(),
+                classe: "Model".into(),
+                parent: a["folder"]
+                    .as_str()
+                    .filter(|f| !f.is_empty())
+                    .unwrap_or("Workspace")
+                    .into(),
+                pop: Some(place.nouveau_guid()),
+                pos: vec3(&a["location"]).unwrap_or([0.0; 3]),
+                rot: [0.0; 3],
+                taille: attendu,
+                props,
+            };
+            let ident = place.ident(&i);
+            let f = place.fiche(&i);
+            place.ajouter(i);
+            // Importé 3,57 fois trop grand (mètres lus comme studs), remis à la taille attendue.
+            r = json!({ "id": ident, "actors": [f], "echelle": 0.28, "textures": if a["texture"].is_null() { 0 } else { 1 }, "meshparts": 1, "taille": attendu });
+        }
         "poser" => {
             let mut i = if let Some(like) = a["like"].as_str().filter(|l| !l.is_empty()) {
                 let k = place
