@@ -71,6 +71,23 @@ pub async fn compte(st: &AppState) -> Result<i64, AppError> {
 #[derive(Deserialize)]
 pub struct EntrerQ {
     jeton: String,
+    /// Écran à ouvrir ensuite (lien `pop-roblox://map/…`) : un chemin sous `/forge`, rien d'autre.
+    vers: Option<String>,
+}
+
+/// Chemin de retour accepté : `/forge`, `/forge?…` ou `/forge/…`, sans `//`, `\\` ni caractère de contrôle.
+fn retour(vers: Option<&str>) -> String {
+    match vers {
+        Some(v)
+            if (v == "/forge" || v.starts_with("/forge?") || v.starts_with("/forge/"))
+                && !v.contains("//")
+                && !v.contains('\\')
+                && !v.chars().any(|c| c.is_control()) =>
+        {
+            v.to_string()
+        }
+        _ => "/forge".into(),
+    }
 }
 
 /// `GET /api/local/entrer?jeton=…` : ouvre la session du compte local et renvoie vers l'interface de l'application.
@@ -84,7 +101,7 @@ pub async fn entrer(
     }
     let id = compte(&st).await?;
     let jar = open_session_opt(&st, jar, id, "127.0.0.1", "POP Roblox", false, true).await?;
-    Ok((jar, Redirect::to("/forge")).into_response())
+    Ok((jar, Redirect::to(&retour(q.vers.as_deref()))).into_response())
 }
 
 /// `GET /api/local` : dit à l'interface que POP Roblox tourne en local (pas de déconnexion, pas de compte à gérer).
@@ -121,5 +138,15 @@ mod tests {
             .await
             .unwrap();
         assert!(!crate::auth::verify_password("", &h));
+    }
+
+    #[test]
+    fn retour_reste_dans_l_application() {
+        assert_eq!(retour(None), "/forge");
+        assert_eq!(retour(Some("/forge?map=12&tache=3")), "/forge?map=12&tache=3");
+        assert_eq!(retour(Some("/forge/terminal?map=1")), "/forge/terminal?map=1");
+        for mauvais in ["https://exemple.com", "//exemple.com", "/forge//x", "/autre", "/forgerie", "/forge\\x"] {
+            assert_eq!(retour(Some(mauvais)), "/forge", "{mauvais}");
+        }
     }
 }

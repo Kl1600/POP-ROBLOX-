@@ -1,4 +1,4 @@
-// Rester connecté dans POP Forge (#536). La WebView de Forge peut perdre son cookie de session (fermeture brutale,
+// Rester connecté dans POP Roblox (#536). La WebView de Forge peut perdre son cookie de session (fermeture brutale,
 // mise à jour) : Forge garde sur le PC un jeton de reprise, chiffré pour l'utilisateur Windows, et la page le présente
 // au lancement pour rouvrir la session sans redemander les identifiants.
 import { api } from './api'
@@ -8,7 +8,7 @@ const forge = (): Invoke | null => {
   const w = window as any
   return w.__TAURI__?.core?.invoke ?? w.__TAURI_INTERNALS__?.invoke ?? null
 }
-/** Dans POP Forge (fenêtre Tauri) plutôt que dans un navigateur (#848 : les écrans de gestion ne s'ouvrent que dans Forge). */
+/** Dans POP Roblox (fenêtre Tauri) plutôt que dans un navigateur (#848 : les écrans de gestion ne s'ouvrent que dans Forge). */
 export const estForge = () => !!forge()
 /** Commandes de Forge (Tauri), ou null dans un navigateur. */
 export const invokeForge = forge

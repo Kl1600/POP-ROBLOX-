@@ -201,7 +201,7 @@ pub async fn demarrer(st: &AppState, ctx: &MapCtx, cle: &str) -> Result<Value, A
     }
     crate::access::notify(st, ctx.map_id, json!({ "t": "refresh", "what": "tasks" }));
     let note = if ia.is_none() {
-        Some(format!("Aucune de vos IA n'est connectée à cette map : la tâche #{numero} reste non attribuée. Lancez votre IA dans POP Forge, elle la trouvera avec next_task."))
+        Some(format!("Aucune de vos IA n'est connectée à cette map : la tâche #{numero} reste non attribuée. Lancez votre IA dans POP Roblox, elle la trouvera avec next_task."))
     } else {
         None
     };

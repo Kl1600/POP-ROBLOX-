@@ -562,7 +562,7 @@ pub async fn claim(st: &AppState, agent: i64, mid: i64, number: i64) -> Result<V
     .await?;
     if a_lui.is_none() {
         return Err(AppError::Conflict(format!(
-            "La tâche #{number} est celle d'un autre membre : un agent ne la prend que si son humain la lui attribue (POP Forge → Agents). Prenez une de vos tâches (next_task)."
+            "La tâche #{number} est celle d'un autre membre : un agent ne la prend que si son humain la lui attribue (POP Roblox → Agents). Prenez une de vos tâches (next_task)."
         )));
     }
     let autre: Option<(i64, String, String)> = sqlx::query_as(

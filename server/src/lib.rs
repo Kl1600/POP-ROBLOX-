@@ -592,7 +592,7 @@ fn api() -> Router<AppState> {
             post(scenarios::route_capture),
         )
         // Rémunérer
-        // POP Forge : relais, Organiseur, éditeur Verse, IA, MCP
+        // POP Roblox : relais, Organiseur, éditeur Verse, IA, MCP
         .route("/api/maps/{mid}/relay/pair", post(uefn::pair_code))
         .route("/api/maps/{mid}/relay", get(uefn::devices))
         .route("/api/relay-devices/{id}", delete(uefn::delete_device))
@@ -817,7 +817,13 @@ fn api() -> Router<AppState> {
         )
 }
 
-/// Port local de POP Roblox (POP Forge utilise 8080 : les deux applications tournent côte à côte).
+/// Ouvre l'entrée du compte local pour ce jeton (à usage unique, voir `local.rs`). L'application en donne un
+/// nouveau à chaque ouverture de sa fenêtre.
+pub fn armer_entree(jeton: &str) {
+    local::armer(jeton);
+}
+
+/// Port local de POP Roblox (POP Roblox utilise 8080 : les deux applications tournent côte à côte).
 pub const PORT_DEFAUT: u16 = 8190;
 
 /// Réglages du serveur intégré.
@@ -853,7 +859,7 @@ pub async fn run(
         .connect_with(opts)
         .await?;
     sqlx::migrate!("./migrations").run(&db).await?;
-    // Graine du catalogue des assets (héritée de POP Forge, convertie pour Roblox à l'étape 3).
+    // Graine du catalogue des assets (héritée de POP Roblox, convertie pour Roblox à l'étape 3).
     catalogue_assets::seed(&db).await?;
     modulaire::seed(&db).await?;
     let st = AppState {

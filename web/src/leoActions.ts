@@ -4,7 +4,7 @@
 import { api } from './api'
 import { tr, LOCALE } from './i18n/t'
 
-/** `forge` : Léo tourne dans POP Forge (#587) ; « ouvre … » vise d'abord les écrans de Forge (cible « forge:<écran> »). */
+/** `forge` : Léo tourne dans POP Roblox (#587) ; « ouvre … » vise d'abord les écrans de Forge (cible « forge:<écran> »). */
 export type Ctx = { mapId?: number; studioId?: number; meId: number; forge?: boolean; studios?: { id: number; name: string; personal?: boolean; maps: { id: number; name: string }[] }[] }
 /** Réponse de Léo à une demande d'action : aller sur une page, ou une action à confirmer. */
 export type Reponse =
@@ -94,11 +94,11 @@ const PAGES: [RegExp, string, () => string][] = [
   [/\b(parametres|reglages|settings)\b/, '/parametres', () => tr("Paramètres")],
   [/\b(aide|support|help)\b/, '/aide', () => tr("Aide et support")],
   [/\b(maps a faire|idees|analyse|tendances|ideas|trends)\b/, '/analyse/a-faire', () => tr("Maps à faire")],
-  [/\b(forge|relais|uefn)\b/, '/parametres?onglet=uefn', () => tr("POP Forge")],
+  [/\b(forge|relais|uefn)\b/, '/parametres?onglet=uefn', () => tr("POP Roblox")],
   [/\b(dashboard|accueil|tableau de bord|home)\b/, '', () => tr("Dashboard")],
 ]
 
-/** Écrans de POP Forge (#587), cherchés avant ceux du site quand Léo tourne dans Forge. */
+/** Écrans de POP Roblox (#587), cherchés avant ceux du site quand Léo tourne dans Forge. */
 const PAGES_FORGE: [RegExp, string, () => string][] = [
   [/\b(terminal|terminaux|terminals?)\b/, 'forge:agents', () => tr("Agents")],
   [/\b(agents?|ia|ias|ai|ais)\b/, 'forge:agents', () => tr("Agents")],

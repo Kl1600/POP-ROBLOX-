@@ -1221,13 +1221,13 @@ pub async fn ask(
             ),
             "offline" => ls(
                 en,
-                "Le relais UEFN est hors ligne : lancez POP Forge sur le PC où UEFN est ouvert.",
-                "The UEFN relay is offline: run POP Forge on the PC where UEFN is open.",
+                "Le relais UEFN est hors ligne : lancez POP Roblox sur le PC où UEFN est ouvert.",
+                "The UEFN relay is offline: run POP Roblox on the PC where UEFN is open.",
             ),
             "unlinked" => ls(
                 en,
-                "Aucun projet UEFN n’est relié à cette map : reliez-le avec un code d’appairage (Paramètres → POP Forge).",
-                "No UEFN project is linked to this map: link it with a pairing code (Settings → POP Forge).",
+                "Aucun projet UEFN n’est relié à cette map : reliez-le avec un code d’appairage (Paramètres → POP Roblox).",
+                "No UEFN project is linked to this map: link it with a pairing code (Settings → POP Roblox).",
             ),
             other => tf!(en, "Relais UEFN : {other}.", "UEFN relay: {other}."),
         };

@@ -1,11 +1,11 @@
 //! UEFN Link dans Forge (#77) : le relais tourne dans le processus de Forge, avec la même configuration que
-//! `pop-link.exe` (`%APPDATA%\pop-link\config.json`). Si un `pop-link.exe` est déjà ouvert (port 47800 pris),
+//! `pop-link.exe` (`%APPDATA%\pop-roblox-link\config.json`). Si un `pop-link.exe` est déjà ouvert (port 47900 pris),
 //! Forge ne lance pas un second relais et le dit.
 use std::{collections::HashSet, sync::Mutex, time::Duration};
 use tauri::{AppHandle, Manager};
 
 /// Port de la page d'état du relais, le même que `pop-link.exe`.
-pub const PORT: u16 = 47800;
+pub const PORT: u16 = 47900;
 
 #[derive(Clone)]
 enum Etat {
@@ -78,7 +78,7 @@ pub async fn demarrer(app: &AppHandle) {
         Etat::NonRelie => pop_link::journal::info("relais", "aucun projet UEFN relié"),
         Etat::Ailleurs => pop_link::journal::info(
             "relais",
-            "port 47800 déjà pris : relais ouvert dans pop-link.exe",
+            "port 47900 déjà pris : relais ouvert dans pop-link.exe",
         ),
         Etat::Erreur(e) => {
             pop_link::journal::erreur("relais", &format!("démarrage impossible : {e}"))
@@ -192,7 +192,7 @@ pub fn suivre(app: AppHandle) {
             if l != avant {
                 pop_link::journal::info("relais", &format!("état : {l}"));
                 if let Some(w) = app.get_webview_window("main") {
-                    let _ = w.set_title(&format!("POP Forge · {l}"));
+                    let _ = w.set_title(&format!("POP Roblox · {l}"));
                 }
                 avant = l;
             }
@@ -219,7 +219,7 @@ pub fn surveiller(app: AppHandle) {
             let Some(jeton) = liens.first().map(|l| l.token.clone()) else {
                 continue;
             };
-            let appareil = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "POP Forge".into());
+            let appareil = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "POP Roblox".into());
             for p in crate::tous_les_projets() {
                 let chemin = p.to_string_lossy().to_string();
                 let deja = liens

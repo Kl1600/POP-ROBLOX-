@@ -37,13 +37,13 @@ fn url_empreintes() -> String {
     format!("https://download.blender.org/release/Blender{SERIE}/blender-{VERSION}.sha256")
 }
 
-/// Dossier de Blender dans les données de Forge (%LOCALAPPDATA%\POP Forge\blender).
+/// Dossier de Blender dans les données de Forge (%LOCALAPPDATA%\POP Roblox\blender).
 pub fn dossier() -> PathBuf {
     let base = std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
         .unwrap_or_else(std::env::temp_dir);
-    base.join("POP Forge").join("blender")
+    base.join("POP Roblox").join("blender")
 }
 
 /// Fichier qui garde le dossier d'installation choisi (#770), dans le dossier de Forge : absent = `dossier()`.
@@ -65,7 +65,7 @@ fn racine_version_dans(base: &Path) -> PathBuf {
     base.join(VERSION)
 }
 
-/// Dossier d'installation sur le disque `lettre` (« D: ») : `D:\POP Forge\blender`, ou le dossier de Forge si
+/// Dossier d'installation sur le disque `lettre` (« D: ») : `D:\POP Roblox\blender`, ou le dossier de Forge si
 /// c'est son disque (#770). None si la lettre n'en est pas une.
 pub fn dossier_sur(lettre: &str) -> Option<PathBuf> {
     let l = lettre.trim().trim_end_matches(['\\', '/']);
@@ -81,7 +81,7 @@ pub fn dossier_sur(lettre: &str) -> Option<PathBuf> {
     if disque(&defaut).eq_ignore_ascii_case(&lettre) {
         return Some(defaut);
     }
-    Some(PathBuf::from(format!("{lettre}\\POP Forge\\blender")))
+    Some(PathBuf::from(format!("{lettre}\\POP Roblox\\blender")))
 }
 
 /// Un disque où installer Blender (#770).
@@ -922,7 +922,7 @@ fn executer(_exe: &Path, _args: &[String], _travail: &Path, _delai: Duration) ->
 
 #[cfg(windows)]
 fn executer(exe: &Path, args: &[String], travail: &Path, delai: Duration) -> Result<Fin> {
-    // Le dossier d'installation choisi (D:\POP Forge\blender, #770) se lit aussi, sans héritage (#802).
+    // Le dossier d'installation choisi (D:\POP Roblox\blender, #770) se lit aussi, sans héritage (#802).
     isolation::autoriser_dossier(&installation())?;
     isolation::autoriser_travail(travail)?;
     isolation::lancer(exe, args, travail, delai)
@@ -1067,7 +1067,7 @@ mod isolation {
 
     fn sid() -> Result<Sid> {
         let nom = large(NOM);
-        let affiche = large("POP Forge · Blender");
+        let affiche = large("POP Roblox · Blender");
         let mut s: PSID = std::ptr::null_mut();
         let hr = unsafe {
             CreateAppContainerProfile(
@@ -1277,7 +1277,7 @@ mod place {
 
     #[test]
     fn place_verifiee() {
-        let d = Path::new("C:/Users/kl/AppData/Local/POP Forge/blender");
+        let d = Path::new("C:/Users/kl/AppData/Local/POP Roblox/blender");
         assert!(besoin_estime(400 << 20) > 1_800_000_000);
         assert!(assez_de_place(d, 2_000_000_000, Some(3_000_000_000)).is_ok());
         assert!(
@@ -1291,14 +1291,14 @@ mod place {
     }
     #[test]
     fn chemin_d_installation() {
-        // Un autre disque : `<disque>:\POP Forge\blender` (#770).
+        // Un autre disque : `<disque>:\POP Roblox\blender` (#770).
         assert_eq!(
             dossier_sur("d:").unwrap(),
-            PathBuf::from("D:\\POP Forge\\blender")
+            PathBuf::from("D:\\POP Roblox\\blender")
         );
         assert_eq!(
             dossier_sur("E:\\").unwrap(),
-            PathBuf::from("E:\\POP Forge\\blender")
+            PathBuf::from("E:\\POP Roblox\\blender")
         );
         for faux in ["", "D", "DD:", "1:", "C:\\Windows", "../x"] {
             assert!(dossier_sur(faux).is_none(), "{faux}");
@@ -1388,7 +1388,7 @@ mod place {
 
     #[test]
     fn disque_trop_petit_refuse() {
-        let d = Path::new("D:\\POP Forge\\blender");
+        let d = Path::new("D:\\POP Roblox\\blender");
         let e = assez_de_place(d, besoin_estime(420 << 20), Some(1_000_000_000))
             .unwrap_err()
             .to_string();

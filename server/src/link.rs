@@ -1,4 +1,4 @@
-//! Liaison UEFN simplifiée : POP Forge relie tous les projets UEFN du PC avec un code de studio (#404).
+//! Liaison UEFN simplifiée : POP Roblox relie tous les projets UEFN du PC avec un code de studio (#404).
 //! Au premier lancement, le relais envoie les projets UEFN trouvés sur le PC ; POP crée une map par projet.
 use crate::{
     access::{studio_role, Role},
@@ -13,7 +13,7 @@ use axum::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-/// Code de studio valable 24 h (#404) : POP Forge l'utilise pour créer la map de chaque projet UEFN du PC et les
+/// Code de studio valable 24 h (#404) : POP Roblox l'utilise pour créer la map de chaque projet UEFN du PC et les
 /// relier d'un coup (`/api/relay/pair-studio`). Remplace le pop-link.exe « déjà configuré ».
 pub async fn code(
     State(st): State<AppState>,
@@ -112,7 +112,7 @@ pub async fn pair_studio(
 ) -> ApiResult<Value> {
     let row: Option<(i64, i64)> = sqlx::query_as("SELECT studio_id, user_id FROM studio_pairings WHERE code_hash = ? AND expires_at > datetime('now')").bind(sha256_hex(b.code.trim())).fetch_optional(&st.db).await?;
     let (sid, uid) = row.ok_or_else(|| {
-        bad("Code expiré : relancez « Créer les maps et relier » dans POP Forge.")
+        bad("Code expiré : relancez « Créer les maps et relier » dans POP Roblox.")
     })?;
     if b.projects.is_empty() {
         return Err(bad(
@@ -466,7 +466,7 @@ pub async fn discover(
     };
     let device: String = b
         .device
-        .unwrap_or_else(|| "POP Forge".into())
+        .unwrap_or_else(|| "POP Roblox".into())
         .chars()
         .take(60)
         .collect();

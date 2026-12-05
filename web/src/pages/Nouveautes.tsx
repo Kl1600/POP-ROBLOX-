@@ -23,7 +23,7 @@ export default function Nouveautes() {
   const jours = new Map<string, Nouveaute[]>()
   for (const n of NOUVEAUTES()) jours.set(n.date, [...(jours.get(n.date) ?? []), n])
   return <main className="content nouveautes">
-    <PageHead title={tr("Nouveautés")} help={tr("Ce qui a changé dans POP Forge, du plus récent au plus ancien.")} />
+    <PageHead title={tr("Nouveautés")} help={tr("Ce qui a changé dans POP Roblox, du plus récent au plus ancien.")} />
     {[...jours].map(([d, list]) => <section key={d} className="nv-jour">
       <h3 className="nv-date">{new Date(d + 'T12:00:00').toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</h3>
       <div className="nv-liste">{list.map(n => <article key={n.titre} className="card nv-item">

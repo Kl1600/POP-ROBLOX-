@@ -1,6 +1,6 @@
 //! UEFN Link : relais local entre UEFN (sur le PC du créateur) et POP.
 //!
-//! Bibliothèque utilisée par `pop-link.exe` (`main.rs`, ligne de commande) et par POP Forge, qui fait tourner le
+//! Bibliothèque utilisée par `pop-link.exe` (`main.rs`, ligne de commande) et par POP Roblox, qui fait tourner le
 //! relais dans son propre processus : [`start`] démarre le relais et rend une [`Handle`] (état, journal, arrêt).
 //!
 //! `pop-link.exe` (téléchargeable sur le site) est recompilé sous Windows par le workflow « relais Windows » (#358).
@@ -126,7 +126,7 @@ pub fn config_path() -> PathBuf {
             .or_else(|_| std::env::var("HOME").map(|h| PathBuf::from(h).join(".config")))
             .unwrap_or_else(|_| PathBuf::from("."))
     };
-    base.join("pop-link").join("config.json")
+    base.join("pop-roblox-link").join("config.json")
 }
 
 pub fn load() -> Result<Config> {
@@ -144,7 +144,7 @@ pub fn save(c: &Config) -> Result<()> {
 
 // ---------- État partagé (page locale, Forge) ----------
 
-/// État d'un projet relié, tel que l'affichent la page locale et POP Forge.
+/// État d'un projet relié, tel que l'affichent la page locale et POP Roblox.
 #[derive(Default, Clone, Serialize)]
 pub struct Ui {
     /// Liaison avec POP : « connexion… », « connecté », « hors ligne ».
@@ -897,7 +897,7 @@ impl Link {
 /// « périmé » dans POP. 1 = relais d'avant #158, qui n'annonce rien.
 pub const PROTO: u32 = 3;
 
-/// Commande externe lancée sans fenêtre (#410) : depuis POP Forge (application fenêtrée), Windows ouvrirait sinon une
+/// Commande externe lancée sans fenêtre (#410) : depuis POP Roblox (application fenêtrée), Windows ouvrirait sinon une
 /// console noire à chaque appel, ce qui ressemble à un virus.
 pub fn commande(prog: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
     #[allow(unused_mut)]
@@ -912,10 +912,10 @@ pub fn commande(prog: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
 }
 
 /// Application qui fait tourner le relais, annoncée au serveur dans `hello` (#404) : « pop-link » par défaut,
-/// « forge » quand POP Forge l'a dit avec `set_app`. POP sait ainsi qu'un ancien pop-link.exe est encore utilisé.
+/// « forge » quand POP Roblox l'a dit avec `set_app`. POP sait ainsi qu'un ancien pop-link.exe est encore utilisé.
 static APP: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
 
-/// À appeler une fois, avant `start`, par l'application qui embarque le relais (POP Forge).
+/// À appeler une fois, avant `start`, par l'application qui embarque le relais (POP Roblox).
 pub fn set_app(name: &'static str) {
     let _ = APP.set(name);
 }
@@ -997,7 +997,7 @@ async fn fichier_a_importer(server: &str, a: &Value) -> Result<(PathBuf, bool)> 
     if bytes.len() as u64 > IMPORT_MAX {
         bail!("Fichier trop gros (200 Mo au plus).");
     }
-    let dir = std::env::temp_dir().join("pop-link-import");
+    let dir = std::env::temp_dir().join("pop-roblox-import");
     std::fs::create_dir_all(&dir)?;
     let path = dir.join(name);
     std::fs::write(&path, &bytes)?;
@@ -1013,7 +1013,7 @@ async fn dossier_a_importer(server: &str, a: &Value) -> Result<(PathBuf, Vec<Pat
         bail!("Trop de fichiers dans cet asset (200 au plus).");
     }
     let dir = std::env::temp_dir()
-        .join("pop-link-import")
+        .join("pop-roblox-import")
         .join(format!("{:016x}", rand::random::<u64>()));
     std::fs::create_dir_all(&dir)?;
     let r = telecharger_dossier(base, &files, &dir).await;
@@ -1172,7 +1172,7 @@ impl Handle {
         }
     }
 
-    /// Sert la page d'état locale sur un port déjà réservé par l'appelant (POP Forge le réserve avant de
+    /// Sert la page d'état locale sur un port déjà réservé par l'appelant (POP Roblox le réserve avant de
     /// démarrer, pour ne pas lancer un second relais à côté d'un `pop-link.exe` ouvert).
     pub fn serve_status(&self, l: std::net::TcpListener) -> tokio::task::JoinHandle<()> {
         let uis = self.uis.clone();
@@ -1904,7 +1904,7 @@ pub async fn diagnostic() -> Result<()> {
         Ok(a) => println!("Python OK : {} acteurs dans le niveau ouvert.", a.len()),
         Err(e) => println!("Python : échec ({e:#}). Activez « Enable Project Python Scripts » dans les paramètres du projet."),
     }
-    let out = std::env::temp_dir().join("pop-link-diagnostic.json");
+    let out = std::env::temp_dir().join("pop-roblox-diagnostic.json");
     std::fs::write(&out, serde_json::to_string_pretty(&m.tools)?)?;
     println!("\nDétail complet des outils : {}", out.display());
     Ok(())

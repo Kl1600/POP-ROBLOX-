@@ -865,7 +865,7 @@ fn objet_json(existant: Option<&str>, nom: &str) -> Result<serde_json::Value, St
     }
 }
 
-/// Serveur MCP « pop-forge » pour Gemini (~/.gemini/config/mcp_config.json) : l'adresse seule, agy se connecte à POP
+/// Serveur MCP « pop-roblox » pour Gemini (~/.gemini/config/mcp_config.json) : l'adresse seule, agy se connecte à POP
 /// par OAuth (aucune clé dans le fichier). Les autres serveurs ne bougent pas.
 pub fn mcp_gemini(existant: Option<&str>, serveur: &str) -> Result<String, String> {
     let mut v = objet_json(existant, "mcp_config.json")?;
@@ -878,13 +878,13 @@ pub fn mcp_gemini(existant: Option<&str>, serveur: &str) -> Result<String, Strin
         })
         .ok_or("mcpServers n'est pas un objet dans mcp_config.json.")?;
     serveurs.insert(
-        "pop-forge".into(),
+        "pop-roblox".into(),
         serde_json::json!({ "serverUrl": format!("{}/mcp", serveur.trim_end_matches('/')) }),
     );
     serde_json::to_string_pretty(&v).map_err(|e| e.to_string())
 }
 
-/// Autorise les outils de POP sans question en mode sans fenêtre (`mcp(pop-forge/*)` dans permissions.allow de
+/// Autorise les outils de POP sans question en mode sans fenêtre (`mcp(pop-roblox/*)` dans permissions.allow de
 /// ~/.gemini/antigravity-cli/settings.json) ; le reste des réglages ne bouge pas.
 pub fn reglages_gemini(existant: Option<&str>) -> Result<String, String> {
     let mut v = objet_json(existant, "settings.json")?;
@@ -901,7 +901,7 @@ pub fn reglages_gemini(existant: Option<&str>) -> Result<String, String> {
         .or_insert_with(|| serde_json::json!([]))
         .as_array_mut()
         .ok_or("permissions.allow n'est pas une liste dans settings.json.")?;
-    let regle = serde_json::json!("mcp(pop-forge/*)");
+    let regle = serde_json::json!("mcp(pop-roblox/*)");
     if !allow.contains(&regle) {
         allow.push(regle);
     }
@@ -974,7 +974,7 @@ pub fn traduire_gemini(ligne: &str, texte: &mut String) -> Traduction {
     t
 }
 
-/// Ajoute le serveur MCP « pop-forge » à la configuration de Cursor (~/.cursor/mcp.json) sans toucher aux autres
+/// Ajoute le serveur MCP « pop-roblox » à la configuration de Cursor (~/.cursor/mcp.json) sans toucher aux autres
 /// serveurs ; la clé reste dans POP_TOKEN (`${env:POP_TOKEN}`, jamais écrite). Un fichier illisible n'est pas écrasé.
 pub fn mcp_cursor(existant: Option<&str>, serveur: &str) -> Result<String, String> {
     let mut v: serde_json::Value = match existant.map(str::trim).filter(|t| !t.is_empty()) {
@@ -992,7 +992,7 @@ pub fn mcp_cursor(existant: Option<&str>, serveur: &str) -> Result<String, Strin
         .as_object_mut()
         .ok_or("mcpServers n'est pas un objet dans ~/.cursor/mcp.json.")?;
     serveurs.insert(
-        "pop-forge".into(),
+        "pop-roblox".into(),
         serde_json::json!({
             "url": format!("{}/mcp", serveur.trim_end_matches('/')),
             "headers": { "Authorization": "Bearer ${env:POP_TOKEN}" }
@@ -1192,7 +1192,7 @@ mod tests {
         let v: serde_json::Value = serde_json::from_str(&m).unwrap();
         assert_eq!(v["mcpServers"]["autre"]["command"], "x");
         assert_eq!(
-            v["mcpServers"]["pop-forge"]["serverUrl"],
+            v["mcpServers"]["pop-roblox"]["serverUrl"],
             "https://pop-uefn.com/mcp"
         );
         assert!(!m.contains("pop_") && !m.contains("Authorization"));
@@ -1204,7 +1204,7 @@ mod tests {
         assert_eq!(w["theme"], "sombre");
         assert_eq!(
             w["permissions"]["allow"],
-            serde_json::json!(["command(git)", "mcp(pop-forge/*)"])
+            serde_json::json!(["command(git)", "mcp(pop-roblox/*)"])
         );
         assert_eq!(super::reglages_gemini(Some(&r)).unwrap(), r);
         assert!(super::mcp_gemini(Some("{oups"), "https://x").is_err());
@@ -1269,18 +1269,18 @@ mod tests {
         assert_eq!(v["mcpServers"]["autre"]["url"], "x");
         assert_eq!(v["z"], 1);
         assert_eq!(
-            v["mcpServers"]["pop-forge"]["url"],
+            v["mcpServers"]["pop-roblox"]["url"],
             "https://pop-uefn.com/mcp"
         );
         assert_eq!(
-            v["mcpServers"]["pop-forge"]["headers"]["Authorization"],
+            v["mcpServers"]["pop-roblox"]["headers"]["Authorization"],
             "Bearer ${env:POP_TOKEN}"
         );
         assert!(!m.contains("pop_"));
         assert!(super::mcp_cursor(Some("{pas du json"), "https://x").is_err());
         assert!(super::mcp_cursor(None, "https://x")
             .unwrap()
-            .contains("pop-forge"));
+            .contains("pop-roblox"));
     }
 
     #[test]

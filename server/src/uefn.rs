@@ -1,4 +1,4 @@
-//! POP Forge : connexion du relais local, exécution des actions (journalisées, annulables, mises en attente
+//! POP Roblox : connexion du relais local, exécution des actions (journalisées, annulables, mises en attente
 //! quand UEFN est fermé), dernier état connu, verrous Lore.
 use crate::{
     access::{map_ctx, notify, MapCtx, Role},
@@ -61,7 +61,7 @@ impl RelayConn {
 pub const RELAY_PROTO: u32 = 3;
 
 /// Message montré quand le relais ne connaît pas une action ou annonce un protocole plus ancien.
-pub const STALE_MSG: &str = "Relais périmé : il ne connaît pas cette action. Installez la dernière version de POP Forge (POP → Télécharger POP Forge), fermez l’ancien relais (pop-link.exe) s’il est ouvert, puis lancez Forge.";
+pub const STALE_MSG: &str = "Relais périmé : il ne connaît pas cette action. Installez la dernière version de POP Roblox (POP → Télécharger POP Roblox), fermez l’ancien relais (pop-link.exe) s’il est ouvert, puis lancez Forge.";
 
 /// Relais connectés, par map (#439) : plusieurs PC ou personnes peuvent relier la même map. On garde tous leurs
 /// relais. Une action ne part que vers un relais de la personne qui la lance (#795) : jamais vers le PC d'un autre
@@ -125,7 +125,7 @@ impl RelayHub {
         self.lire(map_id, uid, |c| c.proto != 0 && c.proto < RELAY_PROTO)
             .unwrap_or(false)
     }
-    /// Le relais du membre est un pop-link.exe seul, remplacé par POP Forge (#404).
+    /// Le relais du membre est un pop-link.exe seul, remplacé par POP Roblox (#404).
     pub fn legacy(&self, map_id: i64, uid: i64) -> bool {
         self.lire(map_id, uid, |c| c.proto != 0 && c.app != "forge")
             .unwrap_or(false)
@@ -297,7 +297,7 @@ fn ready(st: &AppState, map_id: i64, uid: i64, action: &str) -> bool {
 }
 
 /// Message quand le membre n'a pas de relais connecté à la map (#795) : on ne passe jamais par le PC d'un autre.
-pub const PAS_TON_RELAIS: &str = "Votre POP Forge n’est pas connecté à cette map : ouvrez POP Forge et UEFN sur votre PC. POP n’envoie jamais vos actions sur le PC d’un autre membre.";
+pub const PAS_TON_RELAIS: &str = "Votre POP Roblox n’est pas connecté à cette map : ouvrez POP Roblox et UEFN sur votre PC. POP n’envoie jamais vos actions sur le PC d’un autre membre.";
 
 /// Envoie une commande au relais du membre `uid` (jamais à celui d'un autre membre, #795) et attend sa réponse.
 pub(crate) async fn relay_call(
@@ -378,7 +378,7 @@ pub async fn pair(State(st): State<AppState>, Json(b): Json<PairIn>) -> ApiResul
     let (id, mid) = row.ok_or_else(|| bad("Code invalide ou expiré."))?;
     let token = random_token();
     sqlx::query("UPDATE relay_devices SET token_hash = ?, pair_code_hash = NULL, pair_expires = NULL, name = ? WHERE id = ?")
-        .bind(sha256_hex(&token)).bind(b.name.unwrap_or_else(|| "POP Forge".into()).chars().take(60).collect::<String>()).bind(id)
+        .bind(sha256_hex(&token)).bind(b.name.unwrap_or_else(|| "POP Roblox".into()).chars().take(60).collect::<String>()).bind(id)
         .execute(&st.db).await?;
     let (name,): (String,) = sqlx::query_as("SELECT name FROM maps WHERE id = ?")
         .bind(mid)
@@ -2041,7 +2041,7 @@ pub async fn exec(
         && !ready(st, mid, uid, action)
     {
         return Err(AppError::Conflict(
-            "UEFN n’est pas connecté sur votre PC : ouvrez POP Forge et le projet dans UEFN avec son serveur MCP, puis réessayez. POP n’envoie jamais vos actions sur le PC d’un autre membre.".into(),
+            "UEFN n’est pas connecté sur votre PC : ouvrez POP Roblox et le projet dans UEFN avec son serveur MCP, puis réessayez. POP n’envoie jamais vos actions sur le PC d’un autre membre.".into(),
         ));
     }
     let aid: Option<i64> = if journal {
@@ -2062,7 +2062,7 @@ pub async fn exec(
         }
         notify(st, mid, json!({ "t": "uefn", "what": "journal" }));
         return Ok(
-            json!({ "queued": true, "action_id": aid, "message": "UEFN n’est pas disponible sur votre PC : modification mise en attente, elle partira quand votre POP Forge et UEFN seront ouverts (jamais sur le PC d’un autre membre)." }),
+            json!({ "queued": true, "action_id": aid, "message": "UEFN n’est pas disponible sur votre PC : modification mise en attente, elle partira quand votre POP Roblox et UEFN seront ouverts (jamais sur le PC d’un autre membre)." }),
         );
     }
     let mut r = run_action(st, mid, uid, aid, action, &args).await;

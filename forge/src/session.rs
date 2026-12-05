@@ -1,7 +1,7 @@
 //! Rester connecté (#536) : jeton de reprise de session de POP, gardé par Forge sur le PC. La WebView de Forge peut
 //! perdre son cookie (fermeture brutale, mise à jour) ; au lancement, la page de POP présente ce jeton pour rouvrir la
 //! session sans redemander les identifiants. Sous Windows, le fichier est chiffré pour l'utilisateur (DPAPI) ; il est
-//! rangé dans « %LOCALAPPDATA%\POP Forge », que l'installateur et ses mises à jour ne touchent pas.
+//! rangé dans « %LOCALAPPDATA%\POP Roblox », que l'installateur et ses mises à jour ne touchent pas.
 use std::path::PathBuf;
 
 fn fichier() -> PathBuf {

@@ -63,7 +63,7 @@ pub async fn construire(
         ));
     }
     if st.relays.status(mid, uid) == "offline" {
-        return Err(bad("POP Forge n'est pas ouvert sur le PC de votre humain : Blender tourne dans son Forge (jamais sur le PC d'un autre membre). Demandez-lui d'ouvrir Forge."));
+        return Err(bad("POP Roblox n'est pas ouvert sur le PC de votre humain : Blender tourne dans son Forge (jamais sur le PC d'un autre membre). Demandez-lui d'ouvrir Forge."));
     }
     // Galerie Blender de Forge (#954) : le modèle y est montré avec le nom de l'agent qui l'a fait.
     let createur: Option<String> = match agent {
@@ -87,7 +87,7 @@ pub async fn construire(
     let chemin = r["local_path"].as_str().unwrap_or("");
     let fichier = r["filename"].as_str().unwrap_or("");
     if chemin.is_empty() || !fichier.to_lowercase().ends_with(".fbx") {
-        return Err(bad("Le script n'a produit aucun modèle à importer. Mettez à jour POP Forge si le problème continue."));
+        return Err(bad("Le script n'a produit aucun modèle à importer. Mettez à jour POP Roblox si le problème continue."));
     }
     let apercu = {
         use base64::Engine;
@@ -137,7 +137,7 @@ pub async fn construire(
             }
         }
     } else {
-        out["avertissements"] = json!(["POP Forge est trop ancien pour rendre les dimensions et les 4 vues : demandez à l'humain de le mettre à jour (Réglages → Mises à jour)."]);
+        out["avertissements"] = json!(["POP Roblox est trop ancien pour rendre les dimensions et les 4 vues : demandez à l'humain de le mettre à jour (Réglages → Mises à jour)."]);
     }
     if !apercu.is_empty() {
         use base64::Engine;

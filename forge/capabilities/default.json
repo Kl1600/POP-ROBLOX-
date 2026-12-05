@@ -1,26 +1,22 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Page locale de Forge seulement : l'interface POP (adresse distante) n'a aucun accès aux commandes de Forge.",
+  "description": "Page locale de POP Roblox seulement : l'interface POP n'a accès qu'aux commandes données par `autoriser` (main.rs).",
   "windows": [
     "main"
   ],
   "permissions": [
     "core:default",
     "allow-start",
-    "allow-connect",
     "allow-projets",
     "allow-etat-relais",
     "allow-corriger-adresse-relais",
     "allow-relier",
     "allow-importer",
-    "allow-maj-verifier",
-    "allow-maj-installer",
     "allow-ignorer",
     "allow-forge-version",
     "allow-journal-ouvrir-dossier",
     "allow-journal-dernieres-lignes",
-    "allow-maj-etat",
     "allow-fenetre-terminal",
     "allow-direct-ouvrir",
     "allow-direct-ecrire",

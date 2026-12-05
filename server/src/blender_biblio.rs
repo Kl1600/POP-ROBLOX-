@@ -1,6 +1,6 @@
 //! Bibliothèque (#955) : un modèle de la galerie Blender de Forge (#954), importé dans UEFN (galerie ou import_asset
 //! d'un agent), est publié dans la bibliothèque d'assets publique : FBX, ses textures T_*.png à côté (#972), glTF et aperçu ; titre = nom du modèle ;
-//! mots-clés et « Créé avec Blender dans POP Forge » dans la description (trouvés par search_library) ; pas d'auteur
+//! mots-clés et « Créé avec Blender dans POP Roblox » dans la description (trouvés par search_library) ; pas d'auteur
 //! affiché. POP lit les fichiers sur le PC du créateur par son relais, en morceaux, puis les dépose dans le stockage.
 //! Pas de doublon : un modèle déjà publié (même empreinte du glTF) garde son asset.
 use crate::{
@@ -14,7 +14,7 @@ use crate::{
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
-pub const MENTION: &str = "Créé avec Blender dans POP Forge";
+pub const MENTION: &str = "Créé avec Blender dans POP Roblox";
 /// Taille maximale d'un fichier lu sur le PC (Forge en produit 50 Mo au plus).
 const FICHIER_MAX: usize = 60 << 20;
 
@@ -212,7 +212,7 @@ mod tests {
     #[test]
     fn chemin_de_galerie() {
         let id = galerie_id(
-            "C:\\Users\\kl\\AppData\\Local\\POP Forge\\creations\\blender\\Tour_1_ab12\\Tour_1.fbx",
+            "C:\\Users\\kl\\AppData\\Local\\POP Roblox\\creations\\blender\\Tour_1_ab12\\Tour_1.fbx",
         );
         assert_eq!(id.as_deref(), Some("Tour_1_ab12"));
         for autre in [

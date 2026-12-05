@@ -23,7 +23,7 @@ export function activiteHumaine(page?: string): Activite {
     case 'tableau': return 'dessine'
     case 'uefn': case 'organiseur': return 'construit'
     case 'lancer': case 'remunerer': return 'pilote'
-    // Sections de POP Forge (#609, #624)
+    // Sections de POP Roblox (#609, #624)
     case 'forge-agents': return 'planifie'
     case 'forge-plan': case 'forge-outils': case 'forge-verifier': return 'construit'
     default: return 'studio'
@@ -296,7 +296,7 @@ export default function StudioScene({ mapId, ouvrir }: { mapId: number; ouvrir?:
   const enlever = async (ia: NonNullable<Perso['ia']>, couper: boolean) => {
     try {
       await api.post(`/api/maps/${mapId}/agents/${ia.id}/release`, couper ? { couper: true } : { retirer: true })
-      // Un agent de POP Forge coupé : son terminal en direct est fermé aussi.
+      // Un agent de POP Roblox coupé : son terminal en direct est fermé aussi.
       const invoke = (window as any).__TAURI__?.core?.invoke
       if (couper && ia.forge && invoke) await invoke('direct_fermer', { agent: ia.id }).catch(() => {})
       toast(couper ? tr("Agent coupé") : tr("Agent retiré de la salle"))
@@ -385,7 +385,7 @@ export function ScenePiece({ tous, resume, nav, signe, enlever, mapId, relire }:
         {groupe.autres.map(p => <button key={p.key} className="linkbtn small" style={{ textAlign: 'left' }} onClick={() => setOuvert(p.key)}>{p.nom}{p.ia ? ` · ${tr("IA")}` : ''} · {LIBELLE[p.activite]}</button>)}
       </div>}
       {choisi && <div className="scene-bulle" role="dialog" aria-label={choisi.nom}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>{choisi.ia && <AiLogo kind={choisi.ia.type} size={16} />}<b style={{ fontWeight: 500 }}>{choisi.nom}</b>{choisi.ia && <span className="small muted">· {choisi.ia.jeton} · {choisi.ia.forge ? tr("POP Forge") : tr("hors de Forge")}</span>}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>{choisi.ia && <AiLogo kind={choisi.ia.type} size={16} />}<b style={{ fontWeight: 500 }}>{choisi.nom}</b>{choisi.ia && <span className="small muted">· {choisi.ia.jeton} · {choisi.ia.forge ? tr("POP Roblox") : tr("hors de Forge")}</span>}
           {choisi.ia && enlever && <button className="iconbtn" style={{ marginLeft: 'auto', width: 24, height: 24 }} title={tr("Retirer ou couper cet agent")} aria-label={tr("Retirer ou couper cet agent")} aria-expanded={retrait} onClick={() => setRetrait(v => !v)}><LogOut size={14} /></button>}</div>
         <div className="small">{LIBELLE[choisi.activite]}{!choisi.ia && choisi.place ? ` · ${choisi.place}` : ''}</div>
         {choisi.ia ? <>

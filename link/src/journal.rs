@@ -1,8 +1,8 @@
-//! Journal sur le disque (#597) : ce que fait le relais et ce qui va mal dans POP Forge, gardé sur le PC après une
+//! Journal sur le disque (#597) : ce que fait le relais et ce qui va mal dans POP Roblox, gardé sur le PC après une
 //! fermeture ou un plantage, pour qu'un utilisateur puisse le joindre à une demande d'aide.
 //!
 //! Rien n'est écrit tant que [`ouvrir`] n'a pas été appelé : `pop-link.exe` (ligne de commande) garde sa sortie
-//! console et n'écrit pas de fichier. Forge l'ouvre au démarrage dans `%LOCALAPPDATA%\app.pop.forge\logs`.
+//! console et n'écrit pas de fichier. Forge l'ouvre au démarrage dans `%LOCALAPPDATA%\app.pop.roblox\logs`.
 //!
 //! - `forge.log`, une ligne par entrée : `2026-11-28 14:03:12 INFO  relais  action → résultat`.
 //! - Rotation : au-delà de [`TAILLE_MAX`], `forge.log` devient `forge.1.log`, `forge.1.log` devient `forge.2.log` ;

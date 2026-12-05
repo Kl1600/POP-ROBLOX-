@@ -1,19 +1,17 @@
-//! POP Forge : application de bureau Windows de POP (jalon M4).
+//! POP Roblox : application de bureau Windows de Kl1600 pour Roblox Studio (copie de POP Forge).
 //!
-//! Une fenêtre qui affiche l'interface POP du serveur choisi, comme un navigateur : connexion par le formulaire
-//! habituel, session gardée par WebView2 d'un lancement à l'autre. Sans adresse enregistrée, Forge va sur
-//! pop-uefn.com (#412) ; la page locale `ui/index.html` dit « POP est injoignable » s'il ne répond pas, et ne demande
-//! l'adresse que par « Changer l'adresse de POP ». L'interface POP n'a aucun accès aux commandes de Forge
-//! (`capabilities/default.json` : page locale seulement).
+//! Le serveur POP tourne dans l'application (`local.rs`, `127.0.0.1:8190`) ; la fenêtre affiche son interface
+//! `/forge`, ouverte sur le compte local sans mot de passe. La page locale `ui/index.html` montre le démarrage, et
+//! l'erreur si le serveur ne démarre pas. L'interface POP n'a accès qu'aux commandes données par `autoriser`.
 //!
-//! UEFN Link tourne dans Forge (`relay.rs`) : son état s'affiche dans le titre de la fenêtre, le menu
-//! « UEFN Link » relie un projet UEFN et ouvre la page d'état du relais.
+//! Le relais (`relay.rs`, hérité d'UEFN Link) tourne aussi dans l'application ; il sera branché sur Roblox Studio à
+//! l'étape 2 du BRIEF.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod agents_locaux;
 mod dictee;
 mod direct;
-mod maj;
+mod local;
 mod relay;
 mod session;
 
@@ -22,38 +20,8 @@ use std::{path::PathBuf, sync::Mutex, time::Duration};
 use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use url::Host;
 
-/// Réglages gardés dans `%APPDATA%\app.pop.forge\forge.json`.
-#[derive(Serialize, Deserialize, Default)]
-struct Settings {
-    server: Option<String>,
-}
-
 /// Adresse de la page locale (différente selon le système), lue au démarrage.
 struct Home(Mutex<Option<Url>>);
-
-fn settings_path(app: &AppHandle) -> Result<PathBuf, String> {
-    app.path()
-        .app_config_dir()
-        .map(|d| d.join("forge.json"))
-        .map_err(|e| format!("Dossier de configuration introuvable : {e}"))
-}
-
-fn load(app: &AppHandle) -> Settings {
-    settings_path(app)
-        .ok()
-        .and_then(|p| std::fs::read_to_string(p).ok())
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default()
-}
-
-fn save(app: &AppHandle, s: &Settings) -> Result<(), String> {
-    let p = settings_path(app)?;
-    let write = || -> std::io::Result<()> {
-        std::fs::create_dir_all(p.parent().unwrap_or(&p))?;
-        std::fs::write(&p, serde_json::to_string_pretty(s).unwrap_or_default())
-    };
-    write().map_err(|e| format!("Impossible d'enregistrer l'adresse : {e}"))
-}
 
 /// Adresse saisie → adresse de POP : https:// par défaut, http(s) seulement, sans chemin ni paramètres.
 fn normalize(input: &str) -> Result<Url, String> {
@@ -118,21 +86,18 @@ fn main_window(app: &AppHandle) -> Result<WebviewWindow, String> {
 /// Autorise la page `/forge` du serveur POP choisi à appeler les commandes du relais (et seulement elles).
 fn autoriser(app: &AppHandle, u: &Url) {
     let origin = u.origin().ascii_serialization();
-    let cap = tauri::ipc::CapabilityBuilder::new("pop-forge-distant")
+    let cap = tauri::ipc::CapabilityBuilder::new("pop-roblox-distant")
         .window("main")
         .remote(format!("{origin}/*"))
         .permission("allow-projets")
         .permission("allow-etat-relais")
         .permission("allow-corriger-adresse-relais")
         .permission("allow-relier")
-        .permission("allow-maj-verifier")
-        .permission("allow-maj-installer")
-        .permission("allow-ignorer")
+                .permission("allow-ignorer")
         .permission("allow-forge-version")
         // Journal sur le disque (#597, #619) : Réglages → Diagnostic.
         .permission("allow-journal-ouvrir-dossier")
         .permission("allow-journal-dernieres-lignes")
-        .permission("allow-maj-etat")
         .permission("allow-fenetre-terminal")
         .permission("allow-direct-ouvrir")
         .permission("allow-direct-ecrire")
@@ -238,7 +203,7 @@ async fn fenetre_terminal(
     let h = app.clone();
     let titre: String = titre.chars().take(80).collect();
     WebviewWindowBuilder::new(&app, label, WebviewUrl::External(u))
-        .title(format!("{titre} · POP Forge"))
+        .title(format!("{titre} · POP Roblox"))
         .inner_size(720.0, 640.0)
         .min_inner_size(420.0, 320.0)
         .disable_drag_drop_handler()
@@ -252,9 +217,9 @@ async fn fenetre_terminal(
 #[derive(Default)]
 struct Cible(Mutex<Option<String>>);
 
-/// `pop-forge://map/12` ou `pop-forge://map/12/tache/3` → `map=12` ou `map=12&tache=3`. Rien d'autre n'est accepté.
+/// `pop-roblox://map/12` ou `pop-roblox://map/12/tache/3` → `map=12` ou `map=12&tache=3`. Rien d'autre n'est accepté.
 fn cible_de(lien: &str) -> Option<String> {
-    let reste = lien.strip_prefix("pop-forge://")?.trim_end_matches('/');
+    let reste = lien.strip_prefix("pop-roblox://")?.trim_end_matches('/');
     let parts: Vec<&str> = reste.split('/').collect();
     let num = |s: &str| {
         (!s.is_empty() && s.len() <= 12 && s.bytes().all(|b| b.is_ascii_digit()))
@@ -267,14 +232,14 @@ fn cible_de(lien: &str) -> Option<String> {
     }
 }
 
-/// Un lien `pop-forge://` arrive (lancement ou Forge déjà ouvert) : on montre la fenêtre et on va sur la map.
+/// Un lien `pop-roblox://` arrive (lancement ou Forge déjà ouvert) : on montre la fenêtre et on va sur la map.
 fn recevoir_lien(app: &AppHandle, lien: &str) {
     let Some(q) = cible_de(lien) else {
-        pop_link::journal::erreur("forge", "lien pop-forge:// non reconnu");
+        pop_link::journal::erreur("forge", "lien pop-roblox:// non reconnu");
         return;
     };
     // Le lien lui-même n'est pas noté : il peut porter un code.
-    pop_link::journal::info("forge", "lien pop-forge:// reçu");
+    pop_link::journal::info("forge", "lien pop-roblox:// reçu");
     if let Ok(w) = main_window(app) {
         let _ = w.unminimize();
         let _ = w.show();
@@ -292,78 +257,57 @@ fn recevoir_lien(app: &AppHandle, lien: &str) {
     *app.state::<Cible>().0.lock().unwrap() = Some(q);
 }
 
-/// Ouvre l'interface de Forge servie par POP (`/forge`), sur la map d'un lien reçu s'il y en a un.
+/// Ouvre l'interface `/forge` du serveur local, entrée sur le compte local, sur la map d'un lien reçu s'il y en a un.
 fn ouvrir(app: &AppHandle, u: &Url) -> Result<(), String> {
     autoriser(app, u);
-    let mut forge = u.join("forge").map_err(|e| e.to_string())?;
-    if let Some(q) = app.state::<Cible>().0.lock().unwrap().take() {
-        forge.set_query(Some(&q));
-    }
-    main_window(app)?.navigate(forge).map_err(|e| e.to_string())
+    let cible = app.state::<Cible>().0.lock().unwrap().take();
+    main_window(app)?
+        .navigate(local::entree(cible.as_deref()))
+        .map_err(|e| e.to_string())
 }
 
-/// POP officiel : Forge s'y connecte sans rien demander quand aucune autre adresse n'est enregistrée (#412).
-const POP_DEFAUT: &str = "https://pop-uefn.com";
-
-/// Adresse de POP utilisée par Forge : l'adresse enregistrée, sinon le POP officiel (#412, #423).
-fn serveur(app: &AppHandle) -> String {
-    serveur_de(load(app).server)
+/// Adresse du serveur POP de l'application : toujours le serveur local.
+fn serveur(_app: &AppHandle) -> String {
+    local::adresse().as_str().trim_end_matches('/').to_string()
 }
 
-fn serveur_de(enregistree: Option<String>) -> String {
-    enregistree.unwrap_or_else(|| POP_DEFAUT.to_string())
-}
-
-/// Résultat pour la page locale : adresse utilisée (ou à préremplir), erreur à afficher, et si c'est le POP officiel.
+/// Résultat pour la page locale : adresse du serveur et erreur à afficher.
 #[derive(Serialize)]
 struct Start {
     address: String,
     error: Option<String>,
-    defaut: bool,
 }
 
-/// Au chargement de la page locale : ouvre POP (l'adresse enregistrée, sinon pop-uefn.com) s'il répond, sinon rend
-/// l'erreur pour l'écran « POP est injoignable ». `change` : on veut seulement l'adresse pour la modifier.
+/// Au chargement de la page locale : attend le serveur local, puis ouvre POP ; sinon rend l'erreur.
 #[tauri::command]
-async fn start(app: AppHandle, change: bool) -> Result<Start, String> {
-    let enregistree = load(&app).server;
-    let defaut = enregistree.is_none();
-    let server = enregistree.unwrap_or_else(|| POP_DEFAUT.to_string());
-    if change {
+async fn start(app: AppHandle) -> Result<Start, String> {
+    let u = local::adresse();
+    let address = serveur(&app);
+    if let Err(e) = local::attendre(&app).await {
         return Ok(Start {
-            address: server,
-            error: None,
-            defaut,
+            address,
+            error: Some(e),
         });
     }
-    let u = normalize(&server)?;
     match check(&u).await {
         Ok(()) => {
             ouvrir(&app, &u)?;
             Ok(Start {
-                address: server,
+                address,
                 error: None,
-                defaut,
             })
         }
         Err(e) => Ok(Start {
-            address: server,
+            address,
             error: Some(e),
-            defaut,
         }),
     }
 }
 
-/// « Se connecter » : vérifie l'adresse, l'enregistre et ouvre POP.
+/// Version installée de POP Roblox, affichée dans les Réglages et dans le diagnostic.
 #[tauri::command]
-async fn connect(app: AppHandle, address: String) -> Result<(), String> {
-    let u = normalize(&address)?;
-    check(&u).await?;
-    let s = u.as_str().trim_end_matches('/').to_string();
-    // Revenir à pop-uefn.com efface l'adresse enregistrée : Forge suit de nouveau le POP officiel (#412).
-    let server = (s != POP_DEFAUT).then_some(s);
-    save(&app, &Settings { server })?;
-    ouvrir(&app, &u)
+fn forge_version(app: AppHandle) -> String {
+    app.package_info().version.to_string()
 }
 
 /// Projets UEFN : ceux que trouve pop-link (`Documents\Fortnite Projects`, aussi sous OneDrive), ceux du vrai dossier
@@ -556,7 +500,7 @@ async fn relier(app: AppHandle, code: String, projet: String) -> Result<String, 
     if !est_un_projet(std::path::Path::new(&projet)) {
         return Err(format!("{projet} ne contient pas de projet UEFN (fichier .uefnproject) : vérifiez le chemin du dossier."));
     }
-    let device = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "POP Forge".into());
+    let device = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "POP Roblox".into());
     // Plusieurs projets reliés à la fois (une map POP par projet) : la nouvelle liaison s'ajoute aux autres et
     // remplace celle du même projet ou de la même map.
     let avant = pop_link::load().ok();
@@ -602,7 +546,7 @@ async fn importer(app: AppHandle, code: String, projets: Vec<String>) -> Result<
     if dossiers.is_empty() {
         return Err("Aucun projet UEFN à relier.".into());
     }
-    let device = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "POP Forge".into());
+    let device = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "POP Roblox".into());
     let (nouveaux, note) = pop_link::pair_studio(&server, &code, &dossiers, &device)
         .await
         .map_err(|e| format!("Liaison refusée : {e:#}"))?;
@@ -779,7 +723,7 @@ fn preparer(app: &AppHandle, outil: &str, token: &str, map: &str) -> Result<Prep
     // Config MCP sans clé (l'en-tête lit POP_TOKEN), gardée avec les données de Forge.
     let dossier_forge = dirs::data_local_dir()
         .ok_or("Dossier de données introuvable.")?
-        .join("POP Forge");
+        .join("POP Roblox");
     std::fs::create_dir_all(&dossier_forge).map_err(|e| e.to_string())?;
     let config = dossier_forge.join("mcp-pop.json");
     std::fs::write(&config, agents_locaux::config_claude(&serveur)).map_err(|e| e.to_string())?;
@@ -955,8 +899,8 @@ fn ouvrir_agent(
     let p = preparer(&app, &outil, &token, &map)?;
     let consigne = agents_locaux::consigne(&map, None, "");
     // Codex (#621) : un tour par message, avec la connexion MCP à POP en `-c` (la clé reste dans POP_TOKEN).
-    // Cursor (#636) : serveur MCP « pop-forge » dans ~/.cursor/mcp.json, la clé lue dans POP_TOKEN.
-    // Gemini (#640) : serveur « pop-forge » (adresse seule, connexion par OAuth) et outils de POP autorisés.
+    // Cursor (#636) : serveur MCP « pop-roblox » dans ~/.cursor/mcp.json, la clé lue dans POP_TOKEN.
+    // Gemini (#640) : serveur « pop-roblox » (adresse seule, connexion par OAuth) et outils de POP autorisés.
     if outil == "antigravity" {
         let g = dirs::home_dir()
             .ok_or("Dossier de l'utilisateur introuvable.")?
@@ -1367,7 +1311,7 @@ fn blender_supprimer(id: String) -> Result<(), String> {
 }
 
 /// Outil Texte 3D/2D (#324) : Blender fait le mesh (FBX) ou l'image (PNG) ; le fichier est gardé dans
-/// « POP Forge\creations », avec la licence de sa police, prêt à importer dans UEFN.
+/// « POP Roblox\creations », avec la licence de sa police, prêt à importer dans UEFN.
 #[tauri::command]
 async fn texte_creer(reglages: pop_link::texte3d::Params) -> Result<serde_json::Value, String> {
     use base64::Engine;
@@ -1425,7 +1369,7 @@ async fn texte_creer(reglages: pop_link::texte3d::Params) -> Result<serde_json::
 }
 
 /// Outil Low Mesh (#325) : réduit un modèle avec le Decimate de Blender ; aperçus et comptes avant et après ;
-/// le FBX réduit est gardé dans « POP Forge\creations », prêt à importer.
+/// le FBX réduit est gardé dans « POP Roblox\creations », prêt à importer.
 #[tauri::command]
 async fn lowmesh_reduire(
     nom: String,
@@ -1484,7 +1428,7 @@ async fn lowmesh_reduire(
     }))
 }
 
-/// Garde dans « POP Forge\creations » un fichier fait dans la page (Texte 2D, #560), avec sa licence, prêt à être
+/// Garde dans « POP Roblox\creations » un fichier fait dans la page (Texte 2D, #560), avec sa licence, prêt à être
 /// importé dans UEFN. Rend son chemin et son nom.
 #[tauri::command]
 fn creation_garder(
@@ -1640,11 +1584,10 @@ fn fenetre(window: WebviewWindow, action: String) -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
-/// Ce que proposait l'ancien menu de Windows, maintenant dans le menu du profil de Forge : changer l'adresse de
-/// POP, relier un projet, page d'état du relais, accueil, recharger.
+/// Actions du menu du profil : relier un projet, page d'état du relais, accueil, recharger.
 #[tauri::command]
 fn action_forge(app: AppHandle, id: String) -> Result<(), String> {
-    if !["changer", "relier", "etat", "accueil", "recharger"].contains(&id.as_str()) {
+    if !["relier", "etat", "accueil", "recharger"].contains(&id.as_str()) {
         return Err(format!("Action inconnue : {id}"));
     }
     on_menu(&app, &id);
@@ -1654,14 +1597,10 @@ fn action_forge(app: AppHandle, id: String) -> Result<(), String> {
 fn on_menu(app: &AppHandle, id: &str) {
     let Ok(w) = main_window(app) else { return };
     match id {
-        "changer" | "relier" => {
+        "relier" => {
             let home = app.state::<Home>().0.lock().unwrap().clone();
             if let Some(mut h) = home {
-                h.set_query(Some(if id == "changer" {
-                    "changer=1"
-                } else {
-                    "relier=1"
-                }));
+                h.set_query(Some("relier=1"));
                 let _ = w.navigate(h);
             }
         }
@@ -1750,7 +1689,7 @@ fn noter_les_plantages() {
 fn main() {
     noter_les_plantages();
     tauri::Builder::default()
-        // En premier : un second lancement (clic sur un lien pop-forge://) passe son lien à la fenêtre ouverte.
+        // En premier : un second lancement (clic sur un lien pop-roblox://) passe son lien à la fenêtre ouverte.
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             if let Ok(w) = main_window(app) {
                 let _ = w.unminimize();
@@ -1761,8 +1700,8 @@ fn main() {
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Home(Mutex::new(None)))
+        .manage(local::Serveur::default())
         .manage(relay::Relay::default())
         .manage(Cible::default())
         .manage(dictee::Dictee::default())
@@ -1780,7 +1719,7 @@ fn main() {
             ouvrir_ia,
             activer_mcp_auto,
             start,
-            connect,
+            forge_version,
             projets,
             etat_relais,
             corriger_adresse_relais,
@@ -1792,10 +1731,6 @@ fn main() {
             fenetre,
             action_forge,
             choisir_dossier,
-            maj::maj_verifier,
-            maj::maj_installer,
-            maj::forge_version,
-            maj::maj_etat,
             fenetre_terminal,
             direct_ouvrir,
             direct_ecrire,
@@ -1837,21 +1772,23 @@ fn main() {
             journal_dernieres_lignes
         ])
         .setup(|app| {
-            // Journal sur le disque (#597) : %LOCALAPPDATA%\app.pop.forge\logs\forge.log.
+            // Le serveur local d'abord : la page locale l'attend avant d'ouvrir POP.
+            local::demarrer(app.handle());
+            // Journal sur le disque (#597) : %LOCALAPPDATA%\app.pop.roblox\logs\forge.log.
             if let Ok(d) = app.path().app_log_dir() {
                 if pop_link::journal::ouvrir(&d).is_ok() {
                     let v = app.package_info().version.to_string();
                     std::thread::spawn(move || {
                         pop_link::journal::info(
                             "forge",
-                            &format!("démarrage de POP Forge {v} · {}", version_windows()),
+                            &format!("démarrage de POP Roblox {v} · {}", version_windows()),
                         )
                     });
                 }
             }
             let h = app.handle().clone();
             let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title("POP Forge")
+                .title("POP Roblox")
                 .decorations(false)
                 .inner_size(1400.0, 900.0)
                 .min_inner_size(900.0, 600.0)
@@ -1867,7 +1804,7 @@ fn main() {
             *app.state::<Home>().0.lock().unwrap() = w.url().ok();
             {
                 use tauri_plugin_deep_link::DeepLinkExt;
-                // L'installateur enregistre pop-forge:// ; on le refait au lancement (copie portable, mise à jour).
+                // L'installateur enregistre pop-roblox:// ; on le refait au lancement (copie portable, mise à jour).
                 #[cfg(windows)]
                 let _ = app.deep_link().register_all();
                 if let Ok(Some(liens)) = app.deep_link().get_current() {
@@ -1895,11 +1832,11 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("POP Forge n'a pas pu démarrer")
+        .expect("POP Roblox n'a pas pu démarrer")
         .run(|app, e| {
             // Fermer Forge arrête les outils lancés en direct (#466).
             if let tauri::RunEvent::Exit = e {
-                pop_link::journal::info("forge", "arrêt de POP Forge");
+                pop_link::journal::info("forge", "arrêt de POP Roblox");
                 app.state::<direct::Directs>().tout_arreter();
             }
         });
@@ -1907,40 +1844,39 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::{check, cible_de, normalize, page_pop, serveur_de, POP_DEFAUT};
+    use super::{check, cible_de, normalize, page_pop};
 
     #[test]
-    fn forge_neuf_sur_pop_officiel() {
-        // #423 : sans adresse enregistrée, la page /forge de pop-uefn.com s'ouvre dans Forge.
-        let s = serveur_de(None);
-        assert_eq!(s, POP_DEFAUT);
+    fn seul_le_serveur_local_s_ouvre_dans_la_fenetre() {
+        let s = super::local::adresse().as_str().trim_end_matches('/').to_string();
+        assert_eq!(s, format!("http://127.0.0.1:{}", pop_server::PORT_DEFAUT));
         assert!(page_pop(
             &s,
-            &url::Url::parse("https://pop-uefn.com/forge?map=3").unwrap()
+            &url::Url::parse(&format!("{s}/forge?map=3")).unwrap()
         ));
         assert!(!page_pop(
             &s,
-            &url::Url::parse("https://pop-uefn.com/parametres").unwrap()
+            &url::Url::parse(&format!("{s}/parametres")).unwrap()
         ));
         assert!(!page_pop(
             &s,
-            &url::Url::parse("https://autre.com/forge").unwrap()
+            &url::Url::parse("http://127.0.0.1:8080/forge").unwrap()
         ));
-        assert_eq!(
-            serveur_de(Some("http://localhost:8404".into())),
-            "http://localhost:8404"
-        );
+        assert!(!page_pop(
+            &s,
+            &url::Url::parse("https://pop-uefn.com/forge").unwrap()
+        ));
     }
 
     #[test]
-    fn liens_pop_forge() {
-        assert_eq!(cible_de("pop-forge://map/12").as_deref(), Some("map=12"));
+    fn liens_pop_roblox() {
+        assert_eq!(cible_de("pop-roblox://map/12").as_deref(), Some("map=12"));
         assert_eq!(
-            cible_de("pop-forge://map/12/tache/3/").as_deref(),
+            cible_de("pop-roblox://map/12/tache/3/").as_deref(),
             Some("map=12&tache=3")
         );
-        assert_eq!(cible_de("pop-forge://map/12&x=1"), None);
-        assert_eq!(cible_de("pop-forge://map/../reglages"), None);
+        assert_eq!(cible_de("pop-roblox://map/12&x=1"), None);
+        assert_eq!(cible_de("pop-roblox://map/../reglages"), None);
         assert_eq!(cible_de("https://map/12"), None);
     }
 

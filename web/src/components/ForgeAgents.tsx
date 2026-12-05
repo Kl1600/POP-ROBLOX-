@@ -27,13 +27,13 @@ const actif = (d?: string | null) => !!d && Date.now() - new Date(d.replace(' ',
 type Invoke = (cmd: string, args?: Record<string, unknown>) => Promise<any>
 
 /** Terminaux ouverts sur la page Agents (#451), retenus par map sur ce PC ; `null` = jamais choisi (tous ouverts). */
-const cleOuverts = (mapId: number) => `pop-forge-terminaux-${mapId}`
+const cleOuverts = (mapId: number) => `pop-roblox-terminaux-${mapId}`
 const lireOuverts = (mapId: number): number[] | null => { try { const v = JSON.parse(localStorage.getItem(cleOuverts(mapId)) ?? 'null'); return Array.isArray(v) ? v : null } catch { return null } }
 const garderOuverts = (mapId: number, v: number[]) => { try { localStorage.setItem(cleOuverts(mapId), JSON.stringify(v)) } catch { /* stockage indisponible */ } }
 
 /** Consigne envoyée à l'IA quand on clique sur « Prendre » (#570), la même que celle des agents lancés par Forge. */
 export const consigneTache = (map: string, t: { number: number; title: string }) =>
-  tr("Tu travailles sur POP Forge, map {0}. Prends la tâche #{1} ({2}) : lis-la avec get_task, passe-la en cours, avance en notant ta progression avec save_progress, puis termine-la. Une fois finie, résume en deux phrases ce que tu as fait et demande si tu dois continuer : ne prends pas d'autre tâche de toi-même. Réponds en français.", [map, t.number, t.title])
+  tr("Tu travailles sur POP Roblox, map {0}. Prends la tâche #{1} ({2}) : lis-la avec get_task, passe-la en cours, avance en notant ta progression avec save_progress, puis termine-la. Une fois finie, résume en deux phrases ce que tu as fait et demande si tu dois continuer : ne prends pas d'autre tâche de toi-même. Réponds en français.", [map, t.number, t.title])
 
 /** IA qu'on fait parler en direct sur le PC (#607, #621) : outil de Forge, commandes d'installation et de connexion. */
 export const IA_DIRECTES: Record<string, { outil: string; installer: string; connecter: string; compte: string; kind?: string }> = {
@@ -449,7 +449,7 @@ export function Fenetre({ mapId, a, phrase, cible, ouvertes, agir, fermer, aPart
     <div className="term-barre">
       <span className="forge-point" style={{ background: mode === 'off' ? 'var(--red)' : actif(a.last_used) ? 'var(--tg)' : '#6b6b6b' }} aria-hidden="true" />
       <b title={a.name}>{nomAffiche(a)}</b>
-      <span className="term-doux" title={a.forge ? tr("Lancé depuis POP Forge (+ Terminal)") : tr("Connecté depuis l’app de l’IA ou un terminal, hors de POP Forge")}>{a.forge ? tr("POP Forge") : tr("hors de Forge")}</span>
+      <span className="term-doux" title={a.forge ? tr("Lancé depuis POP Roblox (+ Terminal)") : tr("Connecté depuis l’app de l’IA ou un terminal, hors de POP Roblox")}>{a.forge ? tr("POP Roblox") : tr("hors de Forge")}</span>
       {direct && <span className="term-direct">{tr("en direct")}</span>}
       {direct && auto !== undefined && <div className="term-modes" role="group" aria-label={tr("Autorisations de {0}", [a.name])}>
         {([[false, tr("Demander")], [true, tr("Mode auto")]] as const).map(([v, l]) => <button key={l} className={auto === v ? 'on' : ''} aria-pressed={auto === v} disabled={!app.canEdit}
@@ -642,7 +642,7 @@ function PosteAgent({ mapId, a, phrase, cible, ouvertes, agir, fermer, aPart, di
         <span className="bulle-titre">{renomme !== null ? <input className="field" autoFocus value={renomme} maxLength={60} style={{ height: 28, width: 180 }} aria-label={tr("Nouveau nom de {0}", [nom])}
           onChange={e => setRenomme(e.target.value)} onBlur={renommer} onKeyDown={e => { if (e.key === 'Enter') renommer(); if (e.key === 'Escape') setRenomme(null) }} />
           : <b style={{ fontWeight: 600, color: 'var(--text)' }}>{nom}</b>}
-        {app.canEdit && renomme === null && <button className="term-bouton" title={tr("Renommer l’agent")} aria-label={tr("Renommer {0}", [nom])} onClick={() => setRenomme(nom)}><Pencil size={13} /></button>} · {a.forge ? tr("POP Forge") : tr("hors de Forge")}{a.orchestrator ? ' · ' + tr("Orchestrateur") : a.role === 'relecteur' ? ' · ' + ROLES.relecteur : ''}</span>
+        {app.canEdit && renomme === null && <button className="term-bouton" title={tr("Renommer l’agent")} aria-label={tr("Renommer {0}", [nom])} onClick={() => setRenomme(nom)}><Pencil size={13} /></button>} · {a.forge ? tr("POP Roblox") : tr("hors de Forge")}{a.orchestrator ? ' · ' + tr("Orchestrateur") : a.role === 'relecteur' ? ' · ' + ROLES.relecteur : ''}</span>
         <div style={{ flex: 1 }} />
         {direct && auto !== undefined && <div className="term-modes" role="group" aria-label={tr("Autorisations de {0}", [a.name])}>
           {([[false, tr("Demander")], [true, tr("Mode auto")]] as const).map(([v, l]) => <button key={l} className={auto === v ? 'on' : ''} aria-pressed={auto === v} disabled={!app.canEdit}
@@ -1142,7 +1142,7 @@ function PlusTerminal({ iaCompte, mapId, invoke, lance, demanderConnexion, numer
   const installer = async (n: string) => {
     setOuvert(false)
     const c = IA_DIRECTES[n]
-    if (!invoke) return app.toast(tr("Ouvrez POP Forge sur votre PC pour connecter {0}.", [n]), true)
+    if (!invoke) return app.toast(tr("Ouvrez POP Roblox sur votre PC pour connecter {0}.", [n]), true)
     setOccupe(n)
     try {
       await invoke(c.installer)

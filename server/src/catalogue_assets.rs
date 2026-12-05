@@ -374,7 +374,7 @@ async fn journaliser(
 
 fn relais_requis(st: &AppState, mid: i64, uid: i64) -> Result<(), AppError> {
     if st.relays.status(mid, uid) != "connected" {
-        return Err(bad("UEFN n’est pas connecté sur votre PC : ouvrez POP Forge et le projet dans UEFN avec son serveur MCP, puis réessayez. POP n’envoie jamais vos actions sur le PC d’un autre membre."));
+        return Err(bad("UEFN n’est pas connecté sur votre PC : ouvrez POP Roblox et le projet dans UEFN avec son serveur MCP, puis réessayez. POP n’envoie jamais vos actions sur le PC d’un autre membre."));
     }
     Ok(())
 }

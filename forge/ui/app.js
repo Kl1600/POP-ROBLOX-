@@ -1,4 +1,4 @@
-// Page locale de POP Forge. Forge ouvre lui-même pop-uefn.com (ou l'adresse enregistrée) ; cette page ne se voit que
+// Page locale de POP Roblox. Forge ouvre lui-même pop-uefn.com (ou l'adresse enregistrée) ; cette page ne se voit que
 // si POP est injoignable (#412), pour changer l'adresse (menu du profil) ou pour relier un projet UEFN.
 const invoke = window.__TAURI__.core.invoke;
 // Barre de titre (#78) : glisser déplace la fenêtre, double-clic l'agrandit, boutons à droite.

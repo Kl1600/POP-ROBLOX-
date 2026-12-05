@@ -173,7 +173,7 @@ pub async fn open_session_opt(
     Ok(jar.add(cookie_session(state, token, remember)))
 }
 
-/// `POST /api/auth/forge-jeton` (#536) : jeton de reprise pour POP Forge, lié à la session « Rester connecté » en
+/// `POST /api/auth/forge-jeton` (#536) : jeton de reprise pour POP Roblox, lié à la session « Rester connecté » en
 /// cours. Forge le garde chiffré sur le PC et le présente si sa WebView a perdu le cookie (fermeture, mise à jour).
 pub async fn forge_jeton(State(st): State<AppState>, u: AuthUser) -> ApiResult<Value> {
     let jeton = random_token();

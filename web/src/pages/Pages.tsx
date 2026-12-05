@@ -27,7 +27,7 @@ const INSERT: [string, string, string, any][] = [
   ['divider', tr("Séparateur"), tr("Ligne horizontale"), Minus],
 ]
 
-/** Navigation des pages (#588) : sur le site, l'adresse ; dans POP Forge, la section Documentation fournit la page
+/** Navigation des pages (#588) : sur le site, l'adresse ; dans POP Roblox, la section Documentation fournit la page
  * ouverte et le moyen d'en changer, sans quitter Forge. Les autres liens (tableau blanc…) gardent leur chemin du site. */
 type NavPages = { pid?: string; aller: (chemin: string) => void }
 export const NavPagesCtx = createContext<NavPages | null>(null)

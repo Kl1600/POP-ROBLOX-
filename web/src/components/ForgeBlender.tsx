@@ -61,7 +61,7 @@ export function ForgeBlender({ invoke, mapId, retour, allerBibliotheque }: { inv
       <button className="btn" onClick={retour}>{tr("← Outils")}</button>
       <h1 className="forge-h1" style={{ margin: 0 }}>{tr("Blender")}</h1>
     </div>
-    {!invoke ? <p className="muted">{tr("Blender se lance depuis POP Forge, sur votre PC.")}</p>
+    {!invoke ? <p className="muted">{tr("Blender se lance depuis POP Roblox, sur votre PC.")}</p>
       : !etat ? (erreur ? <p className="small" role="alert">{erreur}</p> : <p className="muted">{tr("Chargement…")}</p>)
       : !etat.disponible ? <p className="muted">{tr("Blender n’est proposé que sous Windows.")}</p>
       : !etat.installe ? <section className="card stack" style={{ gap: 10 }}>
@@ -186,7 +186,7 @@ function Fiche({ invoke, mapId, m, fermer, retire, publie, biblio }: { invoke: I
         <span className="muted">{tr("Fichier glTF : {0} Ko", [Math.ceil(m.taille / 1024)])}{m.fbx ? ` · ${m.fbx}` : ''}</span>
         {!!m.textures?.length && <span className="muted">{tr("Textures : {0}", [m.textures.join(', ')])}</span>}
         {m.publie ? <span>{tr("Publié dans la bibliothèque")} {biblio && <button className="linkbtn small" onClick={() => { fermer(); biblio() }}>{tr("Voir la bibliothèque")}</button>}</span>
-          : <span className="muted">{tr("À l’import dans UEFN, il est publié dans la bibliothèque publique (créé avec Blender dans POP Forge).")}</span>}
+          : <span className="muted">{tr("À l’import dans UEFN, il est publié dans la bibliothèque publique (créé avec Blender dans POP Roblox).")}</span>}
       </div>
       {consigne && <p className="small" style={{ margin: 0 }}>{consigne}</p>}
       {erreur && <p className="small" role="alert" style={{ color: 'var(--danger, #c0392b)', margin: 0, whiteSpace: 'pre-wrap' }}>{erreur}</p>}

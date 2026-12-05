@@ -1,6 +1,6 @@
 //! E-mails : POP Roblox n'en envoie aucun (outil perso, tout en local, BRIEF §5).
-//! Les appelants hérités de POP Forge (invitation, réinitialisation) voient « non configuré » et affichent le lien
-//! à copier, comme POP Forge sans SMTP.
+//! Les appelants hérités de POP Roblox (invitation, réinitialisation) voient « non configuré » et affichent le lien
+//! à copier, comme POP Roblox sans SMTP.
 
 /// Toujours faux : aucun serveur d'e-mail.
 pub fn configured() -> bool {

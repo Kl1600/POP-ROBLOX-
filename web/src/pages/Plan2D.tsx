@@ -50,7 +50,7 @@ function couper(t: string, fs: number, max: number): string {
   return n >= 3 ? t.slice(0, n).trimEnd() + '…' : ''
 }
 
-/** Plan 2D, affiché dans POP Forge (#430) : section « Plan 2D », sur la map courante. */
+/** Plan 2D, affiché dans POP Roblox (#430) : section « Plan 2D », sur la map courante. */
 export default function Plan2D() {
   const { map, toast } = useApp()
   const mid = map?.id

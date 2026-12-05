@@ -1,4 +1,4 @@
-// État du relais de POP Forge (#586) : Forge renvoie un libellé français (`etat_relais`, forge/src/relay.rs). L'interface
+// État du relais de POP Roblox (#586) : Forge renvoie un libellé français (`etat_relais`, forge/src/relay.rs). L'interface
 // le compare par code stable, et l'affiche dans la langue de l'interface avec tx(). Les anciennes versions de Forge
 // renvoient les mêmes libellés : rien à changer côté Forge.
 import { tx } from './i18n/t'

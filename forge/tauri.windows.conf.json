@@ -1,6 +1,7 @@
 {
   "bundle": {
     "resources": {
+      "../web/dist/": "web/",
       "vulkan/vulkan-1.dll": "vulkan-1.dll"
     }
   }

@@ -7,7 +7,7 @@ import { tr } from '../i18n/t'
 // Assistant de premier lancement de Forge (#299), d'après la maquette « Liaison à UEFN » : il vérifie le poste, règle
 // ce qu'il peut avec l'accord de l'utilisateur (démarrage automatique du serveur MCP) et dit quoi faire pour le reste.
 type Invoke = <T = unknown>(cmd: string, args?: Record<string, unknown>) => Promise<T>
-const FAIT = 'pop-forge-assistant-fait'
+const FAIT = 'pop-roblox-assistant-fait'
 const MCP = tr("dans UEFN : Édition → Préférences de l'éditeur → Agentic Workflows → Model Context Protocol → Start Server")
 
 type Etape = { id: string; titre: string; ok: boolean | null; aide: string; action?: [string, () => void] }
@@ -43,7 +43,7 @@ export function ForgeAssistant({ invoke, liens, etat }: {
   const mcpOff = !b.mcp
   const etapes: Etape[] = [
     { id: 'windows', titre: tr("Windows"), ok: !!b.windows, aide: tr("UEFN et Forge ne fonctionnent que sous Windows.") },
-    { id: 'compte', titre: tr("Compte POP"), ok: !!app.me?.forge, aide: tr("POP Forge est gratuit pour une map ; Forge Pro ouvre les maps illimitées.") },
+    { id: 'compte', titre: tr("Compte POP"), ok: !!app.me?.forge, aide: tr("POP Roblox est gratuit pour une map ; Forge Pro ouvre les maps illimitées.") },
     { id: 'uefn', titre: tr("UEFN installé"), ok: !!b.uefn || !!b.uefn_ouvert, aide: tr("Installez Fortnite depuis l'Epic Games Launcher : UEFN est dans la bibliothèque du launcher (« Unreal Editor for Fortnite »).") },
     { id: 'projet', titre: tr("Projet ouvert dans UEFN"), ok: !!ouvert, aide: tr("Ouvrez votre projet dans UEFN. Forge le trouve tout seul.") },
     { id: 'mcp', titre: tr("Serveur MCP d'UEFN démarré"), ok: !!b.mcp, aide: tr("Démarrez-le {0}.", [MCP]) },
@@ -57,7 +57,7 @@ export function ForgeAssistant({ invoke, liens, etat }: {
   ]
   const fini = etapes.every(e => e.ok !== false)
   const diagnostic = () => {
-    const txt = [`POP Forge · ${new Date().toLocaleString('fr-FR')}`, `${tr("Relais")} : ${libelleEtat(etat)}`,
+    const txt = [`POP Roblox · ${new Date().toLocaleString('fr-FR')}`, `${tr("Relais")} : ${libelleEtat(etat)}`,
       ...etapes.map(e => `${e.ok === true ? '✓' : e.ok === false ? '✗' : '?'} ${e.titre}${e.ok === false ? ' : ' + e.aide : ''}`),
       `${tr("Projet")} : ${ouvert ?? '—'}`, `UEFN : ${b.uefn ?? '—'}`, `${tr("Réglages UEFN")} : ${b.reglages_uefn ?? '—'}`].join('\n')
     navigator.clipboard.writeText(txt).then(() => app.toast(tr("Diagnostic copié")), () => app.toast(tr("Copie impossible"), true))

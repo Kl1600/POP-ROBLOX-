@@ -84,7 +84,7 @@ function ArchiverLore({ nonEnregistres, onClose }: { nonEnregistres: number; onC
   </Modal></Layer>
 }
 
-/** Le même bandeau, avec sa propre lecture de l'état du relais (POP Forge). */
+/** Le même bandeau, avec sa propre lecture de l'état du relais (POP Roblox). */
 export function BandeauNonEnregistreMap() {
   const s = useUefnStatus()
   return <BandeauNonEnregistre u={s.unsaved} />
