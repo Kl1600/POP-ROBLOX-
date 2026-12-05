@@ -1,0 +1,256 @@
+//! Chemin complet du relais sans Roblox Studio (étape 2) : un faux POP (WebSocket) envoie les commandes comme le
+//! serveur ; le relais pilote le faux serveur MCP de Studio (`faux-studio-mcp`, stdio). Critère : créer une Part, la
+//! déplacer, annuler le déplacement ; aussi suppression et restauration, test de jeu, refus des outils d'UEFN.
+use futures::{SinkExt, StreamExt};
+use serde_json::{json, Value};
+use std::time::Duration;
+use tokio::net::TcpListener;
+use tokio_tungstenite::tungstenite::Message;
+
+type Ws = tokio_tungstenite::WebSocketStream<tokio::net::TcpStream>;
+
+/// Prochain message du relais dont le type est `t`.
+async fn attendre(ws: &mut Ws, t: &str) -> Value {
+    let fin = tokio::time::Instant::now() + Duration::from_secs(20);
+    loop {
+        let m = tokio::time::timeout_at(fin, ws.next())
+            .await
+            .unwrap_or_else(|_| panic!("pas de message « {t} »"))
+            .expect("relais déconnecté")
+            .unwrap();
+        if let Message::Text(txt) = m {
+            let v: Value = serde_json::from_str(&txt).unwrap();
+            if v["t"] == t {
+                return v;
+            }
+        }
+    }
+}
+
+/// Envoie une commande au relais et rend sa réponse (`ok`, `data` ou `error`).
+async fn commande(ws: &mut Ws, n: &mut u32, action: &str, args: Value) -> Value {
+    *n += 1;
+    let id = format!("c{n}");
+    ws.send(Message::Text(
+        json!({ "t": "cmd", "id": id, "action": action, "args": args })
+            .to_string()
+            .into(),
+    ))
+    .await
+    .unwrap();
+    loop {
+        let r = attendre(ws, "result").await;
+        if r["id"] == id {
+            return r;
+        }
+    }
+}
+
+fn config(port: u16, place: &str) -> pop_link::Config {
+    pop_link::Config {
+        server: format!("http://127.0.0.1:{port}"),
+        token: "jeton-de-test".into(),
+        project: place.into(),
+        map: "Map de test".into(),
+        studio_mcp: vec![env!("CARGO_BIN_EXE_faux-studio-mcp").into()],
+        ..Default::default()
+    }
+}
+
+#[tokio::test]
+async fn creer_deplacer_annuler_par_le_relais() {
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = l.local_addr().unwrap().port();
+    let h = pop_link::start(config(port, "Place de test")).unwrap();
+    let (tcp, _) = tokio::time::timeout(Duration::from_secs(10), l.accept())
+        .await
+        .unwrap()
+        .unwrap();
+    let mut ws = tokio_tungstenite::accept_async(tcp).await.unwrap();
+
+    // Présentation : outils de Studio découverts (deux pages de tools/list), protocole 4, place ouverte.
+    let outils = attendre(&mut ws, "tools").await;
+    let noms: Vec<&str> = outils["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t["name"].as_str())
+        .collect();
+    assert!(
+        noms.contains(&"execute_luau") && noms.contains(&"save_place"),
+        "{noms:?}"
+    );
+    assert_eq!(outils["roles"]["session_start"], "start_stop_play");
+    let hello = attendre(&mut ws, "hello").await;
+    assert_eq!(hello["proto"], 4);
+    assert_eq!(hello["uefn"], "connected");
+    assert_eq!(hello["project"], "Place de test");
+    let etat = attendre(&mut ws, "actors").await;
+    assert_eq!(etat["actors"][0]["id"], "Workspace.Baseplate");
+
+    let mut n = 0;
+    // 1. Créer une Part.
+    let r = commande(
+        &mut ws,
+        &mut n,
+        "actor_spawn",
+        json!({ "class": "Part", "name": "Bloc", "location": [0, 5, 0], "size": [4, 1, 2] }),
+    )
+    .await;
+    assert_eq!(r["ok"], true, "{r}");
+    let id = r["data"]["created_ids"][0].as_str().unwrap().to_string();
+    assert!(id.starts_with("pop:"), "{id}");
+    assert_eq!(
+        r["data"]["changed"][0]["transform"]["location"],
+        json!([0.0, 5.0, 0.0])
+    );
+
+    // 2. La déplacer (comme `update_actors` : transformation complète).
+    let r = commande(&mut ws, &mut n, "actor_update", json!({ "ids": [id], "patches": [{ "id": id, "changes": { "transform": { "location": [10, 5, 0], "rotation": [0, 0, 0], "scale": [4, 1, 2] } } }] })).await;
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(
+        r["data"]["changed"][0]["transform"]["location"],
+        json!([10.0, 5.0, 0.0])
+    );
+
+    // 3. Annuler : POP renvoie l'état d'avant (`actor_update_raw`).
+    let r = commande(&mut ws, &mut n, "actor_update_raw", json!({ "ids": [id], "patches": [{ "id": id, "changes": { "transform": { "location": [0, 5, 0], "rotation": [0, 0, 0], "scale": [4, 1, 2] } } }] })).await;
+    assert_eq!(r["ok"], true, "{r}");
+    let r = commande(&mut ws, &mut n, "refresh_actors", json!({})).await;
+    let bloc = r["data"]["actors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["id"] == id)
+        .cloned()
+        .unwrap();
+    assert_eq!(
+        bloc["transform"]["location"],
+        json!([0.0, 5.0, 0.0]),
+        "revenue à sa place"
+    );
+
+    // Une instance existante reçoit un identifiant stable à sa première modification ; l'ancien est retiré.
+    let r = commande(&mut ws, &mut n, "actor_update", json!({ "ids": ["Workspace.Baseplate"], "patches": [{ "id": "Workspace.Baseplate", "changes": { "props": { "Anchored": false } } }] })).await;
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(r["data"]["removed"], json!(["Workspace.Baseplate"]));
+    assert!(r["data"]["changed"][0]["id"]
+        .as_str()
+        .unwrap()
+        .starts_with("pop:"));
+    // Refus de Studio : message clair, rien n'est appliqué.
+    let r = commande(&mut ws, &mut n, "actor_update", json!({ "ids": [id], "patches": [{ "id": id, "changes": { "props": { "Inconnue": 1 } } }] })).await;
+    assert_eq!(r["ok"], false);
+    assert!(
+        r["error"].as_str().unwrap().contains("Studio a refusé"),
+        "{r}"
+    );
+
+    // Suppression (corbeille de POP) puis restauration avec la sauvegarde.
+    let r = commande(&mut ws, &mut n, "actor_delete", json!({ "ids": [id] })).await;
+    assert_eq!(r["ok"], true, "{r}");
+    let saved = r["data"]["saved"].as_str().unwrap().to_string();
+    let r = commande(&mut ws, &mut n, "refresh_actors", json!({})).await;
+    assert!(
+        !r["data"]["actors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|a| a["id"] == id),
+        "supprimée"
+    );
+    let r = commande(
+        &mut ws,
+        &mut n,
+        "actor_restore",
+        json!({ "ids": [id], "saved": saved }),
+    )
+    .await;
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(
+        r["data"]["created_ids"],
+        json!([id]),
+        "même identifiant après restauration"
+    );
+
+    // Classe interdite : refusée avant d'aller dans Studio.
+    let r = commande(&mut ws, &mut n, "actor_spawn", json!({ "class": "Script" })).await;
+    assert_eq!(r["ok"], false);
+    assert!(r["error"].as_str().unwrap().contains("Classe non posable"));
+
+    // Test de jeu, sortie, enregistrement.
+    let r = commande(&mut ws, &mut n, "start_session", json!({})).await;
+    assert_eq!(r["ok"], true, "{r}");
+    let r = commande(&mut ws, &mut n, "session_output", json!({})).await;
+    assert_eq!(r["data"]["output"]["lines"], json!(["Partie lancée"]));
+    let r = commande(&mut ws, &mut n, "stop_session", json!({})).await;
+    assert_eq!(r["ok"], true, "{r}");
+    let r = commande(&mut ws, &mut n, "save_level", json!({})).await;
+    assert_eq!(r["ok"], true, "{r}");
+
+    // Outil d'UEFN : refusé clairement.
+    let r = commande(&mut ws, &mut n, "compile", json!({})).await;
+    assert_eq!(r["ok"], false);
+    assert!(
+        r["error"].as_str().unwrap().contains("sans équivalent"),
+        "{r}"
+    );
+
+    let st = h.status();
+    assert_eq!(st[0].uefn, "connecté");
+    assert!(
+        st[0]
+            .journal
+            .iter()
+            .any(|(_, a, r)| a == "actor_spawn" && r == "ok"),
+        "journal"
+    );
+    h.stop();
+}
+
+/// La place de la liaison n'est pas ouverte dans Studio : le relais le dit à POP (« closed ») et refuse d'agir.
+#[tokio::test]
+async fn place_pas_ouverte() {
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = l.local_addr().unwrap().port();
+    let h = pop_link::start(config(port, "Une autre place")).unwrap();
+    let (tcp, _) = tokio::time::timeout(Duration::from_secs(10), l.accept())
+        .await
+        .unwrap()
+        .unwrap();
+    let mut ws = tokio_tungstenite::accept_async(tcp).await.unwrap();
+    let hello = attendre(&mut ws, "hello").await;
+    assert_eq!(hello["uefn"], "closed");
+    let mut n = 0;
+    let r = commande(&mut ws, &mut n, "actor_spawn", json!({ "class": "Part" })).await;
+    assert_eq!(r["ok"], false);
+    assert!(
+        r["error"].as_str().unwrap().contains("« Une autre place »"),
+        "{r}"
+    );
+    h.stop();
+}
+
+/// Écran « Diagnostic » : Studio trouvé, MCP qui répond, place ouverte (avec le faux serveur).
+#[tokio::test]
+async fn diagnostic_avec_le_faux_studio() {
+    let cmd = vec![env!("CARGO_BIN_EXE_faux-studio-mcp").to_string()];
+    let d = pop_link::studio::diagnostic(cmd.clone(), "Place de test").await;
+    assert_eq!(d["mcp"], true, "{d}");
+    assert_eq!(d["place_ouverte"], true, "{d}");
+    assert_eq!(d["places"], json!(["Place de test"]));
+    assert!(d["etat"].as_str().unwrap().contains("edit"));
+    let d = pop_link::studio::diagnostic(cmd.clone(), "Absente").await;
+    assert_eq!(d["place_ouverte"], false);
+    assert_eq!(
+        pop_link::studio::places_ouvertes(cmd).await,
+        vec!["Place de test"]
+    );
+    // Programme introuvable : pas de MCP, avec la raison.
+    let d = pop_link::studio::diagnostic(vec!["/introuvable/StudioMCP".into()], "").await;
+    assert_eq!(d["mcp"], false);
+    assert!(d["erreur"]
+        .as_str()
+        .unwrap()
+        .contains("lancement du serveur MCP"));
+}

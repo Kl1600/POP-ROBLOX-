@@ -1,10 +1,10 @@
-//! UEFN Link : relais local entre UEFN (sur le PC du créateur) et POP. Ligne de commande de `pop-link.exe` ;
-//! tout le relais est dans la bibliothèque (`lib.rs`), partagée avec POP Roblox.
+//! Relais local entre Roblox Studio (sur le PC du créateur) et POP Roblox. Ligne de commande de `pop-link` ; tout
+//! le relais est dans la bibliothèque (`lib.rs`), partagée avec l'application POP Roblox.
 //!
 //!   pop-link                      (double-clic : appairage guidé la première fois, puis connexion)
-//!   pop-link pair <adresse POP> <code> <dossier du projet UEFN> [--name "PC de Yanis"]
+//!   pop-link pair <adresse POP> <code> <nom de la place Roblox> [--name "PC de Kl1600"]
 //!   pop-link run [--port 47900]
-//!   pop-link diagnostic           (vérifie UEFN MCP et liste ses outils)
+//!   pop-link diagnostic           (Studio trouvé ? MCP de Studio activé ? places ouvertes ?)
 use pop_link::{auto_pair, diagnostic, embedded, guided_pair, load, pair, pause, run};
 
 #[tokio::main]
@@ -23,7 +23,7 @@ async fn main() {
                 &args[2],
                 &args[3],
                 &args[4],
-                &flag("--name").unwrap_or_else(|| "UEFN Link".into()),
+                &flag("--name").unwrap_or_else(|| "Relais Roblox".into()),
             )
             .await
         }
@@ -51,7 +51,7 @@ async fn main() {
             run(port).await
         }
         _ => {
-            println!("UEFN Link\n  pop-link                 appairage guidé puis connexion\n  pop-link pair <adresse POP> <code> <dossier du projet UEFN> [--name \"PC de Yanis\"]\n  pop-link run [--port 47900]\n  pop-link diagnostic      vérifie UEFN MCP");
+            println!("Relais Roblox Studio\n  pop-link                 appairage guidé puis connexion\n  pop-link pair <adresse POP> <code> <nom de la place Roblox> [--name \"PC de Kl1600\"]\n  pop-link run [--port 47900]\n  pop-link diagnostic      vérifie Roblox Studio et son MCP");
             Ok(())
         }
     };

@@ -2,7 +2,7 @@
 name = "pop-link"
 version = "0.1.0"
 edition = "2021"
-description = "UEFN Link : relais local entre UEFN et POP"
+description = "Relais local entre Roblox Studio et POP Roblox"
 
 [dependencies]
 tokio = { version = "1", features = ["full"] }
