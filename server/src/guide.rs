@@ -1192,13 +1192,13 @@ pub async fn ask(
     }
     if has(&[
         "relais",
-        "uefn est",
-        "uefn connecte",
-        "uefn link",
-        "pop-link",
+        "studio est",
+        "studio connecte",
+        "roblox studio",
+        "mcp",
         "relay",
-        "uefn is",
-        "uefn connected",
+        "studio is",
+        "studio connected",
     ]) && has(&[
         "connecte",
         "marche",
@@ -1216,20 +1216,20 @@ pub async fn ask(
         let text = match s {
             "online" => ls(
                 en,
-                "Le relais UEFN est en ligne : POP parle à UEFN.",
-                "The UEFN relay is online: POP is talking to UEFN.",
+                "Le relais est en ligne : POP Roblox parle à Roblox Studio.",
+                "The relay is online: POP Roblox is talking to Roblox Studio.",
             ),
             "offline" => ls(
                 en,
-                "Le relais UEFN est hors ligne : lancez POP Roblox sur le PC où UEFN est ouvert.",
-                "The UEFN relay is offline: run POP Roblox on the PC where UEFN is open.",
+                "Le relais est hors ligne : lancez POP Roblox, ouvrez la place dans Roblox Studio et activez son serveur MCP (Assistant → … → Manage MCP Servers → Enable Studio as MCP server).",
+                "The relay is offline: run POP Roblox, open the place in Roblox Studio and turn on its MCP server (Assistant → … → Manage MCP Servers → Enable Studio as MCP server).",
             ),
             "unlinked" => ls(
                 en,
-                "Aucun projet UEFN n’est relié à cette map : reliez-le avec un code d’appairage (Paramètres → POP Roblox).",
-                "No UEFN project is linked to this map: link it with a pairing code (Settings → POP Roblox).",
+                "Aucune place Roblox n’est reliée à cette map : ouvrez-la dans Roblox Studio avec le serveur MCP activé.",
+                "No Roblox place is linked to this map: open it in Roblox Studio with the MCP server turned on.",
             ),
-            other => tf!(en, "Relais UEFN : {other}.", "UEFN relay: {other}."),
+            other => tf!(en, "Relais Roblox Studio : {other}.", "Roblox Studio relay: {other}."),
         };
         return reply(
             text,
@@ -1365,7 +1365,7 @@ mod tests {
         // Une tâche de publication (titre ou lot) aussi ; un test « bug » non.
         let mut p = t(4, "Publication : miniature", "conception", "todo", None);
         assert!(Classement::finale(&p));
-        p.title = "Soumission à Epic".into();
+        p.title = "Mise en ligne sur Roblox".into();
         p.lot = "Tests et publication".into();
         assert!(Classement::finale(&p));
         assert!(!Classement::finale(&t(
@@ -1418,7 +1418,7 @@ mod tests {
         let mut tasks = vec![
             t(19, "Test : partie à plusieurs (coopératif et classement)", "test", "todo", Some("2026-11-25")),
             t(16, "Quêtes du jour et récompense quotidienne", "code", "doing", Some("2026-11-26")),
-            t(21, "Publication : miniature, description, soumission à Epic", "conception", "todo", Some("2026-11-26")),
+            t(21, "Publication : miniature, description, mise en ligne sur Roblox", "conception", "todo", Some("2026-11-26")),
             t(24, "Miniature de la map", "conception", "doing", Some("2026-11-29")),
             t(25, "Miniature de la map", "conception", "todo", None),
             t(34, "Level design : test du parcours (temps vente ↔ terrains, lisibilité nouveau joueur)", "test", "blocked", None),
