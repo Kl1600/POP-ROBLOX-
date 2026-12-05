@@ -1028,9 +1028,11 @@ pub struct Origin<'a> {
 
 fn role_for(action: &str) -> Role {
     match action {
-        "actor_delete" | "delete_file" | "asset_delete" | "modular_undo" => Role::Member,
+        "actor_delete" | "delete_file" | "asset_delete" | "modular_undo" | "luau_run" => {
+            Role::Member
+        }
         "refresh_actors" | "render_topview" | "session_output" | "island_settings"
-        | "actor_select" => Role::Viewer,
+        | "actor_select" | "script_list" | "script_read" => Role::Viewer,
         _ => Role::Freelance,
     }
 }
@@ -1067,6 +1069,22 @@ pub const CLASSES_ROBLOX: &[&str] = &[
     "Decal",
     "Texture",
 ];
+
+/// Classes de scripts que `write_script` crée, comme `CLASSES_SCRIPTS` du relais.
+pub const CLASSES_SCRIPTS: &[&str] = &["Script", "LocalScript", "ModuleScript"];
+
+/// Taille maximale d'une source, comme `SOURCE_MAX` du relais : 200 000 caractères, limite de `Script.Source`
+/// citée sur le forum des développeurs de Roblox ; comptée en octets UTF-8 par prudence.
+pub const SOURCE_MAX: usize = 200_000;
+
+/// Parent d'un nouveau script quand l'agent n'en donne pas (compétence `luau` : où ranger quoi).
+pub fn parent_par_defaut(class: &str) -> &'static str {
+    match class {
+        "LocalScript" => "StarterPlayer.StarterPlayerScripts",
+        "ModuleScript" => "ReplicatedStorage",
+        _ => "ServerScriptService",
+    }
+}
 
 /// Palette de blockout de POP (#667) : rôle, couleur sRGB. La compétence `blockout` explique chaque rôle.
 pub const BLOCKOUT_PALETTE: &[(&str, &str)] = &[
@@ -1470,6 +1488,84 @@ async fn prepare(
                 }
             }
         }
+        // Scripts (étape 3) : l'ancienne source n'est connue qu'une fois lue par le relais, juste avant l'écriture ;
+        // l'action inverse est donc posée par `run_action` (ancienne source, ou suppression du script créé).
+        "script_write" => {
+            let source = args["source"]
+                .as_str()
+                .ok_or_else(|| bad("source manquante (texte du script)."))?;
+            if source.len() > SOURCE_MAX {
+                return Err(bad(format!(
+                    "Source trop longue : {} octets, {SOURCE_MAX} au plus (limite de Roblox pour un script). Découpez en ModuleScripts.",
+                    source.len()
+                )));
+            }
+            if let Some(rc) = args["run_context"].as_str().filter(|r| !r.is_empty()) {
+                if !["Legacy", "Server", "Client"].contains(&rc) {
+                    return Err(bad(
+                        "run_context : Legacy, Server ou Client (Script seulement).",
+                    ));
+                }
+            }
+            let id = args["id"].as_str().unwrap_or("").trim().to_string();
+            if !id.is_empty() {
+                check_lock(&id)?;
+                *args = json!({ "id": id, "source": source, "run_context": args["run_context"] });
+                return Ok((format!("Script : écriture de {id}"), Value::Null, None));
+            }
+            let class = args["class"].as_str().unwrap_or("").trim().to_string();
+            if !CLASSES_SCRIPTS.contains(&class.as_str()) {
+                return Err(bad(format!(
+                    "Classe de script inconnue : « {class} ». Classes permises : {}.",
+                    CLASSES_SCRIPTS.join(", ")
+                )));
+            }
+            let name = args["name"].as_str().unwrap_or("").trim().to_string();
+            if name.is_empty() || name.contains('.') || name.chars().count() > 100 {
+                return Err(bad(
+                    "name : nom du script, sans point, 100 caractères au plus.",
+                ));
+            }
+            let mut parent = args["parent"].as_str().unwrap_or("").trim().to_string();
+            if parent.is_empty() {
+                parent = parent_par_defaut(&class).to_string();
+            }
+            *args = json!({ "class": class, "name": name, "parent": parent, "source": source, "run_context": args["run_context"] });
+            Ok((
+                format!("Script : {class} {parent}.{name}"),
+                Value::Null,
+                None,
+            ))
+        }
+        "script_list" => Ok(("Liste des scripts".into(), Value::Null, None)),
+        "script_read" => {
+            if args["id"].as_str().unwrap_or("").trim().is_empty() {
+                return Err(bad(
+                    "id manquant : identifiant ou chemin du script (list_scripts).",
+                ));
+            }
+            Ok(("Lecture d'un script".into(), Value::Null, None))
+        }
+        "luau_run" => {
+            let code = args["code"].as_str().unwrap_or("");
+            if code.trim().is_empty() {
+                return Err(bad("code vide."));
+            }
+            if code.len() > SOURCE_MAX {
+                return Err(bad(format!(
+                    "Extrait trop long : {SOURCE_MAX} octets au plus."
+                )));
+            }
+            let debut: String = code
+                .trim()
+                .lines()
+                .next()
+                .unwrap_or("")
+                .chars()
+                .take(80)
+                .collect();
+            Ok((format!("Luau exécuté : {debut}"), Value::Null, None))
+        }
         "actor_restore" | "actor_update_raw" => Ok(("Annulation".into(), Value::Null, None)),
         "compile" => Ok(("Compilation Verse".into(), Value::Null, None)),
         "start_session" => Ok(("Démarrage de la session de test".into(), Value::Null, None)),
@@ -1513,11 +1609,25 @@ pub async fn exec(
     let uid = o.ctx.user.id;
     let journal = !matches!(
         action,
-        "refresh_actors" | "render_topview" | "session_output" | "island_settings" | "actor_select"
+        "refresh_actors"
+            | "render_topview"
+            | "session_output"
+            | "island_settings"
+            | "actor_select"
+            | "script_list"
+            | "script_read"
     );
-    // La session de test ne se met pas en attente : sans UEFN, rien n'est envoyé (#82).
-    if matches!(action, "start_session" | "stop_session" | "actor_select")
-        && !ready(st, mid, uid, action)
+    // La session de test ne se met pas en attente : sans UEFN, rien n'est envoyé (#82). Ni la lecture des scripts (pas
+    // de dernier état connu), ni un extrait Luau (le lancer plus tard surprendrait).
+    if matches!(
+        action,
+        "start_session"
+            | "stop_session"
+            | "actor_select"
+            | "script_list"
+            | "script_read"
+            | "luau_run"
+    ) && !ready(st, mid, uid, action)
     {
         return Err(AppError::Conflict(
             "Roblox Studio n’est pas connecté sur votre PC : ouvrez la place dans Roblox Studio avec « Activer Studio comme serveur MCP », puis réessayez. POP n’envoie jamais vos actions sur le PC d’un autre membre.".into(),
@@ -1596,6 +1706,9 @@ async fn run_action(
         // Démarrer une session peut prendre plusieurs minutes (chargement du niveau) ; un kit modulaire pose jusqu'à
         // 1 200 pièces en un script.
         300
+    } else if matches!(action, "script_write" | "script_list" | "luau_run") {
+        // Le relais attend Studio 60 s au plus : POP attend un peu plus.
+        90
     } else {
         30
     };
@@ -1674,6 +1787,22 @@ async fn run_action(
                         );
                     }
                 }
+                // Un script écrit s'annule en remettant l'ancienne source ; un script créé, en le supprimant.
+                if action == "script_write" {
+                    if data["created"] == true {
+                        extra_undo = Some(
+                            json!({ "action": "actor_delete", "args": { "ids": [data["id"]] } })
+                                .to_string(),
+                        );
+                    } else if let Some(old) = data["old_source"].as_str() {
+                        let mut a = json!({ "id": data["id"], "source": old });
+                        if let Some(rc) = data["old_run_context"].as_str() {
+                            a["run_context"] = json!(rc);
+                        }
+                        extra_undo =
+                            Some(json!({ "action": "script_write", "args": a }).to_string());
+                    }
+                }
                 // Une suppression s'annule en recréant les acteurs depuis la sauvegarde faite par le relais.
                 if action == "actor_delete" {
                     if let Some(saved) = data.get("saved").and_then(|s| s.as_str()) {
@@ -1695,6 +1824,7 @@ async fn run_action(
                 if let Some(o) = short_data.as_object_mut() {
                     o.remove("actors");
                     o.remove("saved");
+                    o.remove("old_source");
                 }
                 sqlx::query("UPDATE uefn_actions SET status = 'done', after = ?, undo = COALESCE(?, undo) WHERE id = ?").bind(short_data.to_string()).bind(extra_undo).bind(id).execute(&st.db).await?;
             }
@@ -1771,6 +1901,7 @@ async fn run_action(
         if let Some(o) = d.as_object_mut() {
             o.remove("actors");
             o.remove("saved");
+            o.remove("old_source");
         }
         d
     })
