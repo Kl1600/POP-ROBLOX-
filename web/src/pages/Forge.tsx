@@ -238,6 +238,27 @@ export default function Forge() {
     const f = () => invoke<string | null>('projet_ouvert').then(p => { setProjetOuvert(p); setProjetLu(true) }).catch(() => {})
     f(); const t = setInterval(f, 10000); return () => clearInterval(t)
   }, [invoke])
+  // Liaison automatique : la map ouverte n'a pas encore de place Roblox, une place est ouverte dans Studio et n'est
+  // reliée à aucune map : POP Roblox les relie tout seul (sans clé Open Cloud ni bouton « Relier »). Une seule tentative
+  // par couple map/place ; une erreur s'affiche.
+  const essaiAuto = useRef('')
+  useEffect(() => {
+    const m = app.map
+    if (!invoke || !m || !projetOuvert) return
+    const liens = liaison && memeServeur(liaison.serveur, location.origin) ? liaison.liens ?? [] : []
+    if (liens.some(l => l.map.toLowerCase() === m.name.toLowerCase() || l.projet.toLowerCase() === projetOuvert.toLowerCase())) return
+    const cle = m.id + '|' + projetOuvert
+    if (essaiAuto.current === cle) return
+    essaiAuto.current = cle
+    ;(async () => {
+      try {
+        const { code } = await api.post<{ code: string }>(`/api/maps/${m.id}/relay/pair`)
+        await invoke<string>('relier', { code, projet: projetOuvert })
+        app.toast(tr("« {0} » est reliée à la place Roblox « {1} » ouverte dans Studio.", [m.name, projetOuvert]))
+        lire()
+      } catch (e: any) { app.toast(tr("Liaison automatique à Roblox Studio impossible : {0}", [String(e?.message ?? e)]), true) }
+    })()
+  }, [invoke, app.map?.id, projetOuvert, liaison])
   // Écran d'ouverture (#537) : « Que voulez-vous faire ? » à chaque lancement, sauf lien d'ouverture du site (#297) ou
   // réglage « ne plus afficher » (préférence du compte). Ensuite, l'Accueil montre la map choisie, ou tout (« Gérer »).
   const [ouverture, setOuverture] = useState<boolean | null>(lien.map || site ? false : null)
