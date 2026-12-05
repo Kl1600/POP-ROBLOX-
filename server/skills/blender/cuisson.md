@@ -7,10 +7,10 @@
 
 Toute image d'un nœud **Image Texture** d'un matériau du modèle est gardée par POP : à l'export, elle est
 enregistrée en `T_<nom de l'image>.png` à côté du FBX (le FBX la cite, le glTF l'embarque), la création de la
-galerie la garde, `import_asset` l'importe dans le même dossier que le mesh, et la bibliothèque la publie avec lui.
+galerie la garde, et `blender_vers_roblox` l'envoie sur Roblox en asset Image avec le modèle.
 `blender_build` rend `textures` (fichier, taille, matériau) et avertit si une image n'est pas une puissance de deux
-ou dépasse 4096 px (réduite d'office). Le lien matériau → texture dans UEFN n'est **pas encore vérifié** : l'import
-rend une `consigne` à transmettre à l'humain s'il faut brancher la texture à la main.
+ou dépasse 4096 px (réduite d'office). Dans Roblox, POP envoie chaque `T_*.png` en asset Image et pose la texture de couleur en `TextureID` des MeshPart (à tester sur le vrai Roblox) : l'insertion
+ne pose que la texture de couleur ; les autres cartes se règlent dans Studio (SurfaceAppearance).
 
 Règles :
 - Cuisez sur le processeur, en peu d'échantillons (Cycles, `samples` 16 à 64) et en 512 ou 1024 px : la limite est
@@ -19,7 +19,7 @@ Règles :
   `T_Caisse_BaseColor.png`. Pas besoin de `img.save()` : POP l'enregistre.
 - Après la cuisson, **branchez l'image dans le matériau** (couleur → Base Color ; normale par un nœud Normal Map),
   sinon elle n'est ni exportée ni gardée. Une image cuite mais non utilisée est perdue.
-- Un seul matériau par mesh de préférence, 2048 px au plus (conseil d'Epic), puissances de deux.
+- Un seul matériau par mesh de préférence, 2048 px au plus (Roblox accepte jusqu'à 4096 px), puissances de deux.
 
 ```python
 im = bpy.data.images.new("Caisse_BaseColor", 512, 512)
@@ -69,4 +69,4 @@ dans **chaque** matériau du low ; POP enregistre les images branchées dans les
 | Détails penchés | normales moyennées du low | arêtes dures + coutures, ou cage |
 | Zones noires | rayons qui ratent, normales retournées | plus d'extrusion, contrôle qualité |
 | Coutures visibles dans le moteur | marge trop petite, arête dure sans couture | marge ≥ 16 px en 2K |
-| Relief inversé dans UEFN | OpenGL au lieu de DirectX | cuire en DirectX, ou inverser le vert à l'import |
+| Relief inversé dans Roblox | DirectX au lieu d'OpenGL | Roblox ne lit que l'OpenGL (espace tangent) : cuire en OpenGL (défaut de Blender) |

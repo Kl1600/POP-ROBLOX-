@@ -4,7 +4,7 @@
 # ATTENDU dimensions_cm=80x40x40 triangles_max=2000
 import bpy, math
 
-L, P, H = 0.8, 0.4, 0.4  # mètres (1 unité Blender = 1 m = 100 cm dans UEFN)
+L, P, H = 0.8, 0.4, 0.4  # mètres (1 unité Blender = 1 m ; 1 stud Roblox = 28 cm)
 
 # Valeurs mesurées (blender:materiaux) : peinture = diélectrique (metal 0), acier brut = metal 1, clair (F0 ≥ sRGB 180).
 peinture = pop_materiau("Peinture_kaki", "#4E5B31", rugosite=0.5)
@@ -58,4 +58,3 @@ objets = [corps, couvercle]
 caisse = pop_finaliser("Caisse_munitions", objets=objets, lissage=180)  # 180 : garde les normales pondérées
 for c in coupeurs:
     bpy.data.objects.remove(c)  # aucun objet caché ni inutile dans l'export
-pop_collision(caisse)

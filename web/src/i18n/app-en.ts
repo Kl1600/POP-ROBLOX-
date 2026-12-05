@@ -5800,5 +5800,12 @@ const EN: Record<string, string> = {
  "Refusé par la modération de Roblox.": "Rejected by Roblox moderation.",
  "Insertion…": "Inserting…",
  "Mettre dans Studio": "Put in Studio",
+ "L'asset {0} a été refusé par la modération de Roblox : il ne peut pas être inséré.": "Asset {0} was rejected by Roblox moderation: it cannot be inserted.",
+ "La fonction « Assets (modèles, images, sons) » n'est pas activée : activez-la dans Paramètres → Compte Roblox et ajoutez asset:read et asset:write à la clé Open Cloud.": "The “Assets (models, images, sounds)” feature is not enabled: enable it in Settings → Roblox account and add asset:read and asset:write to the Open Cloud key.",
+ "Modèle refusé avant l'envoi (rien n'est parti sur Roblox) :\n- {0}": "Model refused before sending (nothing was sent to Roblox):\n- {0}",
+ "POP Roblox n'est pas ouvert sur le PC : la galerie Blender y est gardée.": "POP Roblox is not open on the PC: the Blender gallery is kept there.",
+ "Propriétaire de la clé Open Cloud inconnu : vérifiez la clé dans Paramètres → Compte Roblox.": "Owner of the Open Cloud key unknown: verify the key in Settings → Roblox account.",
+ "asset_id manquant (rendu par blender_vers_roblox).": "asset_id missing (returned by blender_vers_roblox).",
+ "gallery_id manquant ou invalide (rendu par blender_build).": "gallery_id missing or invalid (returned by blender_build).",
 }
 export default EN

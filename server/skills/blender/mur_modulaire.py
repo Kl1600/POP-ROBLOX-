@@ -1,9 +1,9 @@
-# Exemple POP (#956) : mur modulaire à la grille de construction de Fortnite (512 × 24 × 384 cm) avec une porte de
-# 128 × 256 cm, plinthe et linteau ; 3 boîtes de collision (on passe par la porte).
+# Exemple POP (#956) : mur modulaire de 512 × 24 × 384 cm (environ 18 × 1 × 14 studs) avec une porte de
+# 128 × 256 cm, plinthe et linteau.
 # ATTENDU dimensions_cm=512x24x384 triangles_max=1000
 import bpy
 
-L, E, H = 5.12, 0.24, 3.84  # largeur, épaisseur, hauteur (mètres) : un mur de Fortnite
+L, E, H = 5.12, 0.24, 3.84  # largeur, épaisseur, hauteur (mètres) : un mur de 18 × 1 × 14 studs environ
 PL, PH = 1.28, 2.56  # porte : un quart de la largeur, deux tiers de la hauteur
 crepi = pop_materiau("Crepi", "#D8D2C4", rugosite=0.9)
 pierre = pop_materiau("Pierre_plinthe", "#7D776E", rugosite=0.95)
@@ -28,8 +28,3 @@ boite("plinthe_d", PL / 2 + 0.01, L / 2 - 0.01, 0, 0.3, pierre, E)
 boite("linteau", -PL / 2 - 0.15, PL / 2 + 0.15, PH - 0.02, PH + 0.2, pierre, E)
 
 mur = pop_finaliser("Mur_porte", lissage=None)
-pop_collision(mur, [
-    ((-(L + PL) / 4, 0, H / 2), ((L - PL) / 2, E, H)),
-    (((L + PL) / 4, 0, H / 2), ((L - PL) / 2, E, H)),
-    ((0, 0, (PH + H) / 2), (PL, E, H - PH)),
-])

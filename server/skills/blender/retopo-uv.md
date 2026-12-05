@@ -21,7 +21,7 @@ Pas de retopologie à la main (pas d'interface) ; pas de squelette ni de déform
 
 `pop_finaliser` déplie par défaut (Smart UV Project, angle 66°, îlots espacés) : suffisant pour des couleurs unies.
 Dépliez vous-même (`pop_finaliser(..., uv=False)` puis `pop_uv_coutures`) quand l'humain veut texturer l'asset dans
-UEFN ou qu'il faut des îlots propres :
+Roblox ou qu'il faut des îlots propres :
 
 1. **Coutures** : sur chaque arête vive (> 60°) et chaque bord ouvert (règle des meshes de jeu : une arête dure est
    toujours une couture, sinon la carte de normales montre des défauts). Cachez-les (dessous, arrière, intérieur).
@@ -37,10 +37,10 @@ UEFN ou qu'il faut des îlots propres :
 | Contexte | px/m |
 |---|---|
 | Objet tenu en main, vue à la 1re personne | 1 024 à 2 048 |
-| Décor en vue à la 3e personne (Fortnite) | 512 (256 sur mobile) |
+| Décor en vue à la 3e personne (Roblox) | 512 (256 sur mobile) |
 | Vue de dessus | 128 à 256 |
 
-UEFN : textures en puissance de 2, **2K au plus** (Epic, « Fortnite-ready assets »). Un mur de 512 cm à 512 px/m
+Roblox : textures en puissance de 2, **4096 px au plus** (doc de Roblox, « Texture specifications ») ; 1024 suffit le plus souvent. Un mur de 512 cm à 512 px/m
 demande donc une texture qui se répète, ou un *trim sheet* (`blender:texturage`).
 
 ## Cas particuliers

@@ -62,7 +62,7 @@ pub const POP: &[(&str, &str, &str)] = &[
     ),
     (
         "studio3d",
-        "Modéliser avec Blender pour UEFN : échelle, méthode, budgets, exemples vérifiés",
+        "Modéliser avec Blender pour Roblox : échelle en studs, méthode, budgets, envoi sur Roblox",
         include_str!("../skills/studio3d.md"),
     ),
 ];
@@ -142,7 +142,7 @@ pub const COMPETENCES_BLENDER: &[(&str, &str, &str)] = &[
     ),
     (
         "optimisation",
-        "Blender : optimiser pour UEFN (triangles, matériaux, nettoyage, LOD)",
+        "Blender : optimiser pour Roblox (triangles, matériaux, nettoyage)",
         include_str!("../skills/blender/optimisation.md"),
     ),
     (
@@ -152,7 +152,7 @@ pub const COMPETENCES_BLENDER: &[(&str, &str, &str)] = &[
     ),
     (
         "export",
-        "Blender : exporter vers UEFN (FBX, collisions, noms)",
+        "Blender : exporter vers Roblox (FBX, limites, envoi, insertion dans Studio)",
         include_str!("../skills/blender/export.md"),
     ),
     (
@@ -167,7 +167,7 @@ pub const COMPETENCES_BLENDER: &[(&str, &str, &str)] = &[
     ),
     (
         "recettes",
-        "Blender : recettes de bout en bout pour UEFN",
+        "Blender : recettes de bout en bout pour Roblox",
         include_str!("../skills/blender/recettes.md"),
     ),
 ];
@@ -426,7 +426,8 @@ mod tests {
         assert!(list(State(st.clone()), o.clone(), Path(s1)).await.is_err());
     }
 
-    /// #958, #959 : la compétence Blender (aussi sous le nom « blender ») donne l'échelle UEFN, la méthode et les exemples ;
+    /// #958, #959 : la compétence Blender (aussi sous le nom « blender ») donne l'échelle de Roblox, la méthode, les
+    /// limites et les exemples ;
     /// chaque exemple qu'elle cite se lit avec get_skill et utilise les outils de POP.
     #[tokio::test]
     async fn competence_blender() {
@@ -437,14 +438,13 @@ mod tests {
                 .unwrap()
                 .to_string();
             for x in [
-                "1 unité = 1 cm",
-                "192 cm",
-                "512",
+                "1 stud = 28 cm",
+                "dimensions_studs",
+                "20 000 triangles",
                 "Blockout",
                 "UV",
-                "UCX_",
-                "LOD",
-                "search_library",
+                "blender_vers_roblox",
+                "inserer_asset",
                 "Regardez la planche",
                 "script.py, ligne N",
             ] {

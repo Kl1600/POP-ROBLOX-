@@ -1,8 +1,8 @@
-# Optimiser pour UEFN : triangles, matériaux, nettoyage
+# Optimiser pour Roblox : triangles, matériaux, nettoyage
 
 > Adapté de EL4CTEO/blender-skills (MIT), compétence `blender-game-optimization` ; licence :
 > `LICENSE-blender-skills.md` (© 2026 EL4CTEO). Exemple vérifié : `blender:amas_rochers` (fonctions `pop_nettoyer`,
-> `pop_alleger`). Budgets d'Epic : compétence `blender` §3.
+> `pop_alleger`). Budgets : compétence `blender` §3 (Roblox : 20 000 triangles au plus par maillage).
 
 ## Méthode
 
@@ -14,7 +14,7 @@
 3. **Réduire, du moins visible au plus visible** : géométrie cachée ou intérieure → boucles inutiles sur les faces
    plates (Decimate `DISSOLVE`, 1 à 5°) → cylindres trop découpés → Decimate `COLLAPSE` (`pop_alleger`) → détails
    en couleur plutôt qu'en géométrie.
-4. **Matériaux** : 1 ou 2 par asset (chaque emplacement de matériau ≈ un appel de rendu ; Epic : un par mesh
+4. **Matériaux** : 1 ou 2 par asset (chaque emplacement de matériau ≈ un appel de rendu ; Roblox : un par MeshPart
    idéalement, surtout pour Switch et mobile).
 5. **Remesurer**, contrôle qualité (`blender:controle`), puis seulement proposer l'import.
 
@@ -38,19 +38,19 @@ pas de couleurs par sommet ni de second jeu d'UV inutiles.
 ## LOD
 
 Le FBX de POP ne contient qu'un **LOD0** (`pop_finaliser` joint tous les meshes, des `_LOD1` seraient fusionnés au
-modèle). Restez dans le budget ; les LOD se règlent dans l'éditeur de mesh d'UEFN (Epic : chaque LOD la moitié des
-triangles du précédent ; mêmes matériaux, même pivot). Non vérifié par POP.
+modèle). Restez dans le budget : Roblox règle lui-même le détail affiché selon la distance (`RenderFidelity` de la
+MeshPart). Non vérifié par POP.
 
 ## Appels de rendu et regroupement
 
 - **Joindre** ce qui partage un matériau et se voit toujours ensemble (un amas de rochers, une pile de caisses).
 - **Ne pas joindre** à travers une grande zone : on perd l'élimination de ce qui est hors champ ; placez plutôt
-  plusieurs fois le même asset dans UEFN.
-- Un objet répété (planche, boulon) : un seul asset placé plusieurs fois dans UEFN vaut mieux qu'un gros mesh.
+  plusieurs fois le même asset dans Studio.
+- Un objet répété (planche, boulon) : un seul asset placé plusieurs fois dans Studio vaut mieux qu'un gros mesh.
 
 ## Collision
 
-Simple et séparée : boîtes ou formes convexes `UCX_` (10 au plus, `pop_collision`), jamais le mesh d'affichage.
+Dans Roblox, la collision se règle sur la MeshPart dans Studio (`CollisionFidelity` : Box, Hull, Default, PreciseConvexDecomposition) : Box ou Hull pour un objet simple, jamais Precise sans raison.
 Bloquez seulement ce qui doit bloquer (le tronc d'un arbre, pas ses feuilles).
 
 ## Pièges

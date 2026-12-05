@@ -1,7 +1,7 @@
 # Licence des compétences Blender reprises (#965)
 
 Les compétences `blender:<sujet>` de POP (fichiers `.md` de ce dossier) et les exemples qui le disent dans leur
-en-tête sont adaptés (traduits en français, réécrits pour POP Forge et UEFN) de **EL4CTEO/blender-skills**
+en-tête sont adaptés (traduits en français, réécrits pour POP Roblox) de **EL4CTEO/blender-skills**
 (https://github.com/EL4CTEO/blender-skills), publié sous licence MIT. Texte de la licence d'origine :
 
 ```

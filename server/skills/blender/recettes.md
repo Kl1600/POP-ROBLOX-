@@ -1,4 +1,4 @@
-# Recettes de bout en bout pour UEFN
+# Recettes de bout en bout pour Roblox
 
 > Adapté de EL4CTEO/blender-skills (MIT), compétence `blender-workflow-recipes` ; licence :
 > `LICENSE-blender-skills.md` (© 2026 EL4CTEO). Recettes gardées : prop de jeu, nettoyage, décor. Retirées : cuisson
@@ -15,8 +15,8 @@ de continuer. Partez toujours de `search_library` puis d'un exemple vérifié (c
    triangulés ; `pop_finaliser(nom, lissage=180)`.
 4. Matériaux mesurés (`blender:materiaux`), 1 ou 2.
 5. Contrôle : `pop_controle` (`blender:controle`) sans défaut, zéro avertissement, planche propre.
-6. Budget (`blender:optimisation`) ; collisions `pop_collision`.
-7. Décrire à l'humain (taille, triangles, matériaux) ; `import_asset` seulement s'il le veut.
+6. Budget (`blender:optimisation`) .
+7. Décrire à l'humain (taille, triangles, matériaux) ; `blender_vers_roblox` puis `inserer_asset` seulement s'il le veut.
 
 ## 2. Prop low poly stylisé
 
@@ -38,13 +38,13 @@ de continuer. Partez toujours de `search_library` puis d'un exemple vérifié (c
 1. Cotes de la grille de 512 cm (`blender:decor`) ; une pièce par `blender_build`.
 2. Chaque pièce : `pop_finaliser` puis `pop_verifier_kit` (`blender:sol_modulaire`) et `pop_controle`.
 3. Collisions qui laissent passer (porte : 3 boîtes, `blender:mur_modulaire`).
-4. Après import (humain), assemblage dans UEFN avec `build_modular` ou `place_mesh` sur la grille.
+4. Après `blender_vers_roblox` puis `inserer_asset`, assemblage dans Studio avec `duplicate_instances` et `update_instances` sur la grille.
 
 ## 5. Élément de décor dispersé (amas, buisson, ruine)
 
 1. Tirage de Poisson avec une graine fixe, éléments posés (base enfoncée), variations de taille et de rotation
    (`blender:amas_rochers`, `blender:decor`).
 2. Zones de matériau par pente (mousse vers le ciel).
-3. Allègement au budget, une collision par gros élément.
-4. Contrôle (éléments flottants), planche ; la dispersion à grande échelle se fait ensuite dans UEFN
+3. Allègement au budget (20 000 triangles par maillage au plus).
+4. Contrôle (éléments flottants), planche ; la dispersion à grande échelle se fait ensuite dans Studio
    (`scatter_props`, `dress_zone`).

@@ -3,13 +3,13 @@
 > Adapté de EL4CTEO/blender-skills (MIT), compétence `blender-pbr-materials` et ses valeurs mesurées ; licence :
 > `LICENSE-blender-skills.md` (© 2026 EL4CTEO). Exemple vérifié : `blender:caisse_munitions`.
 
-## Ce qui arrive dans UEFN
+## Ce qui arrive dans Roblox
 
 `pop_materiau(nom, couleur, rugosite, metal)` crée un Principled BSDF sans texture. L'export FBX de POP emporte la
-couleur de base, la rugosité et le métal du Principled ; UEFN crée un matériau par matériau du fichier (testé #90),
-mais la reprise exacte des valeurs n'est **pas encore vérifiée** sur le vrai UEFN. Ne comptez pas sur les nœuds
+couleur de base, la rugosité et le métal du Principled ; Roblox fait une MeshPart par objet, avec une seule texture de couleur (`TextureID`) ou une SurfaceAppearance (PBR),
+mais la reprise exacte des valeurs n'est **pas encore vérifiée** sur le vrai Roblox. Ne comptez pas sur les nœuds
 procéduraux (bruit, mélange, maths) : **ils ne s'exportent pas**. Le moins de matériaux possible : chacun est un
-appel de rendu de plus (Epic : idéalement un par mesh).
+appel de rendu de plus (Roblox : un seul matériau par MeshPart).
 
 ## Les règles (ce qui fait « faux » quand on les oublie)
 
@@ -55,7 +55,7 @@ appel de rendu de plus (Epic : idéalement un par mesh).
 | Céramique | `#E6E6E1` | 0,05 à 0,2 |
 
 Verre et eau (transmission) : l'export FBX ne garde pas la transparence de façon fiable ; faites une couleur
-claire et réglez la transparence dans le matériau d'UEFN.
+claire et réglez la transparence de la MeshPart dans Studio (`Transparency`).
 
 ## Principled BSDF (noms des entrées)
 

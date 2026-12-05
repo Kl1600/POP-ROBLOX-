@@ -1,14 +1,14 @@
 # Blender dans POP Forge : bases du code bpy
 
 > Adapté de EL4CTEO/blender-skills (MIT), compétence `blender-core` ; licence : `LICENSE-blender-skills.md`
-> (© 2026 EL4CTEO). La méthode de POP (échelle UEFN, budgets, vérification) est dans la compétence `blender`.
+> (© 2026 EL4CTEO). La méthode de POP (échelle en studs, budgets, vérification) est dans la compétence `blender`.
 
 ## Comment votre script tourne
 
 - Un seul script Python, envoyé par `blender_build`. Forge le lance dans Blender **sans fenêtre** (mode arrière-plan),
   isolé : **pas d'Internet, pas de fichiers de l'humain, pas d'extension à installer, pas de serveur MCP Blender**.
   Seul le dossier `TRAVAIL` est accessible. Arrêt après 120 s.
-- La scène est vide au départ. `pop_materiau`, `pop_finaliser` et `pop_collision` sont déjà définis (sans import).
+- La scène est vide au départ. `pop_materiau` et `pop_finaliser` sont déjà définis (sans import).
 - On ne vous rend pas ce que le script affiche (`print`) : seulement les mesures (dimensions, triangles,
   matériaux, avertissements) et la planche de 4 vues. Pour signaler un problème depuis le script, **levez une
   erreur** (`raise ValueError("...")`) : son message vous revient avec la ligne (`script.py, ligne N`).
@@ -33,7 +33,7 @@
 - **Données libérées** : appliquer ou retirer un modificateur, supprimer un objet libère la donnée. Notez les noms
   d'abord (`[m.name for m in o.modifiers]`) et ne touchez plus l'ancienne référence Python.
 - **Ne vous fiez pas aux noms par défaut** (« Cube.001 ») : gardez les références, renommez explicitement.
-- **Échelle** : 1 unité Blender = 1 m (l'export de POP la convertit en cm pour UEFN). Appliquez l'échelle avant
+- **Échelle** : 1 unité Blender = 1 m (modélisez en mètres réels ; Roblox compte en studs, 1 stud = 28 cm, et POP remet le modèle à la bonne taille en studs à l'insertion). Appliquez l'échelle avant
   biseaux, modificateurs à distance, cuisson et export. Attention : `transform_apply()` applique par défaut
   **aussi la position et la rotation** ; pour l'échelle seule, `transform_apply(location=False, rotation=False,
   scale=True)`.

@@ -10,19 +10,18 @@ utile de la mise en place d'une scène :
 ## Unités et échelle
 
 - Système métrique, échelle d'unité **1,0**, longueurs en mètres : c'est la scène par défaut, n'y touchez pas.
-  L'export FBX de POP convertit en centimètres pour UEFN (un cube de 1 m arrive à 100 cm).
-- Repères UEFN : joueur 192 cm, grille 512 cm (voir `blender` §1). Repères du monde réel (en m) : porte 2,0 à 2,1
+  Roblox compte en **studs** (1 stud = 28 cm) : POP rend `dimensions_studs` et remet le modèle à cette taille à l'insertion.
+- Repères Roblox : avatar d'environ 5,5 studs (154 cm), grille de 4 studs (voir `blender` §1). Repères du monde réel (en m) : porte 2,0 à 2,1
   × 0,9 ; plafond 2,4 à 2,7 ; table 0,75 ; assise de chaise 0,45 ; plan de travail 0,9 ; marche 0,18 de haut et
-  0,28 de profondeur ; voiture 4,5 × 1,8 × 1,5. Dans Fortnite les cotes sont plus généreuses (porte de 128 × 256 cm).
+  0,28 de profondeur ; voiture 4,5 × 1,8 × 1,5. Dans Roblox les cotes sont souvent plus généreuses (porte de 4 × 8 studs, soit 112 × 224 cm).
 - Une échelle fausse casse les collisions, l'éclairage et la densité de texels : comparez `dimensions_cm` à votre
   référence à chaque envoi.
 
-## Noms (conventions d'Unreal, comprises par UEFN)
+## Noms
 
 | Type | Modèle | Exemple |
 |---|---|---|
 | Mesh statique (l'objet final) | `<Nom>` en ASCII, sans espace | `Caisse_bois` |
-| Collision | `UCX_<nom du mesh>_NN` (`pop_collision` le fait) | `UCX_Caisse_bois_01` |
 | Matériau | par rôle, en ASCII | `Bois_clair`, `Metal_peint` |
 | Texture (si un jour POP les exporte) | `T_<Nom>_<suffixe>` : `_BC` couleur, `_N` normales, `_ORM` (R = occlusion, V = rugosité, B = métal) | `T_Caisse_ORM` |
 
@@ -33,7 +32,7 @@ l'objet final et son mesh).
 
 - Props et pièces de décor : **centre de la base, au sol** (z min = 0), c'est ce que fait `pop_finaliser`.
 - Pièce de kit modulaire : même pivot ; l'emprise suit la grille (voir `blender:decor`).
-- Porte ou charnière qui doit tourner dans UEFN : le pivot à l'axe de rotation ; faites-en un asset à part.
+- Porte ou charnière qui doit tourner dans Roblox : le pivot à l'axe de rotation ; faites-en un asset à part.
 
 ## Propreté avant l'export
 

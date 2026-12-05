@@ -1,6 +1,6 @@
 # Exemple POP (#965) : champignon stylisé de 92 cm contour compris (style cartoon), couleurs plates saturées et contour noir par
 # « coque inversée » : une copie gonflée aux normales retournées, avec son propre matériau. Elle s'exporte en FBX
-# (c'est de la géométrie) ; dans UEFN, le matériau du contour doit rester une seule face (pas « Two Sided »).
+# (c'est de la géométrie) ; dans Roblox, la coque du contour garde ses normales retournées (DoubleSided désactivé sur la MeshPart).
 # Adapté de EL4CTEO/blender-skills (MIT) : blender-stylized-npr (toon_setup.py, contour par coque inversée).
 # ATTENDU dimensions_cm=101.3x101.3x91.6 triangles_max=1500
 import bpy, bmesh, math
@@ -69,4 +69,3 @@ for x, y in [(0.0, -0.2), (0.18, 0.06), (-0.17, 0.08), (0.02, 0.22)]:
 for o in objets:
     pop_contour(o, epaisseur=0.008)
 champignon = pop_finaliser("Champignon_toon", objets=objets, lissage=60)
-pop_collision(champignon, [((0, 0, 0.25), (0.34, 0.34, 0.5)), ((0, 0, 0.7), (1.0, 1.0, 0.5))])
