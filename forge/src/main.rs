@@ -100,6 +100,8 @@ fn autoriser(app: &AppHandle, u: &Url) {
         .permission("allow-fenetre-terminal")
         .permission("allow-direct-ouvrir")
         .permission("allow-direct-ecrire")
+        .permission("allow-direct-interrompre")
+        .permission("allow-direct-modifier")
         .permission("allow-direct-lire")
         .permission("allow-direct-fermer")
         .permission("allow-direct-relancer")
@@ -821,6 +823,27 @@ fn direct_ecrire(
         return Err("Message vide ou trop long.".into());
     }
     direct::ecrire(&d, agent, t, &images, &vignettes.unwrap_or_default())
+}
+
+/// Interrompt la réponse en cours d'un agent en direct ; son terminal reste ouvert.
+#[tauri::command]
+fn direct_interrompre(d: tauri::State<'_, direct::Directs>, agent: i64) -> Result<(), String> {
+    direct::interrompre(&d, agent)
+}
+
+/// Modifie un message déjà envoyé (`depuis_fin` : 0 pour le dernier) et repart de là.
+#[tauri::command]
+fn direct_modifier(
+    d: tauri::State<'_, direct::Directs>,
+    agent: i64,
+    depuis_fin: usize,
+    texte: String,
+) -> Result<(), String> {
+    let t = texte.trim();
+    if t.is_empty() || t.len() > 8000 {
+        return Err("Message vide ou trop long.".into());
+    }
+    direct::modifier(&d, agent, depuis_fin, t)
 }
 
 /// Réponse de l'humain à une demande d'autorisation de Claude Code (#613) : `oui`, `toujours` ou `non`.
@@ -1621,6 +1644,8 @@ fn main() {
             fenetre_terminal,
             direct_ouvrir,
             direct_ecrire,
+            direct_interrompre,
+            direct_modifier,
             direct_lire,
             direct_fermer,
             direct_interrompus,

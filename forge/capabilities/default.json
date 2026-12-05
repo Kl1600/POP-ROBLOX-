@@ -20,6 +20,8 @@
     "allow-fenetre-terminal",
     "allow-direct-ouvrir",
     "allow-direct-ecrire",
+    "allow-direct-interrompre",
+    "allow-direct-modifier",
     "allow-direct-lire",
     "allow-direct-fermer",
     "allow-direct-interrompus",

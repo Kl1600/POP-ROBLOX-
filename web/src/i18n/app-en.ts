@@ -5788,5 +5788,12 @@ const EN: Record<string, string> = {
  "Propriétaire de la clé Open Cloud inconnu : vérifiez la clé dans Paramètres → Compte Roblox.": "Owner of the Open Cloud key unknown: verify the key in Settings → Roblox account.",
  "asset_id manquant (rendu par blender_vers_roblox).": "asset_id missing (returned by blender_vers_roblox).",
  "gallery_id manquant ou invalide (rendu par blender_build).": "gallery_id missing or invalid (returned by blender_build).",
+ "Modifier ce message": "Edit this message",
+ "Interrompu.": "Interrupted.",
+ "Interrompre (Échap)": "Interrupt (Esc)",
+ "Interrompre {0}": "Interrupt {0}",
+ "Mettez POP Roblox à jour pour interrompre un agent.": "Update POP Roblox to interrupt an agent.",
+ "Modification du message : {0} reprend juste avant, sans voir l’ancienne version.": "Editing the message: {0} restarts just before it, without seeing the old version.",
+ "Modification du dernier message : {0} reçoit la correction.": "Editing the last message: {0} receives the correction.",
 }
 export default EN

@@ -16,6 +16,8 @@ fn main() {
             "fenetre_terminal",
             "direct_ouvrir",
             "direct_ecrire",
+            "direct_interrompre",
+            "direct_modifier",
             "direct_lire",
             "direct_fermer",
             "direct_interrompus",

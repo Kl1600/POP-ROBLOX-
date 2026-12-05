@@ -725,16 +725,21 @@ pub fn ouvrir_codex(
 }
 
 fn ecrire_codex(d: &Directs, agent: i64, texte: &str) -> Result<(), String> {
+    ecrire_codex_affiche(d, agent, texte, texte)
+}
+
+/// Lance un tour avec `texte` ; le fil montre `affiche` comme message de l'humain.
+fn ecrire_codex_affiche(d: &Directs, agent: i64, texte: &str, affiche: &str) -> Result<(), String> {
     let mut sessions = d.1.lock().unwrap();
     let s = sessions
         .get_mut(&agent)
         .ok_or("Ce terminal n'est plus ouvert : rouvrez-le avec « + Terminal ».")?;
+    // Un message envoyé pendant une réponse l'interrompt : le nouveau message part tout de suite.
     if let Some(t) = s.tour.as_mut() {
         if t.try_wait().ok().flatten().is_none() {
-            return Err(format!(
-                "{} répond encore : attendez la fin de sa réponse.",
-                s.outil.nom()
-            ));
+            let _ = t.kill();
+            let _ = t.wait();
+            ajouter(&s.lignes, ligne_interrompu());
         }
     }
     let message = match s.consigne.take() {
@@ -761,7 +766,7 @@ fn ecrire_codex(d: &Directs, agent: i64, texte: &str) -> Result<(), String> {
         })?;
     ajouter(
         &s.lignes,
-        serde_json::json!({ "type": "moi", "text": texte }).to_string(),
+        serde_json::json!({ "type": "moi", "text": affiche }).to_string(),
     );
     let sortie = p.stdout.take().ok_or("Sortie indisponible.")?;
     let erreurs = p.stderr.take().ok_or("Sortie d'erreur indisponible.")?;
@@ -823,6 +828,174 @@ fn ecrire_codex(d: &Directs, agent: i64, texte: &str) -> Result<(), String> {
     });
     s.tour = Some(p);
     Ok(())
+}
+
+/// Ligne du fil : la réponse en cours a été interrompue par l'humain.
+fn ligne_interrompu() -> String {
+    serde_json::json!({ "type": "interrompu" }).to_string()
+}
+
+/// Numéro des demandes de contrôle envoyées par POP Roblox à Claude Code (interruption).
+static CONTROLE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+/// Demande d'interruption du protocole de contrôle de Claude Code (flux JSON) : arrête le tour en cours, la session
+/// et son historique restent.
+pub fn demande_interruption() -> String {
+    let n = CONTROLE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    serde_json::json!({ "type": "control_request", "request_id": format!("pop-interruption-{n}"), "request": { "subtype": "interrupt" } }).to_string()
+}
+
+/// Interrompt la réponse en cours d'un agent en direct, sans fermer son terminal : Claude reçoit une demande
+/// d'interruption ; Codex, Cursor et Gemini (un processus par tour) voient leur tour arrêté. On peut écrire ensuite.
+pub fn interrompre(d: &Directs, agent: i64) -> Result<(), String> {
+    if let Some(s) = d.1.lock().unwrap().get_mut(&agent) {
+        let Some(t) = s.tour.as_mut() else {
+            return Ok(());
+        };
+        if t.try_wait().ok().flatten().is_none() {
+            let _ = t.kill();
+            let _ = t.wait();
+            ajouter(&s.lignes, ligne_interrompu());
+        }
+        return Ok(());
+    }
+    let sessions = d.0.lock().unwrap();
+    let s = sessions
+        .get(&agent)
+        .ok_or("Ce terminal n'est plus ouvert : rouvrez-le avec « + Terminal ».")?;
+    envoyer(&s.entree, &demande_interruption())?;
+    // Les demandes d'autorisation en attente n'ont plus d'objet.
+    s.demandes.lock().unwrap().attente.clear();
+    ajouter(&s.lignes, ligne_interrompu());
+    Ok(())
+}
+
+/// Dossier de configuration de Claude Code (`CLAUDE_CONFIG_DIR`, sinon `~/.claude`).
+fn dossier_claude() -> Option<PathBuf> {
+    if let Some(d) = std::env::var_os("CLAUDE_CONFIG_DIR").filter(|d| !d.is_empty()) {
+        return Some(PathBuf::from(d));
+    }
+    let maison = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
+    Some(PathBuf::from(maison).join(".claude"))
+}
+
+/// Transcription d'une session de Claude Code : `projects/<dossier>/<session>.jsonl`.
+fn transcription(session: &str) -> Option<PathBuf> {
+    if session.is_empty() || session.contains(['/', '\\', '.']) {
+        return None;
+    }
+    let projets = dossier_claude()?.join("projects");
+    std::fs::read_dir(projets)
+        .ok()?
+        .flatten()
+        .map(|e| e.path().join(format!("{session}.jsonl")))
+        .find(|p| p.is_file())
+}
+
+/// Message tapé par l'humain dans une ligne de transcription (pas un résultat d'outil, ni un message interne).
+fn message_humain(v: &Value) -> bool {
+    if v["type"] != "user" || v["isMeta"] == true || v["isSidechain"] == true {
+        return false;
+    }
+    match &v["message"]["content"] {
+        Value::String(t) => !t.starts_with("<command-") && !t.starts_with("<local-command"),
+        Value::Array(a) => {
+            !a.is_empty()
+                && a.iter().all(|c| c["type"] != "tool_result")
+                && a.iter()
+                    .any(|c| c["type"] == "text" || c["type"] == "image")
+        }
+        _ => false,
+    }
+}
+
+/// Coupe une transcription juste avant un message de l'humain : `depuis_fin` = 0 pour le dernier, 1 pour
+/// l'avant-dernier… Rend les lignes gardées, ou `None` si ce message n'existe pas.
+pub fn couper_transcription(contenu: &str, depuis_fin: usize) -> Option<String> {
+    let lignes: Vec<&str> = contenu.lines().collect();
+    let humains: Vec<usize> = lignes
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| {
+            serde_json::from_str::<Value>(l)
+                .map(|v| message_humain(&v))
+                .unwrap_or(false)
+        })
+        .map(|(i, _)| i)
+        .collect();
+    let i = *humains.get(humains.len().checked_sub(depuis_fin + 1)?)?;
+    let mut s = lignes[..i].join("\n");
+    if !s.is_empty() {
+        s.push('\n');
+    }
+    Some(s)
+}
+
+/// Modifie un message déjà envoyé (`depuis_fin` : 0 pour le dernier) et repart de là.
+/// - Claude : la conversation est reprise juste avant ce message (copie coupée de sa transcription, nouvelle
+///   session), puis le message modifié part : Claude ne voit ni l'ancienne version ni ce qui a suivi.
+/// - Codex, Cursor, Gemini : leur session ne se rembobine pas ; seul le dernier message se modifie, et l'agent reçoit
+///   la correction en lui disant d'ignorer la version précédente.
+pub fn modifier(d: &Directs, agent: i64, depuis_fin: usize, texte: &str) -> Result<(), String> {
+    let marque = serde_json::json!({ "type": "remplace", "depuis_fin": depuis_fin }).to_string();
+    // Le verrou des IA par tours est relâché avant la suite (qui le reprend).
+    let tour =
+        d.1.lock()
+            .unwrap()
+            .get(&agent)
+            .map(|s| (s.outil.nom(), s.lignes.clone()));
+    if let Some((nom, lignes)) = tour {
+        if depuis_fin > 0 {
+            return Err(format!("Avec {nom}, seul le dernier message se modifie."));
+        }
+        ajouter(&lignes, marque);
+    } else {
+        let (r, lignes, reprise) = {
+            let mut sessions = d.0.lock().unwrap();
+            let s = sessions
+                .get_mut(&agent)
+                .ok_or("Ce terminal n'est plus ouvert : rouvrez-le avec « + Terminal ».")?;
+            let session = s
+                .etat
+                .lock()
+                .unwrap()
+                .session
+                .clone()
+                .ok_or("La conversation n'a pas encore commencé.")?;
+            let source = transcription(&session).ok_or(
+                "Transcription de Claude introuvable : impossible de reprendre avant ce message.",
+            )?;
+            let contenu = std::fs::read_to_string(&source)
+                .map_err(|e| format!("Transcription de Claude illisible : {e}"))?;
+            let coupe = couper_transcription(&contenu, depuis_fin)
+                .ok_or("Ce message n'est plus dans la conversation de Claude.")?;
+            let dossier = std::env::temp_dir().join("pop-roblox-reprises");
+            std::fs::create_dir_all(&dossier).map_err(|e| e.to_string())?;
+            let n = CONTROLE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let chemin = dossier.join(format!("{session}-{agent}-{n}.jsonl"));
+            std::fs::write(&chemin, coupe).map_err(|e| e.to_string())?;
+            let _ = s.process.kill();
+            let _ = s.process.wait();
+            // Laisse le lecteur de l'ancien processus écrire sa ligne de fin avant le nouveau message.
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            (
+                s.relance.clone(),
+                s.lignes.clone(),
+                chemin.to_string_lossy().to_string(),
+            )
+        };
+        ajouter(&lignes, marque);
+        let auto = auto_demande(&r.1);
+        let base: Vec<String> = r.1.into_iter().filter(|a| a != "--fork-session").collect();
+        let mut args = avec_mode(&base, auto, Some(&reprise));
+        args.push("--fork-session".into());
+        ouvrir(d, agent, &r.0, &args, &r.2, &r.3)?;
+        return ecrire(d, agent, texte, &[], &[]);
+    }
+    let correction = format!(
+        "Correction de mon dernier message : ignore la version précédente et fais plutôt ceci.\n\n{texte}"
+    );
+    ecrire_codex_affiche(d, agent, &correction, texte)
 }
 
 /// Arguments d'un tour de Cursor Agent (#636) : mode sans fenêtre, flux JSON, dossier et serveurs MCP approuvés.
@@ -1165,6 +1338,40 @@ pub fn traduire_codex(ligne: &str, ms: u64, cumul: &mut CumulCodex) -> Traductio
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn interruption_au_format_du_controle() {
+        let v: serde_json::Value = serde_json::from_str(&super::demande_interruption()).unwrap();
+        assert_eq!(v["type"], "control_request");
+        assert_eq!(v["request"]["subtype"], "interrupt");
+        assert!(v["request_id"]
+            .as_str()
+            .unwrap()
+            .starts_with("pop-interruption-"));
+        assert_ne!(super::demande_interruption(), super::demande_interruption());
+    }
+
+    #[test]
+    fn transcription_coupee_avant_le_message_modifie() {
+        let l = [
+            r#"{"type":"summary","summary":"x"}"#,
+            r#"{"type":"user","message":{"role":"user","content":"Premier"},"uuid":"u1"}"#,
+            r#"{"type":"assistant","message":{"content":[{"type":"text","text":"ok"}]},"uuid":"a1"}"#,
+            r#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t","content":"r"}]}}"#,
+            r#"{"type":"user","isMeta":true,"message":{"role":"user","content":"interne"}}"#,
+            r#"{"type":"user","message":{"role":"user","content":[{"type":"text","text":"Deuxième"}]},"uuid":"u2"}"#,
+            r#"{"type":"assistant","message":{"content":[{"type":"text","text":"ok 2"}]},"uuid":"a2"}"#,
+        ]
+        .join("\n");
+        // Dernier message (« Deuxième ») : tout ce qui le précède reste.
+        let c = super::couper_transcription(&l, 0).unwrap();
+        assert!(c.contains("ok\"") && c.contains("interne") && !c.contains("Deuxième"));
+        // Avant-dernier (« Premier ») : seul le résumé reste.
+        let c = super::couper_transcription(&l, 1).unwrap();
+        assert_eq!(c.trim(), r#"{"type":"summary","summary":"x"}"#);
+        // Il n'y a que deux messages de l'humain.
+        assert!(super::couper_transcription(&l, 2).is_none());
+    }
+
     #[test]
     fn date_les_lignes_json_seulement() {
         let l = super::dater(r#"{"type":"moi","text":"go"}"#.into(), 1_700_000_000_000);
