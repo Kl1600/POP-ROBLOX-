@@ -4,8 +4,8 @@
 //! `/forge`, ouverte sur le compte local sans mot de passe. La page locale `ui/index.html` montre le démarrage, et
 //! l'erreur si le serveur ne démarre pas. L'interface POP n'a accès qu'aux commandes données par `autoriser`.
 //!
-//! Le relais (`relay.rs`, hérité d'UEFN Link) tourne aussi dans l'application ; il sera branché sur Roblox Studio à
-//! l'étape 2 du BRIEF.
+//! Le relais (`relay.rs`) tourne aussi dans l'application : il relie chaque map à une place ouverte dans Roblox
+//! Studio et pilote Studio par son serveur MCP (stdio, `pop_link::studio`).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod agents_locaux;
@@ -15,7 +15,7 @@ mod local;
 mod relay;
 mod session;
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::{path::PathBuf, sync::Mutex, time::Duration};
 use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use url::Host;
@@ -135,13 +135,11 @@ fn autoriser(app: &AppHandle, u: &Url) {
         .permission("allow-projet-ouvert")
         .permission("allow-liaison")
         .permission("allow-fenetre")
-        .permission("allow-choisir-dossier")
         .permission("allow-action-forge")
         // Capture de l'écran du jeu pour les scénarios de test (#350).
         .permission("allow-capture-jeu")
         // Assistant de premier lancement (#299).
         .permission("allow-bilan-poste")
-        .permission("allow-activer-mcp-auto")
         // Lancer un agent IA local (#95).
         .permission("allow-outils-ia")
         .permission("allow-lancer-agent")
@@ -310,87 +308,20 @@ fn forge_version(app: AppHandle) -> String {
     app.package_info().version.to_string()
 }
 
-/// Projets UEFN : ceux que trouve pop-link (`Documents\Fortnite Projects`, aussi sous OneDrive), ceux du vrai dossier
-/// Documents de Windows quand il a été déplacé (autre disque, autre nom : test de Kl1600 du 24/11), ceux qu'UEFN a
-/// ouverts récemment, et ceux déjà reliés.
-fn tous_les_projets() -> Vec<PathBuf> {
-    let mut out = pop_link::find_projects();
-    let mut ajouter = |p: PathBuf| {
-        if est_un_projet(&p) && !out.contains(&p) {
-            out.push(p);
-        }
-    };
-    for p in projets_recents_uefn() {
-        ajouter(p);
-    }
+/// Places Roblox : celles ouvertes dans Roblox Studio (d'après son serveur MCP), puis celles déjà reliées.
+async fn toutes_les_places() -> Vec<String> {
+    let mut out = pop_link::places_ouvertes().await;
     if let Ok(c) = pop_link::load() {
         for l in liens_de(&c) {
-            ajouter(PathBuf::from(l.project));
-        }
-    }
-    if let Some(docs) = dirs::document_dir() {
-        if let Ok(rd) = std::fs::read_dir(docs.join("Fortnite Projects")) {
-            for e in rd.flatten() {
-                let p = e.path();
-                if est_un_projet(&p) && !out.contains(&p) {
-                    out.push(p);
-                }
+            if !out.iter().any(|p| pop_link::meme_place(p, &l.project)) {
+                out.push(l.project);
             }
         }
     }
     out
 }
 
-/// Projets cités dans les réglages d'UEFN (projets récents) : chemins `….uefnproject` trouvés dans les fichiers `.ini`
-/// de `%LOCALAPPDATA%\UnrealEditorFortnite\Saved\Config`. Sans ces fichiers, rien (la recherche reste complète
-/// avec le dossier Documents et « Parcourir… »).
-fn projets_recents_uefn() -> Vec<PathBuf> {
-    let Some(base) = dirs::data_local_dir() else {
-        return vec![];
-    };
-    let mut out = vec![];
-    let mut pile = vec![base
-        .join("UnrealEditorFortnite")
-        .join("Saved")
-        .join("Config")];
-    while let Some(d) = pile.pop() {
-        let Ok(rd) = std::fs::read_dir(&d) else {
-            continue;
-        };
-        for e in rd.flatten() {
-            let p = e.path();
-            if p.is_dir() {
-                pile.push(p);
-            } else if p.extension().is_some_and(|x| x.eq_ignore_ascii_case("ini")) {
-                if let Ok(txt) = std::fs::read_to_string(&p) {
-                    out.extend(chemins_uefnproject(&txt));
-                }
-            }
-        }
-    }
-    out
-}
-
-/// Dossiers des projets cités dans un texte (`C:/…/MonIle/MonIle.uefnproject`, guillemets ou non).
-fn chemins_uefnproject(txt: &str) -> Vec<PathBuf> {
-    let mut out = vec![];
-    for morceau in txt.split(['"', '=', ',', '(', ')', '\n']) {
-        let m = morceau.trim();
-        if m.to_lowercase().ends_with(".uefnproject") && m.len() > 14 {
-            if let Some(dossier) =
-                std::path::Path::new(&m.replace('/', std::path::MAIN_SEPARATOR_STR)).parent()
-            {
-                let d = dossier.to_path_buf();
-                if !out.contains(&d) {
-                    out.push(d);
-                }
-            }
-        }
-    }
-    out
-}
-
-/// Projets reliés dans la configuration du relais : liste de liaisons, ou ancien appairage d'un seul projet.
+/// Liaisons du relais : liste de liaisons, ou ancienne liaison unique.
 fn liens_de(c: &pop_link::Config) -> Vec<pop_link::ProjLink> {
     if !c.links.is_empty() {
         c.links.clone()
@@ -405,31 +336,16 @@ fn liens_de(c: &pop_link::Config) -> Vec<pop_link::ProjLink> {
     }
 }
 
-/// Un dossier de projet UEFN contient un fichier `.uefnproject`.
-fn est_un_projet(p: &std::path::Path) -> bool {
-    std::fs::read_dir(p)
-        .map(|r| {
-            r.flatten()
-                .any(|f| f.path().extension().is_some_and(|x| x == "uefnproject"))
-        })
-        .unwrap_or(false)
-}
-
-/// Projets UEFN trouvés sur ce PC.
+/// Places Roblox de ce PC : ouvertes dans Studio ou déjà reliées (le nom de la commande vient de POP Forge).
 #[tauri::command]
-fn projets() -> Vec<String> {
-    tous_les_projets()
-        .into_iter()
-        .map(|p| p.to_string_lossy().to_string())
-        .collect()
+async fn projets() -> Vec<String> {
+    toutes_les_places().await
 }
 
-/// Projet ouvert dans UEFN (parmi ceux trouvés sur ce PC), s'il y en a un.
+/// Place ouverte dans Roblox Studio (la première, s'il y en a plusieurs), s'il y en a une.
 #[tauri::command]
 async fn projet_ouvert() -> Option<String> {
-    pop_link::open_project(&tous_les_projets())
-        .await
-        .map(|p| p.to_string_lossy().to_string())
+    pop_link::places_ouvertes().await.into_iter().next()
 }
 
 /// Liaisons du relais : serveur et, pour chaque projet UEFN relié, sa map POP (plusieurs maps, retour de Kl1600).
@@ -445,32 +361,14 @@ fn liaison() -> Option<serde_json::Value> {
     }))
 }
 
-/// « Ignorer » un projet UEFN du PC (#153) : il n'est plus relié tout seul ni proposé dans l'Accueil.
+/// « Ignorer » une place (#153) : elle n'est plus reliée toute seule ni proposée dans l'Accueil.
 #[tauri::command]
 fn ignorer(projet: String) -> Result<(), String> {
     let mut c = pop_link::load().map_err(|e| format!("{e:#}"))?;
-    if !c.ignores.iter().any(|i| pop_link::meme_dossier(i, &projet)) {
+    if !c.ignores.iter().any(|i| pop_link::meme_place(i, &projet)) {
         c.ignores.push(projet);
     }
     pop_link::save(&c).map_err(|e| format!("Configuration non enregistrée : {e:#}"))
-}
-
-/// « Parcourir… » : choisir le dossier d'un projet UEFN dans l'explorateur de Windows.
-#[tauri::command]
-async fn choisir_dossier(app: AppHandle) -> Option<String> {
-    use tauri_plugin_dialog::DialogExt;
-    let (tx, rx) = tokio::sync::oneshot::channel();
-    app.dialog()
-        .file()
-        .set_title("Dossier du projet UEFN")
-        .pick_folder(move |d| {
-            let _ = tx.send(d);
-        });
-    rx.await
-        .ok()
-        .flatten()
-        .and_then(|d| d.into_path().ok())
-        .map(|p| p.to_string_lossy().to_string())
 }
 
 /// État du relais en quelques mots.
@@ -486,74 +384,47 @@ async fn corriger_adresse_relais(app: AppHandle) -> Result<String, String> {
     relay::corriger_adresse(&app, &forge).await
 }
 
-/// Relie un projet UEFN à une map POP avec le code de l'Organiseur, puis redémarre le relais.
+/// Relie une place Roblox (son nom dans Studio) à une map POP avec le code de la map, puis redémarre le relais.
 #[tauri::command]
 async fn relier(app: AppHandle, code: String, projet: String) -> Result<String, String> {
     let server = serveur(&app);
-    let (code, projet) = (code.trim().to_string(), projet.trim().to_string());
-    if code.is_empty() || projet.is_empty() {
-        return Err("Indiquez le code et le projet UEFN.".into());
+    let (code, place) = (code.trim().to_string(), projet.trim().to_string());
+    if code.is_empty() || place.is_empty() {
+        return Err("Indiquez le code et la place Roblox.".into());
     }
-    if !std::path::Path::new(&projet).is_dir() {
-        return Err(format!("Dossier introuvable : {projet}"));
-    }
-    if !est_un_projet(std::path::Path::new(&projet)) {
-        return Err(format!("{projet} ne contient pas de projet UEFN (fichier .uefnproject) : vérifiez le chemin du dossier."));
+    if place.chars().count() > 200 {
+        return Err("Nom de place trop long.".into());
     }
     let device = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "POP Roblox".into());
-    // Plusieurs projets reliés à la fois (une map POP par projet) : la nouvelle liaison s'ajoute aux autres et
-    // remplace celle du même projet ou de la même map.
-    let avant = pop_link::load().ok();
-    pop_link::pair(&server, &code, &projet, &device)
+    // `pair` ajoute la liaison aux autres (une map POP par place) et remplace celle de la même place ou de la même map.
+    pop_link::pair(&server, &code, &place, &device)
         .await
         .map_err(|e| format!("Liaison refusée : {e:#}"))?;
-    if let (Some(avant), Ok(mut c)) = (avant, pop_link::load()) {
-        if avant.server.trim_end_matches('/') == c.server.trim_end_matches('/') {
-            let nouveau = pop_link::ProjLink {
-                project: c.project.clone(),
-                map: c.map.clone(),
-                token: c.token.clone(),
-            };
-            let mut liens: Vec<pop_link::ProjLink> = liens_de(&avant)
-                .into_iter()
-                .filter(|l| l.project != nouveau.project && l.map != nouveau.map)
-                .collect();
-            liens.push(nouveau);
-            c.links = liens;
-            c.digests_dir = c.digests_dir.or(avant.digests_dir);
-            c.uefn_mcp_url = c.uefn_mcp_url.or(avant.uefn_mcp_url);
-            c.lore_cmd = c.lore_cmd.or(avant.lore_cmd);
-            if c.tools.is_empty() {
-                c.tools = avant.tools;
-            }
-            pop_link::save(&c).map_err(|e| format!("Configuration non enregistrée : {e:#}"))?;
-        }
-    }
     relay::demarrer(&app).await;
     Ok(relay::libelle(&app))
 }
 
-/// « Créer les maps et relier » (#404, remplace le pop-link.exe « déjà configuré ») : avec un code de studio du
-/// site, POP crée une map par projet choisi (même nom) et les relie tous. Les liaisons déjà faites sont gardées.
+/// « Créer les maps et relier » (#404) : avec un code de studio, POP crée une map par place choisie (même nom) et les
+/// relie toutes. Les liaisons déjà faites sont gardées.
 #[tauri::command]
 async fn importer(app: AppHandle, code: String, projets: Vec<String>) -> Result<String, String> {
     let server = serveur(&app);
-    let dossiers: Vec<std::path::PathBuf> = projets
+    let places: Vec<String> = projets
         .iter()
-        .map(std::path::PathBuf::from)
-        .filter(|p| p.is_dir() && est_un_projet(p))
+        .map(|p| p.trim().to_string())
+        .filter(|p| !p.is_empty())
         .collect();
-    if dossiers.is_empty() {
-        return Err("Aucun projet UEFN à relier.".into());
+    if places.is_empty() {
+        return Err("Aucune place Roblox à relier.".into());
     }
     let device = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "POP Roblox".into());
-    let (nouveaux, note) = pop_link::pair_studio(&server, &code, &dossiers, &device)
+    let (nouveaux, note) = pop_link::pair_studio(&server, &code, &places, &device)
         .await
         .map_err(|e| format!("Liaison refusée : {e:#}"))?;
-    let premier = nouveaux
-        .first()
-        .cloned()
-        .ok_or_else(|| note.clone().unwrap_or_else(|| "Aucun projet relié.".into()))?;
+    let premier = nouveaux.first().cloned().ok_or_else(|| {
+        note.clone()
+            .unwrap_or_else(|| "Aucune place reliée.".into())
+    })?;
     let n = nouveaux.len();
     let mut c = match pop_link::load() {
         Ok(c) if c.server.trim_end_matches('/') == server.trim_end_matches('/') => c,
@@ -570,17 +441,16 @@ async fn importer(app: AppHandle, code: String, projets: Vec<String>) -> Result<
         .filter(|l| {
             !nouveaux
                 .iter()
-                .any(|x| x.project == l.project || x.map == l.map)
+                .any(|x| pop_link::meme_place(&x.project, &l.project) || x.map == l.map)
         })
         .collect();
     liens.extend(nouveaux);
     c.links = liens;
     pop_link::save(&c).map_err(|e| format!("Configuration non enregistrée : {e:#}"))?;
     relay::demarrer(&app).await;
-    // #925 : en version gratuite, POP dit pourquoi les autres projets ne sont pas reliés.
     Ok(match note {
-        Some(m) => format!("{n} projet(s) relié(s). {m}"),
-        None => format!("{n} projet(s) relié(s)"),
+        Some(m) => format!("{n} place(s) reliée(s). {m}"),
+        None => format!("{n} place(s) reliée(s)"),
     })
 }
 
@@ -617,61 +487,25 @@ fn ouvrir_ia(id: String) -> Result<(), String> {
     tauri_plugin_opener::open_url(site, None::<&str>).map_err(|e| e.to_string())
 }
 
-/// « Ouvrir dans UEFN » (#402) : lance UEFN sur le projet relié à une map, sans passer par le launcher Epic. Seul un
-/// projet déjà relié est accepté. Si UEFN est ouvert, rien n'est lancé ni fermé.
+/// « Ouvrir » une map (#402) : POP Roblox ne lance pas Roblox Studio sur une place (il faudrait son fichier ou son
+/// identifiant) ; il dit quoi faire. La commande garde son nom de POP Forge, appelé par l'interface.
 #[tauri::command]
 async fn ouvrir_uefn(projet: String) -> Result<String, String> {
-    let relie = pop_link::load()
-        .ok()
-        .map(|c| {
-            liens_de(&c)
-                .into_iter()
-                .any(|l| l.project.eq_ignore_ascii_case(&projet))
-        })
-        .unwrap_or(false);
-    if !relie {
-        return Err("Ce dossier n'est relié à aucune map.".into());
+    let ouvertes = pop_link::places_ouvertes().await;
+    if ouvertes.iter().any(|p| pop_link::meme_place(p, &projet)) {
+        return Ok("La place est déjà ouverte dans Roblox Studio.".into());
     }
-    let p = PathBuf::from(&projet);
-    if let Some(ouvert) = pop_link::open_project(&tous_les_projets()).await {
-        let meme = ouvert.to_string_lossy().eq_ignore_ascii_case(&projet);
-        return if meme {
-            Ok("UEFN est déjà ouvert sur ce projet.".into())
-        } else {
-            Err(format!(
-                "UEFN est ouvert sur un autre projet ({}) : fermez-le d'abord. Rien n'a été fermé.",
-                ouvert
-                    .file_name()
-                    .map(|n| n.to_string_lossy().to_string())
-                    .unwrap_or_default()
-            ))
-        };
-    }
-    // UEFN lancé par Forge mais pas encore relié (projet en cours de choix ou de chargement, #812) : ce n'est pas une
-    // erreur, la demande précédente est en train d'aboutir. Un UEFN qui se ferme n'est pas un UEFN qui démarre (#881) :
-    // le relais refuse alors, au lieu de laisser Forge attendre un lancement qui n'a pas eu lieu.
-    tokio::task::spawn_blocking(move || {
-        if pop_link::poste::lancement() == pop_link::poste::Lancement::Demarre {
-            return Ok(UEFN_DEMARRE.to_string());
-        }
-        pop_link::poste::ouvrir_uefn(&p).map_err(|e| e.to_string())
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    Err(format!(
+        "Ouvrez la place « {} » dans Roblox Studio (avec « Activer Studio comme serveur MCP ») : POP Roblox s'y reliera tout seul.",
+        projet.trim()
+    ))
 }
 
-/// Où en est le lancement d'UEFN (#881) : `libre`, `demarre`, `ouvert`, `se_ferme` ou `echoue`.
+/// Lancement suivi par l'application : sans objet pour Roblox Studio (POP Roblox ne le lance pas).
 #[tauri::command]
-async fn etat_lancement() -> String {
-    tokio::task::spawn_blocking(|| pop_link::poste::lancement().code())
-        .await
-        .unwrap_or("libre")
-        .to_string()
+fn etat_lancement() -> String {
+    "libre".into()
 }
-
-/// Réponse à une demande de lancement pendant qu'UEFN démarre déjà (#812).
-const UEFN_DEMARRE: &str =
-    "UEFN démarre : choisissez le projet dans UEFN, il se reliera tout seul.";
 
 /// Outils d'IA installés sur ce PC, lançables ou non depuis Forge (#95).
 #[tauri::command]
@@ -727,18 +561,9 @@ fn preparer(app: &AppHandle, outil: &str, token: &str, map: &str) -> Result<Prep
     std::fs::create_dir_all(&dossier_forge).map_err(|e| e.to_string())?;
     let config = dossier_forge.join("mcp-pop.json");
     std::fs::write(&config, agents_locaux::config_claude(&serveur)).map_err(|e| e.to_string())?;
-    // Dossier de travail : le projet UEFN relié à cette map, sinon le dossier de l'utilisateur.
-    let dossier = pop_link::load()
-        .ok()
-        .and_then(|c| {
-            liens_de(&c)
-                .into_iter()
-                .find(|l| l.map.eq_ignore_ascii_case(map))
-                .map(|l| PathBuf::from(l.project))
-        })
-        .filter(|p| p.is_dir())
-        .or_else(dirs::home_dir)
-        .ok_or("Dossier de travail introuvable.")?;
+    // Dossier de travail : le dossier de l'utilisateur (une place Roblox n'est pas un dossier).
+    let _ = map;
+    let dossier = dirs::home_dir().ok_or("Dossier de travail introuvable.")?;
     Ok(Prepare {
         serveur,
         exe,
@@ -1489,30 +1314,25 @@ fn direct_actifs(d: tauri::State<'_, direct::Directs>) -> Vec<i64> {
     direct::actifs(&d)
 }
 
-/// Assistant de premier lancement (#299) : vérifications du poste (UEFN, serveur MCP, toolsets, Python, démarrage
-/// automatique) pour le projet ouvert dans UEFN, sinon le premier projet relié.
+/// Écran « Diagnostic » (#299, étape 2) : système, Roblox Studio trouvé, MCP de Studio qui répond, places ouvertes,
+/// place reliée ouverte. Sous Linux, Studio n'existe pas : le diagnostic le dit.
 #[tauri::command]
 async fn bilan_poste() -> serde_json::Value {
     let cfg = pop_link::load().ok();
-    let ouvert = pop_link::open_project(&tous_les_projets()).await;
-    let projet = ouvert
-        .clone()
-        .or_else(|| cfg.as_ref().map(|c| PathBuf::from(&c.project)));
-    let mut b = pop_link::poste::bilan(
-        projet.as_deref(),
-        cfg.as_ref().and_then(|c| c.uefn_mcp_url.as_deref()),
-    )
-    .await;
-    b["projet_ouvert"] = serde_json::json!(ouvert.map(|p| p.to_string_lossy().to_string()));
+    let liens = cfg.as_ref().map(liens_de).unwrap_or_default();
+    let mut b = pop_link::diagnostic_studio("").await;
+    let ouvertes: Vec<String> = b["places"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|x| x.as_str().map(String::from))
+        .collect();
+    let reliee = ouvertes
+        .iter()
+        .find(|p| liens.iter().any(|l| pop_link::meme_place(&l.project, p)));
+    b["projet_ouvert"] = serde_json::json!(reliee.or(ouvertes.first()));
+    b["reliee_ouverte"] = serde_json::json!(reliee.is_some());
     b
-}
-
-/// Active le démarrage automatique du serveur MCP d'UEFN, avec l'accord de l'utilisateur (#299).
-#[tauri::command]
-fn activer_mcp_auto() -> Result<String, String> {
-    pop_link::poste::activer_demarrage_auto()
-        .map(|p| p.to_string_lossy().to_string())
-        .map_err(|e| e.to_string())
 }
 
 /// Photo de l'écran du jeu pour un scénario de test (#350) : la fenêtre du client Fortnite (session de test) si elle
@@ -1717,7 +1537,6 @@ fn main() {
             apps_ia,
             consigne_mon_ia,
             ouvrir_ia,
-            activer_mcp_auto,
             start,
             forge_version,
             projets,
@@ -1730,7 +1549,6 @@ fn main() {
             liaison,
             fenetre,
             action_forge,
-            choisir_dossier,
             fenetre_terminal,
             direct_ouvrir,
             direct_ecrire,
@@ -1909,15 +1727,6 @@ mod tests {
         let ferme = normalize("http://127.0.0.1:1").unwrap();
         let e = tauri::async_runtime::block_on(check(&ferme)).unwrap_err();
         assert!(e.contains("ne répond pas"), "{e}");
-    }
-
-    #[test]
-    fn projets_recents() {
-        let ini = "[/Script/X]\nRecentlyOpenedProjectFiles=(ProjectName=\"C:/Users/ben/Documents/Fortnite Projects/VaultRush/VaultRush.uefnproject\",LastOpenTime=1)\nAutre=D:/UEFN/Grass Cutter/Grass Cutter.uefnproject\n";
-        let p = super::chemins_uefnproject(ini);
-        assert_eq!(p.len(), 2, "{p:?}");
-        assert!(p[0].to_string_lossy().ends_with("VaultRush"));
-        assert!(p[1].to_string_lossy().ends_with("Grass Cutter"));
     }
 
     #[test]

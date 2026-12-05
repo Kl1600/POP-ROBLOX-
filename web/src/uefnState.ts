@@ -26,7 +26,7 @@ export function useUefnStatus() {
   return s
 }
 
-export const STATUS_LABEL: Record<string, string> = { connected: tr("UEFN connecté"), closed: tr("UEFN fermé"), offline: tr("UEFN déconnecté"), unlinked: tr("Aucun projet UEFN relié") }
+export const STATUS_LABEL: Record<string, string> = { connected: tr("Studio connecté"), closed: tr("Studio fermé"), offline: tr("Relais hors ligne"), unlinked: tr("Aucune place Roblox reliée") }
 
 /** « PC-A (Alice) » : sur quel PC et pour quel membre la map est reliée (#603). */
 export const chezQui = (d: { name?: string; owner?: string } | null | undefined) =>
@@ -34,4 +34,4 @@ export const chezQui = (d: { name?: string; owner?: string } | null | undefined)
 
 /** Les relais connectés, un par ligne, pour une bulle d'aide. */
 export const listeRelais = (relays: Relais[]) =>
-  relays.map(r => `${chezQui(r)} · ${r.uefn === 'connected' ? tr("UEFN ouvert") : tr("UEFN fermé")}${r.mine === false ? ` · ${tr("pas votre PC")}` : ''}`).join('\n')
+  relays.map(r => `${chezQui(r)} · ${r.uefn === 'connected' ? tr("place ouverte dans Studio") : tr("Studio fermé")}${r.mine === false ? ` · ${tr("pas votre PC")}` : ''}`).join('\n')

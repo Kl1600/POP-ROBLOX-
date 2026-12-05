@@ -1,6 +1,6 @@
-//! UEFN Link dans Forge (#77) : le relais tourne dans le processus de Forge, avec la même configuration que
-//! `pop-link.exe` (`%APPDATA%\pop-roblox-link\config.json`). Si un `pop-link.exe` est déjà ouvert (port 47900 pris),
-//! Forge ne lance pas un second relais et le dit.
+//! Relais Roblox Studio dans l'application (#77) : il tourne dans le processus de POP Roblox, avec la même
+//! configuration que `pop-link` (`%APPDATA%\pop-roblox-link\config.json`). Si un `pop-link` est déjà ouvert (port
+//! 47900 pris), l'application ne lance pas un second relais et le dit.
 use std::{collections::HashSet, sync::Mutex, time::Duration};
 use tauri::{AppHandle, Manager};
 
@@ -75,7 +75,7 @@ pub async fn demarrer(app: &AppHandle) {
         },
     };
     match &etat {
-        Etat::NonRelie => pop_link::journal::info("relais", "aucun projet UEFN relié"),
+        Etat::NonRelie => pop_link::journal::info("relais", "aucune place Roblox reliée"),
         Etat::Ailleurs => pop_link::journal::info(
             "relais",
             "port 47900 déjà pris : relais ouvert dans pop-link.exe",
@@ -93,7 +93,7 @@ pub fn libelle(app: &AppHandle) -> String {
     let r = app.state::<Relay>();
     let etat = r.etat.lock().unwrap().clone();
     match etat {
-        Etat::NonRelie => "UEFN non relié".into(),
+        Etat::NonRelie => "Studio non relié".into(),
         Etat::Ailleurs => "relais déjà ouvert dans pop-link.exe".into(),
         Etat::Erreur(e) => format!("relais en erreur : {e}"),
         Etat::Actif => {
@@ -109,13 +109,13 @@ pub fn libelle(app: &AppHandle) -> String {
     }
 }
 
-/// Voyant d'un relais démarré (#602) : sans liaison, « UEFN non relié » (et non « hors ligne ») ; hors ligne, la
+/// Voyant d'un relais démarré (#602) : sans liaison, « Studio non relié » (et non « hors ligne ») ; hors ligne, la
 /// cause de la première liaison en échec dit quoi faire.
 fn libelle_actif(st: &[pop_link::Ui]) -> String {
     if st.is_empty() {
-        "UEFN non relié".into()
+        "Studio non relié".into()
     } else if st.iter().any(|u| u.uefn == "connecté") {
-        "UEFN connecté".into()
+        "Studio connecté".into()
     } else if st.iter().all(|u| u.relay != "connecté") {
         match st.iter().map(|u| u.cause.as_str()).find(|c| !c.is_empty()) {
             Some("certificat") => "relais hors ligne (ancienne adresse de POP ?)".into(),
@@ -123,7 +123,7 @@ fn libelle_actif(st: &[pop_link::Ui]) -> String {
             _ => "relais hors ligne (POP injoignable)".into(),
         }
     } else {
-        "UEFN fermé".into()
+        "Studio fermé".into()
     }
 }
 
@@ -156,7 +156,7 @@ mod tests {
     /// #602 : le voyant dit la cause d'un relais hors ligne, et rien de relié n'est pas « hors ligne ».
     #[test]
     fn voyant() {
-        assert_eq!(libelle_actif(&[]), "UEFN non relié");
+        assert_eq!(libelle_actif(&[]), "Studio non relié");
         assert_eq!(
             libelle_actif(&[
                 ui("hors ligne", "?", "certificat"),
@@ -172,13 +172,16 @@ mod tests {
             libelle_actif(&[ui("connexion…", "?", "")]),
             "relais hors ligne (POP injoignable)"
         );
-        assert_eq!(libelle_actif(&[ui("connecté", "fermé", "")]), "UEFN fermé");
+        assert_eq!(
+            libelle_actif(&[ui("connecté", "fermé", "")]),
+            "Studio fermé"
+        );
         assert_eq!(
             libelle_actif(&[
                 ui("hors ligne", "?", "certificat"),
                 ui("connecté", "connecté", "")
             ]),
-            "UEFN connecté"
+            "Studio connecté"
         );
     }
 }
@@ -201,10 +204,10 @@ pub fn suivre(app: AppHandle) {
     });
 }
 
-/// Nouveaux projets UEFN (#153) : toutes les 30 s, Forge regarde les projets du PC. Un projet ni relié ni ignoré est
-/// signalé à POP ; s'il n'y a qu'une map du même nom (dans un studio où l'on peut éditer), POP la relie et le lien
-/// démarre à chaud. Sinon rien en silence : l'Accueil de Forge le propose. On ne redemande pas pour le même projet
-/// tant que Forge tourne.
+/// Nouvelles places (#153) : toutes les 30 s, l'application regarde les places ouvertes dans Roblox Studio. Une place
+/// ni reliée ni ignorée est signalée à POP ; s'il n'y a qu'une map du même nom (dans un studio où l'on peut éditer),
+/// POP la relie et la liaison démarre à chaud. Sinon rien en silence : l'Accueil le propose. On ne redemande pas pour
+/// la même place tant que l'application tourne.
 pub fn surveiller(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         let mut demandes: HashSet<String> = HashSet::new();
@@ -220,23 +223,19 @@ pub fn surveiller(app: AppHandle) {
                 continue;
             };
             let appareil = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "POP Roblox".into());
-            for p in crate::tous_les_projets() {
-                let chemin = p.to_string_lossy().to_string();
+            for place in pop_link::places_ouvertes().await {
                 let deja = liens
                     .iter()
-                    .any(|l| pop_link::meme_dossier(&l.project, &chemin))
-                    || cfg
-                        .ignores
-                        .iter()
-                        .any(|i| pop_link::meme_dossier(i, &chemin))
-                    || !demandes.insert(chemin.to_lowercase());
+                    .any(|l| pop_link::meme_place(&l.project, &place))
+                    || cfg.ignores.iter().any(|i| pop_link::meme_place(i, &place))
+                    || !demandes.insert(place.to_lowercase());
                 if deja {
                     continue;
                 }
                 if let Ok(pop_link::Decouverte::Relie(l)) =
-                    pop_link::decouvrir(&cfg.server, &jeton, &p, &appareil).await
+                    pop_link::decouvrir(&cfg.server, &jeton, &place, &appareil).await
                 {
-                    // Relu juste avant d'écrire : une liaison faite entre-temps dans Forge n'est pas perdue.
+                    // Relu juste avant d'écrire : une liaison faite entre-temps n'est pas perdue.
                     let c = pop_link::fusionner(pop_link::load().ok(), &cfg.server, l.clone());
                     if pop_link::save(&c).is_ok() {
                         if let Some((h, _)) = app.state::<Relay>().handle.lock().unwrap().as_ref() {
