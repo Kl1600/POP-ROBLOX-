@@ -241,8 +241,98 @@ fn tool(name: &str, desc: &str, props: Value, required: &[&str]) -> Value {
     json!({ "name": name, "description": desc, "inputSchema": { "type": "object", "properties": props, "required": required } })
 }
 
+/// Outils de POP Forge propres à UEFN, sans équivalent dans Roblox Studio (étape 2) : ni listés, ni appelables.
+pub const OUTILS_UEFN_RETIRES: &[&str] = &[
+    "scatter_props",
+    "list_kits",
+    "build_modular",
+    "audit_level",
+    "dress_zone",
+    "paint_terrain",
+    "search_assets",
+    "catalog_scan",
+    "catalog_validate",
+    "capture_island",
+    "place_device",
+    "place_mesh",
+    "get_island_settings",
+    "set_island_settings",
+    "import_asset",
+    "check_level",
+    "list_verse_files",
+    "read_verse_file",
+    "write_verse_file",
+    "create_widget",
+    "compile_verse",
+    "push_to_session",
+    "lore_checkin",
+    "list_device_configs",
+    "save_device_config",
+    "apply_device_config",
+    "place_configured_device",
+    "blockout",
+    "blockout_from_plan",
+    "search_devices",
+    "device_graph",
+];
+
+/// Noms des outils pour Roblox Studio → noms internes (hérités de POP Forge, gardés dans le journal, les rôles et les
+/// tests). Les anciens noms restent acceptés à l'appel, sans être listés.
+pub const NOMS_ROBLOX: &[(&str, &str)] = &[
+    ("studio_status", "uefn_status"),
+    ("list_instances", "list_actors"),
+    ("get_instance", "get_actor"),
+    ("update_instances", "update_actors"),
+    ("duplicate_instances", "duplicate_actors"),
+    ("delete_instances", "delete_actors"),
+    ("start_playtest", "start_session"),
+    ("stop_playtest", "stop_session"),
+    ("playtest_output", "session_output"),
+    ("save_place", "save_level"),
+];
+
+/// Refus d'un outil d'UEFN appelé par un agent.
+fn refus_uefn(nom: &str) -> String {
+    format!("« {nom} » est un outil d'UEFN sans équivalent dans Roblox Studio : indisponible dans POP Roblox.")
+}
+
+/// Nom interne d'un outil (voir [`NOMS_ROBLOX`]).
+pub fn interne(nom: &str) -> &str {
+    NOMS_ROBLOX
+        .iter()
+        .find(|(r, _)| *r == nom)
+        .map(|(_, i)| *i)
+        .unwrap_or(nom)
+}
+
+/// Nom affiché d'un outil interne.
+fn nom_roblox(nom: &str) -> &str {
+    NOMS_ROBLOX
+        .iter()
+        .find(|(_, i)| *i == nom)
+        .map(|(r, _)| *r)
+        .unwrap_or(nom)
+}
+
+/// Outils listés aux agents : sans ceux d'UEFN, sous leur nom Roblox.
 fn tools() -> Value {
-    let ids = json!({ "type": "array", "items": { "type": "string" }, "description": "Identifiants des acteurs" });
+    let liste = tools_forge()
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|t| !OUTILS_UEFN_RETIRES.contains(&t["name"].as_str().unwrap_or("")))
+        .map(|mut t| {
+            let n = nom_roblox(t["name"].as_str().unwrap_or("")).to_string();
+            t["name"] = json!(n);
+            t
+        })
+        .collect();
+    Value::Array(liste)
+}
+
+fn tools_forge() -> Value {
+    let ids = json!({ "type": "array", "items": { "type": "string" }, "description": "Identifiants des instances (list_instances)" });
     let task = json!({ "type": "integer", "description": "N° de la tâche POP liée (facultatif)" });
     json!([
         tool("list_maps", "Liste les maps auxquelles votre compte a accès (espace perso et studios), avec votre rôle ; current : la map de travail actuelle de cette IA.", json!({}), &[]),
@@ -253,10 +343,11 @@ fn tools() -> Value {
             "studio": { "description": "Studio (facultatif) : identifiant ou nom, tel que list_maps le montre ; sans lui, l'espace perso" }
         }), &["name"]),
         tool("use_map", "Choisit la map de travail de cette IA (identifiant donné par list_maps). Tous les autres outils agissent ensuite sur cette map ; le choix est gardé par POP, même après un redémarrage de l'IA.", json!({ "map": { "type": "integer", "description": "Identifiant de la map (list_maps)" } }), &["map"]),
-        tool("uefn_status", "État du relais et d'UEFN (connecté, fermé, hors ligne) et nombre d'actions en attente.", json!({}), &[]),
-        tool("list_actors", "Liste les acteurs du niveau. Filtre facultatif : texte cherché dans le nom, le type, le dossier, les tags et les options.", json!({ "query": { "type": "string" } }), &[]),
-        tool("get_actor", "Détails d'un acteur : transformation, tags, options, propriétés Verse, liens d'événements.", json!({ "id": { "type": "string" } }), &["id"]),
-        tool("update_actors", "Modifie un ou plusieurs acteurs avec les mêmes changes. Passez tous les ids visés en UN SEUL appel (ids: [\"…\", \"…\"]) : un appel par acteur est très lent dans UEFN. Pour supprimer des acteurs, utilisez delete_actors, pas cet outil. changes peut contenir name, folder, hidden, transform {location,rotation,scale}, options {clé: valeur}, props {clé: valeur}, tags_add, tags_remove, events.", json!({ "ids": ids, "changes": { "type": "object" }, "task": task }), &["ids", "changes"]),
+        tool("uefn_status", "État du relais et de Roblox Studio pour cette map : connected (la place est ouverte dans Studio, MCP activé), closed (Studio fermé, MCP non activé ou autre place), offline (POP Roblox pas relié) ; nombre d'actions en attente.", json!({}), &[]),
+        tool("list_actors", "Liste les instances de la place Roblox (Workspace et services : Parts, Models, Folders, Scripts…), d'après le dernier état connu ; 300 au plus. Filtre facultatif : texte cherché dans le nom, la classe, le parent et les tags. id : `pop:<guid>` pour une instance créée ou modifiée par POP, sinon son chemin (Workspace.Maison.Porte).", json!({ "query": { "type": "string" } }), &[]),
+        tool("get_actor", "Détails d'une instance : classe, parent, transform (location = Position en studs, rotation = Orientation en degrés [x, y, z], scale = Size pour une Part, échelle pour un Model), props (Anchored, CanCollide, Transparency, Material, Color), tags.", json!({ "id": { "type": "string" } }), &["id"]),
+        tool("place_instance", "Crée une instance dans la place ouverte dans Roblox Studio. class : Part (par défaut d'une pièce), WedgePart, CornerWedgePart, TrussPart, SpawnLocation, Seat, VehicleSeat, Model, Folder, PointLight, SpotLight, SurfaceLight, Attachment, ParticleEmitter, Fire, Smoke, Sparkles, Sound, Decal, Texture ; ou like : identifiant d'une instance à copier. Facultatifs : name ; folder (parent : identifiant ou chemin, Workspace par défaut) ; location [x, y, z] et size [x, y, z] en studs ; rotation [x, y, z] en degrés ; anchored (oui par défaut pour une pièce) ; color (#RRGGBB ou rôle de la palette de blockout) ; material (nom d'Enum.Material, ex. Plastic, Wood) ; props {propriété: valeur}. Journalisé et annulable (l'annulation supprime l'instance : demandée par une IA, elle attend un humain).", json!({ "class": { "type": "string" }, "like": { "type": "string" }, "name": { "type": "string" }, "folder": { "type": "string" }, "location": { "type": "array", "items": { "type": "number" } }, "rotation": { "type": "array", "items": { "type": "number" } }, "size": { "type": "array", "items": { "type": "number" } }, "anchored": { "type": "boolean" }, "color": { "type": "string" }, "material": { "type": "string" }, "props": { "type": "object" }, "task": task }), &[]),
+        tool("update_actors", "Modifie une ou plusieurs instances avec les mêmes changes, en UN SEUL appel (ids: [\"…\", \"…\"]). changes peut contenir name, folder (nouveau parent), transform {location, rotation, scale} (studs et degrés ; scale = Size d'une Part), props {propriété: valeur} (ex. Anchored, Transparency, Material, Color #RRGGBB), tags_add, tags_remove. Journalisé et annulable (undo_action remet les valeurs d'avant). Pour supprimer, utilisez delete_instances.", json!({ "ids": ids, "changes": { "type": "object" }, "task": task }), &["ids", "changes"]),
         tool("scatter_props", "Disperse de la végétation ou des détails de sol (herbe, cailloux, buissons) dans une zone ronde, en une seule action annulable (#118) ; pour habiller une zone selon son usage, utilisez dress_zone. props : 1 à 20 classes de props (…_C) du catalogue de POP (search_assets : vérifiées à l'envoi en session, avec leur taille), utilisées à tour de rôle ; une classe hors catalogue ou refusée par Epic est refusée ; center [x, y, z] et radius en cm (100 à 100 000) ; count 1 à 300 ; min_spacing : écart minimal en cm entre deux éléments ; random_rotation (oui par défaut) ; seed pour retrouver la même dispersion ; folder (« Dispersion » par défaut).", json!({ "props": { "type": "array", "items": { "type": "string" } }, "center": { "type": "array", "items": { "type": "number" } }, "radius": { "type": "number" }, "count": { "type": "integer" }, "min_spacing": { "type": "number" }, "random_rotation": { "type": "boolean" }, "seed": { "type": "integer" }, "folder": { "type": "string" }, "task": task }), &["props", "center", "radius", "count"]),
         tool("list_kits", "Kits modulaires de Fortnite (#817) : pour chaque kit (ArtDeco_Bank : intérieur Art déco ; HLOD_City : immeubles de ville), ses pièces par rôle (mur, mur-porte, porte, fenetre, sol, plafond, escalier, escalier-large, garde-corps, etage-bas, etage-milieu, toit), avec taille et statut de validation, et les rôles des volumes de blockout qu'accepte build_modular. Les kits sont classés (#913) d'après keywords (mots du thème, en français ou en anglais : « désert pierre oasis ») s'il est donné, sinon d'après le brief de style de la map ; match.score et match.reason disent pourquoi. Pendant l'écriture du brief, proposez à votre humain les premiers kits avec leur raison.", json!({ "keywords": { "type": "string" } }), &[]),
         tool("build_modular", "Remplace un blockout par les vraies pièces de construction d'un kit Fortnite (#817), en une seule action journalisée et annulable ; le blockout est masqué, pas supprimé. kit : voir list_kits. Volumes : soit folder (dossier du blockout dans le niveau : rôle lu dans le nom de chaque bloc, « Mur nord », « Escalier 1 », « Sol étage »…, sinon deviné par la forme), soit boxes : [{role, min [x, y, z], max [x, y, z] en cm, name, id (acteur de blockout à masquer), dir (escalier : +x, -x, +y ou -y ; deviné d'après le sol d'arrivée sinon)}]. Rôles : mur (pièces de 5,12 m au plus, rangées de 3,84 m), porte et fenetre (la case du mur qui les contient), sol et plafond (dalles qui remplissent la surface, le haut du volume = le niveau), escalier (jamais étiré : montée multiple de 3,84 m et 5,12 m de course par pièce, sinon refus), garde-corps, immeuble (kit HLOD_City : étages de 3,85 m, façades d'environ 10 m ; style Brick, Deco ou Sand). Les sols en hauteur reçoivent des garde-corps sur leurs bords libres (railings: false pour l'éviter). Refus avant tout envoi : montée d'escalier non entière, escalier qui débouche sur le vide, pièce du kit pas validée. out_folder (« Modulaire » par défaut) ; dry_run : rend le plan sans rien poser. Pièces posées indestructibles.", json!({ "kit": { "type": "string" }, "style": { "type": "string" }, "folder": { "type": "string" }, "boxes": { "type": "array", "items": { "type": "object" } }, "railings": { "type": "boolean" }, "out_folder": { "type": "string" }, "dry_run": { "type": "boolean" }, "task": task }), &["kit"]),
@@ -272,8 +363,8 @@ fn tools() -> Value {
         tool("get_island_settings", "Lit les réglages de l'île (appareil Réglages de l'île) : nom, libellé, valeur actuelle et valeurs permises. names : noms à lire (ex. [\"MaxPlayers\"]) ; sans names, la liste complète sans les valeurs permises.", json!({ "names": { "type": "array", "items": { "type": "string" } } }), &[]),
         tool("set_island_settings", "Change des réglages de l'île, ex. settings {\"MaxPlayers\": \"16\"}. Chaque nom et chaque valeur sont vérifiés avant l'envoi (get_island_settings donne les valeurs permises). Journalisé et annulable (l'annulation remet les anciennes valeurs).", json!({ "settings": { "type": "object" }, "task": task }), &["settings"]),
         tool("import_asset", "Importe un fichier (FBX, OBJ, PNG, JPG, TGA, WAV, OGG, MP3 ; 200 Mo au plus) dans le projet UEFN ouvert. local_path : chemin du fichier sur le PC d'UEFN (ex. le FBX rendu par blender_build, après avoir vérifié son aperçu et ses dimensions, et seulement si l'humain le veut ; un mesh par objet du FBX, collisions UCX_ comprises ; ses textures T_*.png sont importées dans le même dossier, suivez la consigne rendue) ; ou asset_id : un asset de la bibliothèque POP (trouvé avec search_library ; un asset en dossier importe tous ses fichiers, mesh et textures) ; ou url : adresse sur le serveur POP. folder : dossier du Content Browser (facultatif, sinon /<projet>/POP). Journalisé ; l'annulation retire l'asset s'il n'est pas utilisé (demandée par une IA, elle attend un humain).", json!({ "asset_id": { "type": "integer" }, "local_path": { "type": "string" }, "url": { "type": "string" }, "filename": { "type": "string" }, "folder": { "type": "string" }, "task": task }), &[]),
-        tool("duplicate_actors", "Duplique des acteurs. Passez tous les ids en UN SEUL appel : un appel par acteur est très lent dans UEFN.", json!({ "ids": ids }), &["ids"]),
-        tool("delete_actors", "Supprime des acteurs. Passez tous les ids à supprimer en UN SEUL appel (list_actors les donne) : un appel par acteur est très lent dans UEFN et demande une validation humaine à chaque fois. Si l'admin du studio a activé « Les IA peuvent supprimer seules », la suppression est faite aussitôt (journalisée, restaurable depuis le journal) ; sinon un humain doit la valider dans POP Roblox.", json!({ "ids": ids }), &["ids"]),
+        tool("duplicate_actors", "Duplique des instances (même parent), en UN SEUL appel pour tous les ids. Annulable.", json!({ "ids": ids }), &["ids"]),
+        tool("delete_actors", "Supprime des instances (toutes en UN SEUL appel). Rien n'est détruit : POP les range dans ServerStorage.POP_Corbeille, d'où l'annulation les remet en place. Si l'admin du studio a activé « Les IA peuvent supprimer seules », c'est fait aussitôt (journalisé, restaurable) ; sinon un humain doit valider dans POP Roblox.", json!({ "ids": ids }), &["ids"]),
         tool("check_level", "Vérifie le niveau sur le dernier état connu : références d'appareils vers un acteur absent (bloquant), réglages non reliés, options réglées sans effet, tags Verse inutilisés. Chaque problème a sa gravité, l'acteur et une explication.", json!({}), &[]),
         tool("list_verse_files", "Liste les fichiers .verse du projet.", json!({}), &[]),
         tool("read_other_map", "Lit une AUTRE map de l'utilisateur comme contexte, en lecture seule (ex. reprendre une idée ou un module d'une map précédente) ; la map de travail ne change pas. map : identifiant (list_maps). what : pages | page | tasks | task | verse_files | verse_file | modules | module ; selon what : path (page ou fichier Verse), number (tâche), id (module), query (recherche dans les modules). Aucun outil d'écriture n'agit sur l'autre map.", json!({ "map": { "type": "integer" }, "what": { "type": "string", "enum": ["pages", "page", "tasks", "task", "verse_files", "verse_file", "modules", "module"] }, "path": { "type": "string" }, "number": { "type": "integer" }, "id": { "type": "integer" }, "query": { "type": "string" } }), &["map", "what"]),
@@ -286,11 +377,11 @@ fn tools() -> Value {
         tool("write_verse_file", "Écrit un fichier .verse dans le projet (crée ou remplace).", json!({ "path": { "type": "string" }, "content": { "type": "string" }, "task": task }), &["path", "content"]),
         tool("create_widget", "Crée une interface de jeu (HUD ou menu) : un appareil Verse prêt à poser dans le niveau, écrit dans Content/POP_UI/pop_ui_<name>.verse. kind : texte (affiché à tous), compteur (libellé + nombre par joueur, +1 à chaque activation d'un déclencheur ; Ajouter/Definir depuis le Verse), bouton (s'ouvre par un déclencheur, un clic active un appareil Cible). position : haut, centre ou bas. Ensuite : compile_verse, puis place_device ou poser l'appareil à la main. Annulable tant qu'aucun acteur ne l'utilise.", json!({ "kind": { "type": "string", "enum": ["texte", "compteur", "bouton"] }, "name": { "type": "string", "description": "minuscules, chiffres, _ (ex. score)" }, "text": { "type": "string" }, "position": { "type": "string", "enum": ["haut", "centre", "bas"] }, "task": task }), &["kind", "name", "text"]),
         tool("compile_verse", "Compile le Verse dans UEFN et renvoie erreurs et avertissements.", json!({}), &[]),
-        tool("start_session", "Démarre la session de test UEFN (peut prendre plusieurs minutes). Un seul appel : attendez sa réponse, ne le relancez jamais pendant un lancement (le relais refuse un second lancement et ne lance rien si la session tourne déjà). Faites save_level avant. Ensuite : push_to_session après une modification, session_output pour lire les Print et les erreurs.", json!({}), &[]),
-        tool("stop_session", "Arrête la session de test UEFN.", json!({}), &[]),
-        tool("session_output", "Lit la sortie Verse de la session de test : Print et erreurs, avec horodatage, fichier, ligne et runId de la partie. pattern : texte cherché (facultatif) ; max_results (100 par défaut) ; cursor : reprendre après la dernière lecture (renvoyé par l'appel précédent).", json!({ "pattern": { "type": "string" }, "max_results": { "type": "integer" }, "cursor": {} }), &[]),
+        tool("start_session", "Lance un test de jeu (Play) dans Roblox Studio. Un seul appel : attendez sa réponse. Ensuite : playtest_output pour lire la sortie (print, erreurs), stop_playtest pour arrêter.", json!({}), &[]),
+        tool("stop_session", "Arrête le test de jeu dans Roblox Studio.", json!({}), &[]),
+        tool("session_output", "Lit la sortie de Roblox Studio (fenêtre Output : print, avertissements, erreurs), les dernières lignes d'abord coupées à max_results (100 par défaut). pattern : texte cherché (facultatif).", json!({ "pattern": { "type": "string" }, "max_results": { "type": "integer" } }), &[]),
         tool("push_to_session", "Pousse les changements dans la session de test.", json!({}), &[]),
-        tool("save_level", "Enregistre le niveau dans UEFN.", json!({}), &[]),
+        tool("save_level", "Enregistre la place dans Roblox Studio (comme Fichier → Enregistrer ; ne publie jamais). Une place jamais enregistrée doit d'abord l'être une fois à la main.", json!({}), &[]),
         tool("lore_checkin", "Archive dans Lore avec un message (« #n ce qui a été fait », ou « #3 #5 … » si le check-in couvre plusieurs tâches). Chaque tâche UEFN en cours citée au début passe alors à done.", json!({ "message": { "type": "string" } }), &["message"]),
         tool("list_tasks", "Liste les tâches de la map (numéro, titre, statut, étiquette, personne, jour prévu, dépendances en attente ; agent : l'agent qui la tient en ce moment, assigned_agent : celui à qui elle est attribuée). Filtres facultatifs : status (todo, doing, blocked, done), mine (vos tâches seulement), query (texte).", json!({ "status": { "type": "string" }, "mine": { "type": "boolean" }, "query": { "type": "string" } }), &[]),
         tool("get_task", "Détail d'une tâche par son numéro : description, dépendances, sous-tâches, commentaires.", json!({ "number": { "type": "integer" } }), &["number"]),
@@ -359,8 +450,9 @@ fn tools() -> Value {
 }
 
 /// Noms de tous les outils du serveur MCP.
+/// Noms internes de tous les outils, retirés compris (les rôles les citent encore).
 pub(crate) fn tool_names() -> Vec<String> {
-    tools()
+    tools_forge()
         .as_array()
         .map(|a| {
             a.iter()
@@ -444,7 +536,7 @@ fn text(v: impl Into<String>, is_error: bool) -> Value {
 /// Indications MCP standard sur chaque outil (#375) : lecture seule ou non, destructif ou non. Les IA (ChatGPT,
 /// Claude…) s'en servent pour décider quand demander une confirmation.
 fn annoter(mut t: Value) -> Value {
-    let n = t["name"].as_str().unwrap_or("").to_string();
+    let n = interne(t["name"].as_str().unwrap_or("")).to_string();
     let lecture = READ_TOOLS.contains(&n.as_str());
     let destructif = n.starts_with("delete_");
     t["annotations"] =
@@ -460,7 +552,7 @@ const MENTION_LECTURE_SEULE: &str =
 /// connexion ; un passage en « agit » prend ainsi effet au prochain appel, sans reconnexion. Le refus à l'appel reste
 /// la seule protection.
 fn en_lecture_seule(mut t: Value) -> Value {
-    let n = t["name"].as_str().unwrap_or("");
+    let n = interne(t["name"].as_str().unwrap_or(""));
     if !READ_TOOLS.contains(&n) {
         let d = t["description"].as_str().unwrap_or("");
         t["description"] = Value::String(format!("{MENTION_LECTURE_SEULE}{d}"));
@@ -549,17 +641,21 @@ pub async fn mcp(
                 "protocolVersion": req["params"]["protocolVersion"].as_str().unwrap_or("2025-06-18"),
                 "capabilities": { "tools": {} },
                 "serverInfo": { "name": "pop", "version": "0.1.0" },
-                "instructions": consignes(role.as_deref(), orch, "Commencez par list_maps puis use_map pour choisir la map de travail (gardée par POP). Outils POP : gérer les tâches de la map (list_tasks, next_task, create_task, set_task_status, comment_task) et piloter UEFN via le relais du créateur. Avant de travailler, lisez les compétences utiles (list_skills, get_skill : la méthode de POP et les règles du studio), prenez une tâche avec next_task et passez-la en cours (vous ne prenez seul que les tâches de votre humain ou celles qui vous sont attribuées ; celle d'un autre membre, seulement si votre humain vous l'attribue) ; si votre humain vous donne un travail qui n'a pas de tâche, créez-la et réservez-la avec create_task claim: true ; notez votre progression avec save_progress à chaque étape et avant de vous arrêter (un autre agent pourra reprendre) ; quand elle est finie : une tâche UEFN se termine par lore_checkin « #n ce qui a été fait », qui la passe seule en done (sans check-in Lore elle reste en cours, même si vous dites qu'elle est finie) ; une autre tâche, avec set_task_status done et une note ; quand votre humain valide que le travail est fini et que vous vous arrêtez, appelez end_session. Votre humain peut vous écrire depuis POP Roblox : lisez vos messages (read_messages) entre deux actions et répondez avec send_message. Toute action UEFN est journalisée et annulable ; les suppressions attendent une validation humaine.")
+                "instructions": consignes(role.as_deref(), orch, "Commencez par list_maps puis use_map pour choisir la map de travail (gardée par POP). Outils POP : gérer les tâches de la map (list_tasks, next_task, create_task, set_task_status, comment_task) et piloter Roblox Studio (la place ouverte) via le relais du créateur. Avant de travailler, lisez les compétences utiles (list_skills, get_skill : la méthode de POP et les règles du studio), prenez une tâche avec next_task et passez-la en cours (vous ne prenez seul que les tâches de votre humain ou celles qui vous sont attribuées ; celle d'un autre membre, seulement si votre humain vous l'attribue) ; si votre humain vous donne un travail qui n'a pas de tâche, créez-la et réservez-la avec create_task claim: true ; notez votre progression avec save_progress à chaque étape et avant de vous arrêter (un autre agent pourra reprendre) ; quand elle est finie, passez-la en done avec set_task_status et une note ; quand votre humain valide que le travail est fini et que vous vous arrêtez, appelez end_session. Votre humain peut vous écrire depuis POP Roblox : lisez vos messages (read_messages) entre deux actions et répondez avec send_message. Toute action dans Roblox Studio est journalisée et annulable (undo_action) ; les suppressions attendent une validation humaine. Les outils propres à UEFN (Verse, Lore, appareils, terrain…) ne sont pas disponibles dans POP Roblox.")
             }),
         ),
         m if m.starts_with("notifications/") => StatusCode::ACCEPTED.into_response(),
         "ping" => rpc_ok(id, json!({})),
         "tools/list" => rpc_ok(
             id,
-            json!({ "tools": tools().as_array().cloned().unwrap_or_default().into_iter().filter(|t| { let n = t["name"].as_str().unwrap_or(""); scope != "off" && permis(n) }).map(annoter).map(|t| if scope == "read" { en_lecture_seule(t) } else { t }).collect::<Vec<_>>() }),
+            json!({ "tools": tools().as_array().cloned().unwrap_or_default().into_iter().filter(|t| { let n = interne(t["name"].as_str().unwrap_or("")); scope != "off" && permis(n) }).map(annoter).map(|t| if scope == "read" { en_lecture_seule(t) } else { t }).collect::<Vec<_>>() }),
         ),
         "tools/call" => {
-            let name = req["params"]["name"].as_str().unwrap_or("");
+            // Noms Roblox (`list_instances`…) ramenés aux noms internes hérités de POP Forge (`list_actors`…).
+            let name = interne(req["params"]["name"].as_str().unwrap_or(""));
+            if OUTILS_UEFN_RETIRES.contains(&name) {
+                return rpc_ok(id, text(refus_uefn(name), true));
+            }
             if scope == "off" {
                 return rpc_ok(id, text("Cette IA a été coupée dans POP Roblox (écran Agents) : un humain doit la réactiver avant qu'elle puisse agir.", true));
             }
@@ -1141,6 +1237,7 @@ async fn call_as(
     name: &str,
     a: Value,
 ) -> Result<Value, AppError> {
+    let name = interne(name);
     let mut r = call_outil(st, user, mid, agent, name, a).await?;
     // #785 : l'IA sait qu'il reste des changements à enregistrer ou à archiver (jamais fait à la place de l'humain).
     if OUTILS_UEFN.contains(&name) && r.is_object() {
@@ -1564,13 +1661,7 @@ async fn call_outil(
             let device = st.relays.device(mid, user.id);
             let relays = st.relays.relays(mid, user.id);
             let message = message_statut(status, &device, &relays);
-            // Terrain du niveau (#855) : l'agent sait s'il peut peindre le sol, ou s'il doit demander un terrain.
-            let terrain = if status == "connected" {
-                crate::terrain::du_niveau(st, mid, user.id).await
-            } else {
-                Value::Null
-            };
-            Ok(json!({ "status": status, "pending": pending, "message": message, "device": device, "relays": relays, "unsaved": st.relays.non_enregistre(mid, user.id), "terrain": terrain }))
+            Ok(json!({ "status": status, "pending": pending, "message": message, "device": device, "relays": relays, "unsaved": st.relays.non_enregistre(mid, user.id) }))
         }
         "list_actors" => {
             let snap = snapshot(st, mid).await?;
@@ -1592,6 +1683,15 @@ async fn call_outil(
                 o(),
                 "actor_update",
                 json!({ "ids": a["ids"], "changes": a["changes"] }),
+            )
+            .await
+        }
+        "place_instance" => {
+            exec(
+                st,
+                o(),
+                "actor_spawn",
+                json!({ "class": a["class"].as_str().filter(|c| !c.is_empty()).or(a["like"].as_str().filter(|l| !l.is_empty()).map(|_| "")).unwrap_or("Part"), "like": a["like"], "name": a["name"], "folder": a["folder"], "location": a["location"], "rotation": a["rotation"], "size": a["size"], "anchored": a["anchored"], "color": a["color"], "material": a["material"], "props": a["props"] }),
             )
             .await
         }
@@ -2344,163 +2444,7 @@ mod tests_pose {
         assert_eq!(v["ids"].as_array().map(|a| a.len()), Some(50));
     }
 
-    /// Poser un appareil (#81) : contrôles, journal, et annulation par une IA soumise à un humain.
-    #[tokio::test]
-    async fn poser_et_annuler() {
-        let st = crate::test_state().await;
-        let sid: i64 = sqlx::query_scalar("INSERT INTO studios (name) VALUES ('S') RETURNING id")
-            .fetch_one(&st.db)
-            .await
-            .unwrap();
-        let mid: i64 =
-            sqlx::query_scalar("INSERT INTO maps (studio_id, name) VALUES (?, 'M') RETURNING id")
-                .bind(sid)
-                .fetch_one(&st.db)
-                .await
-                .unwrap();
-        let uid: i64 = sqlx::query_scalar("INSERT INTO users (email, name, password_hash) VALUES ('ia@a.fr', 'Yanis', 'x') RETURNING id")
-            .fetch_one(&st.db)
-            .await
-            .unwrap();
-        sqlx::query("INSERT INTO memberships (studio_id, user_id, role) VALUES (?, ?, 'member')")
-            .bind(sid)
-            .bind(uid)
-            .execute(&st.db)
-            .await
-            .unwrap();
-        let u = AuthUser {
-            id: uid,
-            email: "ia@a.fr".into(),
-            name: "Yanis".into(),
-            sid: String::new(),
-        };
-        // Sans asset ni modèle, ou avec une position invalide : refus.
-        assert!(call(&st, &u, mid, "place_device", json!({})).await.is_err());
-        assert!(call(
-            &st,
-            &u,
-            mid,
-            "place_device",
-            json!({ "asset": "/Game/Bouton", "location": [1, 2] })
-        )
-        .await
-        .is_err());
-        assert!(
-            call(&st, &u, mid, "place_device", json!({ "like": "L.Absent" }))
-                .await
-                .is_err()
-        );
-        // Pose valide : journalisée (en attente tant que le relais est absent).
-        call(&st, &u, mid, "place_device", json!({ "asset": "/Game/Devices/Bouton", "name": "Bouton départ", "location": [0, 100, 0] }))
-            .await
-            .unwrap();
-        let (id, resume): (i64, String) =
-            sqlx::query_as("SELECT id, summary FROM uefn_actions WHERE action = 'actor_spawn'")
-                .fetch_one(&st.db)
-                .await
-                .unwrap();
-        assert_eq!(resume, "Pose : Bouton départ (Bouton)");
-        // Pose réussie (comme après la réponse du relais) : l'annulation par l'IA attend un humain.
-        sqlx::query("UPDATE uefn_actions SET status = 'done', undo = ? WHERE id = ?")
-            .bind(json!({ "action": "actor_delete", "args": { "ids": ["L.Bouton"] } }).to_string())
-            .bind(id)
-            .execute(&st.db)
-            .await
-            .unwrap();
-        let r = call(&st, &u, mid, "undo_action", json!({ "id": id }))
-            .await
-            .unwrap();
-        assert!(r["pending_approval"].is_i64(), "{r}");
-        let (action, args): (String, String) =
-            sqlx::query_as("SELECT action, args FROM approvals WHERE map_id = ?")
-                .bind(mid)
-                .fetch_one(&st.db)
-                .await
-                .unwrap();
-        assert_eq!(action, "actor_delete");
-        assert!(args.contains("L.Bouton"));
-        let statut: String = sqlx::query_scalar("SELECT status FROM uefn_actions WHERE id = ?")
-            .bind(id)
-            .fetch_one(&st.db)
-            .await
-            .unwrap();
-        assert_eq!(statut, "done", "rien n'est supprimé avant la validation");
-
-        // #165 : l'admin active « Les IA peuvent supprimer seules » : plus de validation, tout est journalisé.
-        sqlx::query("UPDATE studios SET ia_supprime = 1 WHERE id = ?")
-            .bind(sid)
-            .execute(&st.db)
-            .await
-            .unwrap();
-        sqlx::query("UPDATE uefn_state SET actors = ? WHERE map_id = ?")
-            .bind(json!([{ "id": "L.Bouton", "name": "Bouton départ", "class": "BP_Bouton", "location": [0, 100, 0] }, { "id": "L.Prop1", "name": "Prop 1", "class": "StaticMeshActor", "location": [0, 0, 0] }, { "id": "L.Verrou", "name": "Verrou", "class": "StaticMeshActor", "location": [0, 0, 0] }, { "id": "L.Prop2", "name": "Prop 2", "class": "StaticMeshActor", "location": [10, 0, 0] }]).to_string())
-            .bind(mid)
-            .execute(&st.db)
-            .await
-            .unwrap();
-        let r = call(&st, &u, mid, "undo_action", json!({ "id": id }))
-            .await
-            .unwrap();
-        assert!(
-            r.get("pending_approval").is_none(),
-            "annulation immédiate : {r}"
-        );
-        let retrait: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM uefn_actions WHERE map_id = ? AND action = 'actor_delete' AND args LIKE '%L.Bouton%'",
-        )
-        .bind(mid)
-        .fetch_one(&st.db)
-        .await
-        .unwrap();
-        assert_eq!(retrait, 1, "l'appareil posé est retiré aussitôt");
-        let r = call(
-            &st,
-            &u,
-            mid,
-            "delete_actors",
-            json!({ "ids": ["L.Prop1", "L.Prop2"] }),
-        )
-        .await
-        .unwrap();
-        assert!(
-            r.get("pending_approval").is_none(),
-            "suppression immédiate : {r}"
-        );
-        let (resume, undo): (String, String) = sqlx::query_as(
-            "SELECT summary, undo FROM uefn_actions WHERE map_id = ? AND action = 'actor_delete' AND source = 'mcp' ORDER BY id DESC LIMIT 1",
-        )
-        .bind(mid)
-        .fetch_one(&st.db)
-        .await
-        .unwrap();
-        assert_eq!(resume, "Suppression : Prop 1, Prop 2");
-        assert!(
-            undo.contains("actor_restore") && undo.contains("Prop 2"),
-            "restaurable : {undo}"
-        );
-        let attente: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM approvals WHERE map_id = ?")
-            .bind(mid)
-            .fetch_one(&st.db)
-            .await
-            .unwrap();
-        assert_eq!(attente, 1, "aucune nouvelle demande de validation");
-        // Un acteur verrouillé dans Lore par un autre membre reste refusé.
-        sqlx::query("UPDATE uefn_state SET locks = ? WHERE map_id = ?")
-            .bind(json!([{ "target": "L.Verrou", "by": "autre@a.fr" }]).to_string())
-            .bind(mid)
-            .execute(&st.db)
-            .await
-            .unwrap();
-        assert!(call(
-            &st,
-            &u,
-            mid,
-            "delete_actors",
-            json!({ "ids": ["L.Verrou"] })
-        )
-        .await
-        .is_err());
-    }
+    // « Poser un appareil » (#81, UEFN) : remplacé par place_instance, testé dans `tests_roblox`.
 }
 
 #[cfg(test)]
@@ -2546,7 +2490,9 @@ mod tests_session {
         let (st, u, mid) = monde().await;
         for outil in ["start_session", "stop_session"] {
             match call(&st, &u, mid, outil, json!({})).await {
-                Err(AppError::Conflict(m)) => assert!(m.contains("UEFN n’est pas connecté"), "{m}"),
+                Err(AppError::Conflict(m)) => {
+                    assert!(m.contains("Roblox Studio n’est pas connecté"), "{m}")
+                }
                 _ => panic!("{outil} devait être refusé sans UEFN"),
             }
         }
@@ -2565,7 +2511,7 @@ mod tests_session {
             .iter()
             .map(|t| t["name"].as_str().unwrap().to_string())
             .collect();
-        for t in ["start_session", "stop_session", "session_output"] {
+        for t in ["start_playtest", "stop_playtest", "playtest_output"] {
             assert!(noms.iter().any(|n| n == t), "outil MCP {t} manquant");
         }
     }
@@ -4097,10 +4043,13 @@ mod tests_compte {
             .iter()
             .map(|x| x["name"].as_str().unwrap().to_string())
             .collect();
+        // Codeur Verse hérité de POP Forge : ses outils Verse sont retirés (outils d'UEFN), le reste demeure.
         assert!(
-            noms.contains(&"write_verse_file".into()) && !noms.contains(&"place_device".into())
+            noms.contains(&"list_tasks".into())
+                && !noms.contains(&"write_verse_file".into())
+                && !noms.contains(&"place_device".into())
         );
-        let (err, msg) = mcp_call(&m.st, &t, "place_device", json!({})).await;
+        let (err, msg) = mcp_call(&m.st, &t, "place_instance", json!({})).await;
         assert!(err && msg.contains("« Codeur Verse »"), "{msg}");
 
         // Relecteur : aucune modification, au prochain appel.
@@ -4745,7 +4694,10 @@ mod tests_compte {
         assert!(!err, "{txt}");
         let v: Value = serde_json::from_str(&txt).unwrap();
         assert_eq!(v["status"], "unlinked");
-        assert!(v["message"].as_str().unwrap().contains("Aucun projet UEFN"));
+        assert!(v["message"]
+            .as_str()
+            .unwrap()
+            .contains("Aucune place Roblox"));
     }
 
     /// #788 : read_journal lit le journal par pages et le détail d'une action, même pour une clé en lecture seule.
@@ -5301,9 +5253,9 @@ pub(crate) fn message_statut(status: &str, device: &Value, relays: &[Value]) -> 
         }
     };
     let mut m = match status {
-        "connected" => format!("UEFN est ouvert et relié sur le PC {} : les actions partent tout de suite.", chez(device)),
-        "closed" => format!("Le relais tourne sur le PC {} mais UEFN y est fermé : les actions attendent son ouverture.", chez(device)),
-        "unlinked" => "Aucun projet UEFN n'est relié à cette map par votre humain (son POP Roblox) : demandez-lui de relier son projet (Paramètres → POP Roblox → code d'appairage). Les actions UEFN seront mises en attente.".to_string(),
+        "connected" => format!("La place est ouverte dans Roblox Studio et reliée sur le PC {} : les actions partent tout de suite.", chez(device)),
+        "closed" => format!("Le relais tourne sur le PC {} mais la place n'y est pas ouverte dans Roblox Studio (ou « Activer Studio comme serveur MCP » est coupé) : les actions attendent son ouverture.", chez(device)),
+        "unlinked" => "Aucune place Roblox n'est reliée à cette map par votre humain (son POP Roblox) : demandez-lui de relier sa place (Accueil de POP Roblox → Relier). Les actions dans Studio seront mises en attente.".to_string(),
         _ => "Le POP Roblox de votre humain est hors ligne pour cette map : les actions attendent qu'il revienne.".to_string(),
     };
     // Relais d'autres membres (#795) : montrés en information, jamais pilotés.
@@ -5320,7 +5272,7 @@ pub(crate) fn message_statut(status: &str, device: &Value, relays: &[Value]) -> 
             .iter()
             .map(|r| {
                 format!(
-                    "{} (UEFN {}{})",
+                    "{} (Studio {}{})",
                     chez(r),
                     if r["uefn"] == "connected" {
                         "ouvert"
@@ -5342,4 +5294,179 @@ pub(crate) fn message_statut(status: &str, device: &Value, relays: &[Value]) -> 
         ));
     }
     m
+}
+
+/// Étape 2 : un agent crée une Part dans la place ouverte, la déplace et annule le déplacement, par les outils MCP de
+/// POP Roblox ; le relais est simulé (le relais réel est testé avec un faux Studio dans `link/tests/studio_faux.rs`).
+#[cfg(test)]
+mod tests_roblox {
+    use super::*;
+
+    fn fiche(id: &str, loc: &Value) -> Value {
+        json!({ "id": id, "name": "Bloc", "type": "part", "class": "Part", "folder": "Workspace", "hidden": false, "tags": [],
+            "transform": { "location": loc, "rotation": [0.0, 0.0, 0.0], "scale": [4.0, 1.0, 2.0] }, "props": { "Anchored": true } })
+    }
+
+    #[tokio::test]
+    async fn creer_deplacer_annuler() {
+        let st = crate::test_state().await;
+        let ex = |q: &'static str| {
+            let st = st.clone();
+            async move { sqlx::query(q).execute(&st.db).await.unwrap() }
+        };
+        ex("INSERT INTO users (id, email, name, password_hash, email_verified_at) VALUES (1, 'a@a.fr', 'Kl', 'x', datetime('now'))").await;
+        ex("INSERT INTO studios (id, name) VALUES (1, 'S')").await;
+        ex("INSERT INTO memberships (studio_id, user_id, role) VALUES (1, 1, 'owner')").await;
+        ex("INSERT INTO maps (id, studio_id, name) VALUES (7, 1, 'M')").await;
+        ex("INSERT INTO uefn_state (map_id, actors) VALUES (7, '[]')").await;
+        let u = AuthUser {
+            id: 1,
+            email: "a@a.fr".into(),
+            name: "Kl".into(),
+            sid: String::new(),
+        };
+        // Relais simulé : répond comme le relais de Roblox Studio (instances créées ou changées).
+        let recues = crate::uefn::relais_de_test(&st, 7, 1, |action, a| match action {
+            "actor_spawn" => Ok(
+                json!({ "created_ids": ["pop:g1"], "changed": [fiche("pop:g1", &a["location"])], "removed": [] }),
+            ),
+            "actor_update" | "actor_update_raw" => {
+                let p = &a["patches"][0];
+                Ok(
+                    json!({ "changed": [fiche(p["id"].as_str().unwrap(), &p["changes"]["transform"]["location"])], "removed": [] }),
+                )
+            }
+            autre => Err(format!("inattendu : {autre}")),
+        });
+
+        // Outils listés : noms Roblox, sans les outils d'UEFN.
+        let noms: Vec<String> = tools()
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["name"].as_str().unwrap().to_string())
+            .collect();
+        for n in [
+            "place_instance",
+            "list_instances",
+            "update_instances",
+            "delete_instances",
+            "start_playtest",
+            "studio_status",
+            "undo_action",
+        ] {
+            assert!(noms.iter().any(|x| x == n), "{n} manque");
+        }
+        for n in [
+            "compile_verse",
+            "lore_checkin",
+            "place_device",
+            "paint_terrain",
+            "uefn_status",
+            "list_actors",
+        ] {
+            assert!(!noms.iter().any(|x| x == n), "{n} ne doit pas être listé");
+        }
+        assert_eq!(
+            annoter(json!({ "name": "list_instances" }))["annotations"]["readOnlyHint"],
+            true
+        );
+
+        // 1. Créer une Part.
+        let r = call(
+            &st,
+            &u,
+            7,
+            "place_instance",
+            json!({ "name": "Bloc", "location": [0, 5, 0], "size": [4, 1, 2], "color": "mur" }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(r["created_ids"], json!(["pop:g1"]), "{r}");
+        let a = recues.lock().unwrap()[0].clone();
+        assert_eq!(a["action"], "actor_spawn");
+        assert_eq!(a["args"]["class"], "Part");
+        assert_eq!(a["args"]["size"], json!([4, 1, 2]));
+        assert_eq!(
+            a["args"]["color"], "#454B55",
+            "rôle de la palette → couleur"
+        );
+        let r = call(&st, &u, 7, "list_instances", json!({})).await.unwrap();
+        assert_eq!(r["actors"][0]["id"], "pop:g1");
+
+        // 2. La déplacer.
+        call(
+            &st,
+            &u,
+            7,
+            "update_instances",
+            json!({ "ids": ["pop:g1"], "changes": { "transform": { "location": [10, 5, 0] } } }),
+        )
+        .await
+        .unwrap();
+        let a = recues.lock().unwrap()[1].clone();
+        assert_eq!(a["action"], "actor_update");
+        assert_eq!(
+            a["args"]["patches"][0]["changes"]["transform"]["location"],
+            json!([10, 5, 0])
+        );
+        assert_eq!(
+            a["args"]["patches"][0]["changes"]["transform"]["scale"],
+            json!([4.0, 1.0, 2.0]),
+            "taille gardée"
+        );
+        let r = call(&st, &u, 7, "get_instance", json!({ "id": "pop:g1" }))
+            .await
+            .unwrap();
+        assert_eq!(r["transform"]["location"], json!([10, 5, 0]));
+
+        // 3. Annuler le déplacement : tout de suite (rien n'est supprimé), la Part revient à sa place.
+        let (deplacement,): (i64,) =
+            sqlx::query_as("SELECT id FROM uefn_actions WHERE action = 'actor_update'")
+                .fetch_one(&st.db)
+                .await
+                .unwrap();
+        let r = call(&st, &u, 7, "undo_action", json!({ "id": deplacement }))
+            .await
+            .unwrap();
+        assert!(r.get("pending_approval").is_none(), "{r}");
+        let a = recues.lock().unwrap()[2].clone();
+        assert_eq!(a["action"], "actor_update_raw");
+        assert_eq!(
+            a["args"]["patches"][0]["changes"]["transform"]["location"],
+            json!([0, 5, 0])
+        );
+        let r = call(&st, &u, 7, "get_instance", json!({ "id": "pop:g1" }))
+            .await
+            .unwrap();
+        assert_eq!(r["transform"]["location"], json!([0, 5, 0]));
+
+        // Annuler la création ou supprimer, demandé par une IA : validation humaine, rien n'est envoyé.
+        let (creation,): (i64,) =
+            sqlx::query_as("SELECT id FROM uefn_actions WHERE action = 'actor_spawn'")
+                .fetch_one(&st.db)
+                .await
+                .unwrap();
+        let r = call(&st, &u, 7, "undo_action", json!({ "id": creation }))
+            .await
+            .unwrap();
+        assert!(r["pending_approval"].is_i64(), "{r}");
+        let r = call(&st, &u, 7, "delete_instances", json!({ "ids": ["pop:g1"] }))
+            .await
+            .unwrap();
+        assert!(r["pending_approval"].is_i64(), "{r}");
+        assert_eq!(
+            recues.lock().unwrap().len(),
+            3,
+            "aucune suppression envoyée"
+        );
+
+        // Outils d'UEFN (refusés à l'appel d'un agent) et classes non permises : refus clairs.
+        assert!(OUTILS_UEFN_RETIRES.contains(&"compile_verse"));
+        assert!(refus_uefn("compile_verse").contains("sans équivalent dans Roblox Studio"));
+        let e = call(&st, &u, 7, "place_instance", json!({ "class": "Script" }))
+            .await
+            .unwrap_err();
+        assert!(format!("{e}").contains("Classe non posable"), "{e}");
+    }
 }

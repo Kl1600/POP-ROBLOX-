@@ -110,6 +110,7 @@ pub const ROLES: &[Role] = &[
                 "update_actors",
                 "duplicate_actors",
                 "delete_actors",
+                "place_instance",
                 "place_device",
                 "scatter_props",
                 "search_assets",

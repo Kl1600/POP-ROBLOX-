@@ -58,7 +58,7 @@ impl RelayConn {
 }
 
 /// Protocole attendu du relais (#158), égal à `PROTO` dans `link/src/lib.rs` (vérifié par un test).
-pub const RELAY_PROTO: u32 = 3;
+pub const RELAY_PROTO: u32 = 4;
 
 /// Message montré quand le relais ne connaît pas une action ou annonce un protocole plus ancien.
 pub const STALE_MSG: &str = "Relais périmé : il ne connaît pas cette action. Installez la dernière version de POP Roblox (POP → Télécharger POP Roblox), fermez l’ancien relais (pop-link.exe) s’il est ouvert, puis lancez Forge.";
@@ -297,7 +297,7 @@ fn ready(st: &AppState, map_id: i64, uid: i64, action: &str) -> bool {
 }
 
 /// Message quand le membre n'a pas de relais connecté à la map (#795) : on ne passe jamais par le PC d'un autre.
-pub const PAS_TON_RELAIS: &str = "Votre POP Roblox n’est pas connecté à cette map : ouvrez POP Roblox et UEFN sur votre PC. POP n’envoie jamais vos actions sur le PC d’un autre membre.";
+pub const PAS_TON_RELAIS: &str = "Votre POP Roblox n’est pas connecté à cette map : ouvrez POP Roblox et la place dans Roblox Studio sur votre PC. POP n’envoie jamais vos actions sur le PC d’un autre membre.";
 
 /// Envoie une commande au relais du membre `uid` (jamais à celui d'un autre membre, #795) et attend sa réponse.
 pub(crate) async fn relay_call(
@@ -325,12 +325,12 @@ pub(crate) async fn relay_call(
             if v["ok"].as_bool() == Some(true) {
                 Ok(v["data"].clone())
             } else {
-                let e = v["error"].as_str().unwrap_or("Échec côté UEFN.");
+                let e = v["error"].as_str().unwrap_or("Échec côté Roblox Studio.");
                 Err(AppError::Conflict(stale_error(e)))
             }
         }
         _ => Err(AppError::Conflict(
-            "UEFN ne répond pas (délai dépassé).".into(),
+            "Roblox Studio ne répond pas (délai dépassé).".into(),
         )),
     }
 }
@@ -1198,6 +1198,30 @@ pub fn check_mesh_args(args: &mut Value) -> Result<String, AppError> {
     Ok(quoi)
 }
 
+/// Classes qu'un agent peut créer dans la place Roblox, comme `CLASSES_POSABLES` du relais (`link/src/studio.rs`).
+pub const CLASSES_ROBLOX: &[&str] = &[
+    "Part",
+    "WedgePart",
+    "CornerWedgePart",
+    "TrussPart",
+    "SpawnLocation",
+    "Seat",
+    "VehicleSeat",
+    "Model",
+    "Folder",
+    "PointLight",
+    "SpotLight",
+    "SurfaceLight",
+    "Attachment",
+    "ParticleEmitter",
+    "Fire",
+    "Smoke",
+    "Sparkles",
+    "Sound",
+    "Decal",
+    "Texture",
+];
+
 /// Palette de blockout de POP (#667) : rôle, couleur sRGB. La compétence `blockout` explique chaque rôle.
 pub const BLOCKOUT_PALETTE: &[(&str, &str)] = &[
     ("sol", "#70767F"),
@@ -1418,41 +1442,53 @@ async fn prepare(
             ))
         }
         "actor_spawn" => {
-            // Poser un appareil (#81) : depuis un asset du Content Browser, ou sur le modèle d'un acteur du niveau.
-            let asset = args["asset"].as_str().unwrap_or("").trim().to_string();
+            // Créer une instance dans la place Roblox (étape 2) : une classe permise (Part, Model, Folder…), ou la copie
+            // d'une instance de la place (`like`). Annulable : l'annulation la supprime (validation humaine pour une IA).
+            let class = args["class"].as_str().unwrap_or("").trim().to_string();
             let like = args["like"].as_str().unwrap_or("").trim().to_string();
             let modele = if like.is_empty() {
-                if !asset.starts_with('/') || asset.len() > 400 {
-                    return Err(bad("Indiquez l’asset de l’appareil (chemin du Content Browser, ex. /Game/…) ou un appareil modèle du niveau."));
+                if !CLASSES_ROBLOX.contains(&class.as_str()) {
+                    return Err(bad(format!(
+                        "Classe non posable : « {class} ». Classes permises : {}.",
+                        CLASSES_ROBLOX.join(", ")
+                    )));
                 }
-                asset.rsplit('/').next().unwrap_or(&asset).to_string()
+                class.clone()
             } else {
                 let a = by_id(&like)
-                    .ok_or_else(|| bad(format!("Appareil modèle introuvable : {like}")))?;
+                    .ok_or_else(|| bad(format!("Instance modèle introuvable : {like}")))?;
                 a["name"].as_str().unwrap_or(&like).to_string()
             };
             let nom = args["name"].as_str().unwrap_or("").trim().to_string();
-            check_len("Nom", &nom, 0, 120)?;
+            check_len("Nom", &nom, 0, 100)?;
             if let Some(f) = args["folder"].as_str().filter(|f| !f.is_empty()) {
-                check_len("Dossier", f, 1, 200)?;
-                check_lock(f)?;
+                check_len("Parent", f, 1, 300)?;
             }
-            for (k, n) in [("location", 3), ("rotation", 3)] {
+            for k in ["location", "rotation", "size"] {
                 if !args[k].is_null()
                     && !args[k]
                         .as_array()
-                        .map(|v| v.len() == n && v.iter().all(|x| x.is_number()))
+                        .map(|v| v.len() == 3 && v.iter().all(|x| x.is_number()))
                         .unwrap_or(false)
                 {
                     return Err(bad(format!("{k} : trois nombres attendus.")));
                 }
+            }
+            if let Some(c) = args["color"].as_str() {
+                args["color"] = json!(blockout_color(c)?.1);
+            }
+            if !args["anchored"].is_null() && !args["anchored"].is_boolean() {
+                return Err(bad("anchored : oui ou non."));
+            }
+            if !args["props"].is_null() && !args["props"].is_object() {
+                return Err(bad("props : un objet { propriété: valeur }."));
             }
             let quoi = if nom.is_empty() {
                 modele
             } else {
                 format!("{nom} ({modele})")
             };
-            Ok((format!("Pose : {quoi}"), Value::Null, None))
+            Ok((format!("Création : {quoi}"), Value::Null, None))
         }
 
         "actor_blockout" => {
@@ -2015,7 +2051,7 @@ async fn prepare(
             {
                 return Err(bad("Acteurs à sélectionner manquants."));
             }
-            Ok(("Sélection dans UEFN".into(), Value::Null, None))
+            Ok(("Sélection dans Roblox Studio".into(), Value::Null, None))
         }
         _ => Err(bad("Action inconnue.")),
     }
@@ -2041,7 +2077,7 @@ pub async fn exec(
         && !ready(st, mid, uid, action)
     {
         return Err(AppError::Conflict(
-            "UEFN n’est pas connecté sur votre PC : ouvrez POP Roblox et le projet dans UEFN avec son serveur MCP, puis réessayez. POP n’envoie jamais vos actions sur le PC d’un autre membre.".into(),
+            "Roblox Studio n’est pas connecté sur votre PC : ouvrez la place dans Roblox Studio avec « Activer Studio comme serveur MCP », puis réessayez. POP n’envoie jamais vos actions sur le PC d’un autre membre.".into(),
         ));
     }
     let aid: Option<i64> = if journal {
@@ -2056,13 +2092,13 @@ pub async fn exec(
     if !ready(st, mid, uid, action) {
         if !journal {
             return Err(AppError::Conflict(
-                "UEFN n’est pas connecté sur votre PC : lecture seule sur le dernier état connu."
+                "Roblox Studio n’est pas connecté sur votre PC : lecture seule sur le dernier état connu."
                     .into(),
             ));
         }
         notify(st, mid, json!({ "t": "uefn", "what": "journal" }));
         return Ok(
-            json!({ "queued": true, "action_id": aid, "message": "UEFN n’est pas disponible sur votre PC : modification mise en attente, elle partira quand votre POP Roblox et UEFN seront ouverts (jamais sur le PC d’un autre membre)." }),
+            json!({ "queued": true, "action_id": aid, "message": "Roblox Studio n’est pas disponible sur votre PC : modification mise en attente, elle partira quand POP Roblox et la place seront ouverts dans Studio (jamais sur le PC d’un autre membre)." }),
         );
     }
     let mut r = run_action(st, mid, uid, aid, action, &args).await;
