@@ -3556,7 +3556,7 @@ mod tests_compte {
         let (err, msg) = mcp_call(&m.st, &t, "create_task", json!({ "title": "Interdit" })).await;
         assert!(
             err && msg.contains("lecture seule")
-                && msg.contains("Forge → Agents")
+                && msg.contains("→ Agents")
                 && msg.contains("Forge → Équipe")
                 && msg.contains("« IA »"),
             "{msg}"
