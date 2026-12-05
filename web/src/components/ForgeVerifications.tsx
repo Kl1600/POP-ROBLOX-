@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
-import { CircleCheck, CircleAlert, OctagonX, RefreshCw, Crosshair, ExternalLink, Circle } from '../icons'
+import { useEffect } from 'react'
+import { CircleCheck, OctagonX, ExternalLink, Circle } from '../icons'
 import { ago, api } from '../api'
 import { useApp, useLoad } from '../state'
-import { tr, tx } from '../i18n/t'
+import { tr } from '../i18n/t'
 
 // Écran Vérifications de Forge (#97) : problèmes du niveau (#96), checklist de publication complétée par les
 // contrôles automatiques, et « feu vert de publication ». La publication reste sur le Creator Portal d'Epic.
@@ -11,29 +11,15 @@ const PORTAIL = 'https://create.fortnite.com/'
 // Dans Lancer et suivre → Vérification (#884) : la liste de modération est affichée à part (sansListe), sans doublon ici.
 export function ForgeVerifications({ mapId, ouvrir, sansListe }: { mapId: number; ouvrir: (url: string) => void; sansListe?: boolean }) {
   const app = useApp()
-  const { data: rap, reload: relireRap } = useLoad<any>(`/api/maps/${mapId}/level-checks`, [mapId])
   const { data: build, reload: relireBuild } = useLoad<any>(`/api/maps/${mapId}/build`, [mapId])
   const { data: liste, reload: relireListe } = useLoad<any[]>(`/api/maps/${mapId}/checks`, [mapId])
-  const [occupe, setOccupe] = useState<string | null>(null)
-  const tout = () => { relireRap(); relireBuild(); relireListe() }
+  const tout = () => { relireBuild(); relireListe() }
   useEffect(() => app.subscribe(m => { if (m?.t === 'uefn' || m?.t === 'verse' || (m?.t === 'refresh' && m?.what === 'launch')) tout() }), [mapId])
 
-  const relancer = async () => {
-    setOccupe('relancer')
-    // Relit les acteurs dans UEFN (s'il est relié) puis refait les vérifications sur cet état.
-    try { await api.post(`/api/maps/${mapId}/uefn/action`, { action: 'refresh_actors', args: {} }) } catch { /* UEFN absent : dernier état connu */ }
-    tout(); setOccupe(null)
-  }
-  const voir = async (id: string) => {
-    setOccupe(id)
-    try { await api.post(`/api/maps/${mapId}/uefn/action`, { action: 'actor_select', args: { ids: [id] } }); app.toast(tr("Acteur sélectionné dans UEFN")) }
-    catch (e: any) { app.toast(e.message, true) }
-    setOccupe(null)
-  }
   const cocher = async (key: string, ok: boolean) => {
     try { await api.put(`/api/maps/${mapId}/checks/${key}`, { status: ok ? 'ok' : 'todo' }); relireListe() } catch (e: any) { app.toast(e.message, true) }
   }
-  if (!rap || !build || !liste) return null
+  if (!build || !liste) return null
 
   const diags: any[] = Array.isArray(build.compile?.diagnostics) ? build.compile.diagnostics : []
   // Erreurs de la dernière compilation terminée ; null : aucune compilation terminée connue.
@@ -43,8 +29,6 @@ export function ForgeVerifications({ mapId, ouvrir, sansListe }: { mapId: number
   const auto: [string, boolean, string][] = [
     [tr("Compilation sans erreur"), compile === 0,
       compile === null ? tr("Aucune compilation connue : demandez à votre IA de compiler.") : compile > 0 ? tr("{0} erreur(s) à la dernière compilation.", [compile]) : tr("Dernière compilation propre.")],
-    [tr("Aucun problème bloquant"), rap.bloquants === 0,
-      rap.bloquants > 0 ? tr("{0} problème(s) bloquant(s) ci-dessous.", [rap.bloquants]) : tr("Aucun problème bloquant dans le niveau.")],
   ]
   const manquants = [...auto.filter(a => !a[1]).map(a => a[0]), ...liste.filter(c => c.status !== 'ok').map(c => c.title)]
   const vert = manquants.length === 0
@@ -58,28 +42,6 @@ export function ForgeVerifications({ mapId, ouvrir, sansListe }: { mapId: number
       </div>
       <button className={'btn' + (vert ? ' pri' : '')} onClick={() => ouvrir(PORTAIL)}>{tr("Creator Portal")}<ExternalLink size={14} /></button>
     </div>
-
-    <section className="stack" style={{ gap: 10 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <h3 style={{ margin: 0, fontWeight: 500, fontSize: 16 }}>{tr("Problèmes du niveau")}</h3>
-        <small className="muted">{rap.etat_du ? tr("état du niveau : {0}", [ago(rap.etat_du)]) : tr("niveau jamais lu")}</small>
-        <div style={{ flex: 1 }} />
-        <button className="btn" onClick={relancer} disabled={occupe === 'relancer'}><RefreshCw size={16} strokeWidth={1.5} className={occupe === 'relancer' ? 'spin' : ''} />{tr("Relancer les vérifications")}</button>
-      </div>
-      {rap.problemes.length === 0 && <div className="card muted" style={{ padding: 18 }}>{tr("Aucun problème trouvé sur {0} acteur(s) et {1} fichier(s) Verse.", [rap.acteurs, rap.fichiers_verse])}</div>}
-      {rap.problemes.map((p: any, i: number) => {
-        const bloq = p.gravite === 'bloquant'
-        return <div key={i} className="card" style={{ padding: '12px 16px', display: 'flex', gap: 12, alignItems: 'center' }}>
-          {bloq ? <OctagonX size={18} className="verif-bloq" aria-hidden="true" /> : <CircleAlert size={18} className="muted" aria-hidden="true" />}
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <span className={'badge' + (bloq ? ' verif-bloq' : '')}>{bloq ? tr("Bloquant") : tr("À vérifier")}</span>
-            <div style={{ marginTop: 4 }}>{tx(p.message)}</div>
-          </div>
-          {p.acteur && <button className="btn" disabled={occupe === p.acteur} onClick={() => voir(p.acteur)} title={tr("Sélectionne l'acteur dans UEFN")}><Crosshair size={16} strokeWidth={1.5} />{tr("Voir dans l'Organiseur")}</button>}
-        </div>
-      })}
-      <small className="muted">{tr("Les liens d'événements des appareils classiques ne sont pas lisibles par UEFN et ne sont pas vérifiés.")}</small>
-    </section>
 
     <section className="stack" style={{ gap: 10 }}>
       <h3 style={{ margin: 0, fontWeight: 500, fontSize: 16 }}>{tr("Checklist de publication")}</h3>

@@ -5,9 +5,6 @@
 /// Outils de tous les rôles : choisir sa map, lire, et suivre les tâches.
 const COMMUNS: &[&str] = &[
     "list_maps",
-    "get_thumbnail_kit",
-    "compose_thumbnail",
-    "submit_thumbnail",
     "read_other_map",
     "use_map",
     "ask_user",
@@ -15,11 +12,8 @@ const COMMUNS: &[&str] = &[
     "get_feasibility",
     "uefn_status",
     "read_journal",
-    "check_level",
     "list_actors",
     "get_actor",
-    "list_verse_files",
-    "read_verse_file",
     "session_output",
     "list_tasks",
     "get_task",
@@ -35,14 +29,10 @@ const COMMUNS: &[&str] = &[
     "get_plan",
     "get_style_brief",
     "render_plan",
-    "audit_level",
     "list_pages",
     "read_page",
     "list_milestones",
     "list_scenarios",
-    "list_device_configs",
-    "search_devices",
-    "device_graph",
     "read_messages",
     "send_message",
     "forge_help",
@@ -71,12 +61,7 @@ const CONCEPTION: &[&str] = &[
     "set_style_brief",
 ];
 
-const SESSION: &[&str] = &[
-    "compile_verse",
-    "start_session",
-    "stop_session",
-    "push_to_session",
-];
+const SESSION: &[&str] = &["start_session", "stop_session"];
 
 pub struct Role {
     pub id: &'static str,
@@ -97,7 +82,7 @@ pub const ROLES: &[Role] = &[
         id: "codeur_verse",
         nom: "Codeur Verse",
         consignes: "Vous êtes le Codeur Verse. Vous écrivez et corrigez le Verse de la map (write_verse_file), puis vous compilez (compile_verse) jusqu'à zéro erreur avant de dire qu'une tâche est finie. Lisez la compétence « verse » et la bibliothèque du studio avant d'écrire du neuf. Commentez le code en français, avec des noms lisibles. Ne touchez pas au placement des acteurs : c'est le rôle du Level designer.",
-        outils: &[TACHES, SESSION, &["write_verse_file", "create_widget", "undo_action"]],
+        outils: &[TACHES, SESSION, &["undo_action"]],
     },
     Role {
         id: "level_designer",
@@ -111,25 +96,6 @@ pub const ROLES: &[Role] = &[
                 "duplicate_actors",
                 "delete_actors",
                 "place_instance",
-                "place_device",
-                "scatter_props",
-                "search_assets",
-                "list_kits",
-                "dress_zone",
-                "paint_terrain",
-                "build_modular",
-                "catalog_scan",
-                "catalog_validate",
-                "capture_island",
-                "place_mesh",
-                "save_device_config",
-                "apply_device_config",
-                "place_configured_device",
-                "blockout",
-                "blockout_from_plan",
-                "set_island_settings",
-                "get_island_settings",
-                "import_asset",
                 "save_level",
                 "undo_action",
             ],
@@ -142,7 +108,7 @@ pub const ROLES: &[Role] = &[
         outils: &[
             TACHES,
             SESSION,
-            &["create_widget", "write_verse_file", "import_asset", "undo_action"],
+            &["undo_action"],
         ],
     },
     Role {
@@ -198,30 +164,21 @@ mod tests {
         );
         // Le Relecteur ne modifie rien.
         for t in [
-            "write_verse_file",
             "update_actors",
             "delete_actors",
             "set_task_status",
             "create_task",
-            "compile_verse",
             "undo_action",
         ] {
             assert!(!allows(Some("relecteur"), t), "{t}");
         }
+        assert!(allows(Some("relecteur"), "comment_task"));
         assert!(
-            allows(Some("relecteur"), "read_verse_file")
-                && allows(Some("relecteur"), "comment_task")
+            allows(Some("level_designer"), "place_instance")
+                && !allows(Some("codeur_verse"), "place_instance")
         );
         assert!(
-            allows(Some("codeur_verse"), "write_verse_file")
-                && !allows(Some("codeur_verse"), "place_device")
-        );
-        assert!(
-            allows(Some("level_designer"), "place_device")
-                && !allows(Some("level_designer"), "write_verse_file")
-        );
-        assert!(
-            !allows(Some("orchestrateur"), "write_verse_file")
+            !allows(Some("orchestrateur"), "update_actors")
                 && allows(Some("orchestrateur"), "create_task")
         );
         // Chaque outil nommé dans un rôle existe dans le serveur MCP.
