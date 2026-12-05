@@ -7,7 +7,7 @@ import { Selecteur } from './Selecteur'
 import { CarteQuestion, EVT_VOIR_QUESTION, QuestionRepondue, montrerQuestion, prendreQuestionAttendue, useQuestionsIA } from './QuestionsIA'
 import { oublierBrouillon } from './Retour'
 import { iaActive, nomAgent } from './StudioScene'
-import { ExternalLink, Loader2, LogOut, Pencil, Plus, X } from '../icons'
+import { ExternalLink, Loader2, LogOut, Pencil, Plus, Square, X } from '../icons'
 import { TexteRiche } from './TexteRiche'
 import { ConnectAiButton, useAccountAI } from './ConnectAI'
 import { ClientLogo, clientName } from './AiTokens'
@@ -782,6 +782,26 @@ function etatConversation(lignes: string[]) {
   return { texte, iTexte, activite: outil && iOutil > moi && iOutil >= iTexte ? phraseOutil(outil) : '' }
 }
 
+/** Messages modifiés : la ligne `remplace` (Forge) efface du fil le message modifié et tout ce qui l'a suivi. Rend les
+ * lignes cachées et, pour chaque message de l'humain encore visible, son rang depuis la fin (0 = le dernier). */
+export function messagesVisibles(lignes: string[]): { cache: Set<number>; depuisFin: Map<number, number> } {
+  const cache = new Set<number>()
+  let moi: number[] = []
+  lignes.forEach((l, i) => {
+    if (l.includes('"type":"moi"')) moi.push(i)
+    else if (l.includes('"type":"remplace"')) {
+      let k = 0
+      try { k = Number(JSON.parse(l).depuis_fin) || 0 } catch { /* ligne brute */ }
+      if (k < moi.length) {
+        const debut = moi[moi.length - 1 - k]
+        for (let j = debut; j < i; j++) cache.add(j)
+        moi = moi.slice(0, moi.length - 1 - k)
+      }
+    }
+  })
+  return { cache, depuisFin: new Map(moi.map((i, p) => [i, moi.length - 1 - p])) }
+}
+
 /** L'agent travaille (#755) : une bulle « en train d'écrire » (trois points, #888) et ce qu'il fait. */
 const AuTravail = ({ texte }: { texte: string }) => <div className="bulle-travail" role="status"><span className="bulle-points" aria-hidden="true"><i /><i /><i /></span><span>{texte}</span></div>
 
@@ -849,6 +869,8 @@ function ligneDirecte(l: string, i: number, rep: Map<string, string>, repondre?:
         <span className="term-doux">{v.images === 1 ? tr("1 image jointe") : tr("{0} images jointes", [v.images])}</span></div>}</div>
     case 'erreur': return <div key={i} className="term-l term-ko">{v.text}</div>
     case 'fin': return <div key={i} className="term-l term-doux"><span className="term-etoile">✻</span> {tr("{0} s’est arrêté.", [nom])}</div>
+    case 'interrompu': return <div key={i} className="term-l term-doux"><span className="term-etoile">■</span> {tr("Interrompu.")}</div>
+    case 'remplace': return null
     case 'system': return v.subtype === 'init' ? <div key={i} className="term-l term-doux"><span className="term-etoile">✻</span> {tr("{0} prêt", [nom])}{v.model ? ` · ${v.model}` : ''}{v.permissionMode === 'auto' ? ' · ' + tr("mode auto") : ''}</div> : null
     // Mode d'autorisation changé, ou mode auto refusé par Claude Code (#663).
     case 'mode': return v.refus
@@ -950,6 +972,8 @@ export function TerminalDirect({ a, invoke, onEnvoi, onMode, onConso, conversati
   const [texte, setTexte] = useState('')
   const [images, setImages] = useState<ImageJointe[]>([])
   const [survol, setSurvol] = useState(false)
+  // Message en cours de modification : son rang depuis la fin (0 = le dernier).
+  const [edition, setEdition] = useState<number | null>(null)
   const pos = useRef(0)
   const corps = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -978,7 +1002,7 @@ export function TerminalDirect({ a, invoke, onEnvoi, onMode, onConso, conversati
           // Une consigne envoyée par « Prendre » (#570) arrive comme un message de l'humain : Claude réfléchit.
           for (const x of lues) {
             if (x.includes('"type":"moi"')) setAttend(true)
-            else if (x.includes('"type":"result"') || x.includes('"type":"fin"')) setAttend(false)
+            else if (x.includes('"type":"result"') || x.includes('"type":"fin"') || x.includes('"type":"interrompu"')) setAttend(false)
           }
         }
       } catch { /* Forge occupé : on relit au prochain tour */ }
@@ -1009,8 +1033,19 @@ export function TerminalDirect({ a, invoke, onEnvoi, onMode, onConso, conversati
   }, [attend, demandes.map(d => d.id).join(','), vivant, activite, clePhrase])
   const repondreRef = useRef<(id: string, decision: string) => void>(() => {})
   const peutRepondre = app.canEdit
-  const rendu = useMemo(() => lignes.map((l, i) => ligneDirecte(l, i, rep, peutRepondre ? (id, d) => repondreRef.current(id, d) : undefined, nom, conversation)),
-    [lignes, rep, peutRepondre, nom, conversation])
+  const visibles = useMemo(() => messagesVisibles(lignes), [lignes])
+  // Avec Codex, Cursor et Gemini, seul le dernier message se modifie (leur conversation ne se rembobine pas).
+  const rembobine = nom === 'Claude'
+  const modifierRef = useRef<(k: number, texte: string) => void>(() => {})
+  const rendu = useMemo(() => lignes.map((l, i) => {
+    if (visibles.cache.has(i)) return null
+    const n = ligneDirecte(l, i, rep, peutRepondre ? (id, d) => repondreRef.current(id, d) : undefined, nom, conversation)
+    const k = visibles.depuisFin.get(i)
+    if (k === undefined || !peutRepondre || (!rembobine && k > 0)) return n
+    let t = ''
+    try { t = String(JSON.parse(l).text ?? '') } catch { /* ligne brute */ }
+    return <div key={i} className="term-moi-zone">{n}<button type="button" className="term-bouton term-modifier" title={tr("Modifier ce message")} aria-label={tr("Modifier ce message")} onClick={() => modifierRef.current(k, t)}><Pencil size={12} /></button></div>
+  }), [lignes, visibles, rep, peutRepondre, nom, conversation, rembobine])
   const relancer = async () => { try { await invoke('direct_relancer', { agent: a.id }); setVivant(true) } catch (er: any) { app.toast(String(er?.message ?? er), true) } }
   const repondre = async (id: string, decision: string) => {
     try { await invoke('direct_autoriser', { agent: a.id, id, decision }) }
@@ -1030,10 +1065,20 @@ export function TerminalDirect({ a, invoke, onEnvoi, onMode, onConso, conversati
     }
     return true
   }
+  modifierRef.current = (k, t) => { setEdition(k); setTexte(t); setImages([]); requestAnimationFrame(() => (document.querySelector(`#direct-saisie-${a.id}`) as HTMLInputElement | null)?.focus()) }
+  const interrompre = async () => {
+    try { await invoke('direct_interrompre', { agent: a.id }); setAttend(false) }
+    catch (er: any) { app.toast(/not allowed|not found|unknown/i.test(String(er?.message ?? er)) ? tr("Mettez POP Roblox à jour pour interrompre un agent.") : String(er?.message ?? er), true) }
+  }
   const envoyer = async (e: React.FormEvent) => {
     e.preventDefault()
     const t = texte.trim()
     if (!t && !images.length) return
+    if (edition !== null) {
+      try { await invoke('direct_modifier', { agent: a.id, depuisFin: edition, texte: t }); onEnvoi?.(t); setTexte(''); setEdition(null); setAttend(true) }
+      catch (er: any) { app.toast(String(er?.message ?? er), true) }
+      return
+    }
     try {
       await invoke('direct_ecrire', images.length
         ? { agent: a.id, texte: t, images: images.map(({ media_type, data }) => ({ media_type, data })), vignettes: images.map(i => i.vignette) }
@@ -1070,11 +1115,17 @@ export function TerminalDirect({ a, invoke, onEnvoi, onMode, onConso, conversati
         <button type="button" className="term-bouton" aria-label={tr("Retirer l’image {0}", [j + 1])} onClick={() => setImages(l => l.filter((_, k) => k !== j))}><X size={12} /></button>
       </span>)}
     </div>}
+    {edition !== null && <div className="term-edition" role="status">
+      <Pencil size={12} aria-hidden="true" /> {rembobine ? tr("Modification du message : {0} reprend juste avant, sans voir l’ancienne version.", [nom]) : tr("Modification du dernier message : {0} reçoit la correction.", [nom])}
+      <button type="button" className="linkbtn" onClick={() => { setEdition(null); setTexte('') }}>{tr("Annuler")}</button>
+    </div>}
     <form className="term-invite" onSubmit={envoyer}>
       {!conversation && <span aria-hidden="true">›</span>}
-      <input value={texte} maxLength={8000} onChange={e => setTexte(e.target.value)}
+      <input id={`direct-saisie-${a.id}`} value={texte} maxLength={8000} onChange={e => setTexte(e.target.value)}
+        onKeyDown={e => { if (e.key === 'Escape') { if (edition !== null) { e.preventDefault(); setEdition(null); setTexte('') } else if (attend && actif) { e.preventDefault(); interrompre() } } }}
         onPaste={e => { const f = [...e.clipboardData.files]; if (imagesOk && f.some(x => x.type.startsWith('image/'))) { e.preventDefault(); joindre(f) } }}
         placeholder={vivant ? (imagesOk ? tr("Écrire à {0}… (Ctrl+V pour coller une capture)", [a.name]) : tr("Écrire à {0}…", [a.name])) : tr("{0} s’est arrêté : rouvrez-le avec « + Agent ».", [nom])} aria-label={tr("Message à {0}", [a.name])} disabled={!actif} />
+      {attend && actif && <button type="button" className="term-bouton term-stop" title={tr("Interrompre (Échap)")} aria-label={tr("Interrompre {0}", [a.name])} onClick={interrompre}><Square size={12} /></button>}
     </form>
   </div>
 }
