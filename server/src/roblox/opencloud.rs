@@ -109,6 +109,112 @@ pub enum Corps {
         type_contenu: &'static str,
         donnees: bytes::Bytes,
     },
+    /// Formulaire `multipart/form-data` (Assets API : `request` en JSON et `fileContent`). Les parties texte vont
+    /// dans le journal, les fichiers seulement par leur nom et leur taille.
+    Multipart(Vec<Partie>),
+}
+
+/// Une partie d'un formulaire `multipart/form-data`.
+#[derive(Clone, Debug)]
+pub struct Partie {
+    /// Nom du champ (ex. `request`, `fileContent`).
+    pub nom: &'static str,
+    /// Nom du fichier (`None` pour un champ texte).
+    pub fichier: Option<String>,
+    /// Type du contenu (ex. `model/fbx`, `image/png`) ; `None` pour un champ texte.
+    pub type_contenu: Option<&'static str>,
+    pub donnees: bytes::Bytes,
+}
+
+impl Partie {
+    /// Champ texte.
+    pub fn texte(nom: &'static str, valeur: impl Into<String>) -> Self {
+        Self {
+            nom,
+            fichier: None,
+            type_contenu: None,
+            donnees: bytes::Bytes::from(valeur.into()),
+        }
+    }
+
+    /// Fichier.
+    pub fn fichier(
+        nom: &'static str,
+        fichier: &str,
+        type_contenu: &'static str,
+        donnees: impl Into<bytes::Bytes>,
+    ) -> Self {
+        Self {
+            nom,
+            fichier: Some(fichier.to_string()),
+            type_contenu: Some(type_contenu),
+            donnees: donnees.into(),
+        }
+    }
+}
+
+/// Nom de fichier sûr dans un en-tête `Content-Disposition` (ni guillemet, ni retour à la ligne).
+fn nom_en_tete(n: &str) -> String {
+    n.chars()
+        .map(|c| {
+            if c == '"' || c == '\\' || c.is_control() {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect()
+}
+
+/// Encode un formulaire `multipart/form-data` (RFC 7578) ; rend `(type du contenu avec la frontière, corps)`.
+/// Fait à la main pour pouvoir renvoyer le même corps après un 429 (un `reqwest::multipart::Form` ne se copie pas).
+pub fn encoder_multipart(parties: &[Partie]) -> (String, bytes::Bytes) {
+    let frontiere = format!("----POPRoblox{:032x}", rand::random::<u128>());
+    let mut b: Vec<u8> = Vec::new();
+    for p in parties {
+        b.extend_from_slice(format!("--{frontiere}\r\n").as_bytes());
+        match &p.fichier {
+            Some(f) => b.extend_from_slice(
+                format!(
+                    "Content-Disposition: form-data; name=\"{}\"; filename=\"{}\"\r\n",
+                    p.nom,
+                    nom_en_tete(f)
+                )
+                .as_bytes(),
+            ),
+            None => b.extend_from_slice(
+                format!("Content-Disposition: form-data; name=\"{}\"\r\n", p.nom).as_bytes(),
+            ),
+        }
+        if let Some(t) = p.type_contenu {
+            b.extend_from_slice(format!("Content-Type: {t}\r\n").as_bytes());
+        }
+        b.extend_from_slice(b"\r\n");
+        b.extend_from_slice(&p.donnees);
+        b.extend_from_slice(b"\r\n");
+    }
+    b.extend_from_slice(format!("--{frontiere}--\r\n").as_bytes());
+    (
+        format!("multipart/form-data; boundary={frontiere}"),
+        bytes::Bytes::from(b),
+    )
+}
+
+/// Résumé d'un formulaire pour le journal : champs texte en clair, fichiers par leur nom, taille et type.
+fn multipart_pour_journal(parties: &[Partie]) -> String {
+    parties
+        .iter()
+        .map(|p| match &p.fichier {
+            Some(f) => format!(
+                "{} = fichier {f} ({} octets, {})",
+                p.nom,
+                p.donnees.len(),
+                p.type_contenu.unwrap_or("?")
+            ),
+            None => format!("{} = {}", p.nom, String::from_utf8_lossy(&p.donnees)),
+        })
+        .collect::<Vec<_>>()
+        .join(" ; ")
 }
 
 /// Appel inverse gardé dans le journal.
@@ -262,6 +368,10 @@ impl OpenCloud {
                 } => rb
                     .header("content-type", *type_contenu)
                     .body(donnees.clone()),
+                Corps::Multipart(parties) => {
+                    let (type_contenu, donnees) = encoder_multipart(parties);
+                    rb.header("content-type", type_contenu).body(donnees)
+                }
             };
             let res = rb
                 .send()
@@ -350,6 +460,9 @@ impl OpenCloud {
                     type_contenu,
                     donnees,
                 } => Some(format!("({} octets, {type_contenu})", donnees.len())),
+                Corps::Multipart(parties) => {
+                    Some(pour_journal(&multipart_pour_journal(parties), &self.cle))
+                }
             }
         };
         let (inverse, compense) = match &m.annulation {

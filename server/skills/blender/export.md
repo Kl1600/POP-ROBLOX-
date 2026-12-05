@@ -1,48 +1,52 @@
-# Exporter vers UEFN
+# Exporter vers Roblox
 
-> Adapté de EL4CTEO/blender-skills (MIT), compétence `blender-export-pipelines` et sa fiche Unreal ; licence :
-> `LICENSE-blender-skills.md` (© 2026 EL4CTEO). Seule la cible UEFN est gardée (Roblox, Unity, Godot, web et USD
-> retirés).
+> Adapté de EL4CTEO/blender-skills (MIT), compétence `blender-export-pipelines` ; licence :
+> `LICENSE-blender-skills.md` (© 2026 EL4CTEO). Seule la cible Roblox est gardée.
 
 ## Qui exporte quoi
 
-**N'exportez pas vous-même.** Après votre script, POP exporte la scène en **FBX** (meshes seulement, unité convertie
-en cm, lissage par face) et Forge en fait aussi un glTF et l'aperçu. `blender_build` rend `local_path` (le FBX sur
-le PC de l'humain) ; `import_asset` l'importe dans UEFN **si l'humain le veut** (journalisé, annulable). Le FBX
-passe par l'import FBX d'Unreal ; un GLB passerait par Interchange, pas encore activé dans POP (`KB/UEFN.md`).
+**N'exportez pas vous-même.** Après votre script, POP exporte la scène en **FBX** pour Roblox (meshes seulement,
+triangulés, Y en haut, « Apply Scalings » = « FBX Unit Scale », textures copiées et embarquées : réglages de la doc
+de Roblox, « Export settings ») et en fait aussi un glTF et l'aperçu. Le modèle est gardé dans la galerie
+(`gallery_id`). Ensuite :
+
+1. `blender_vers_roblox` (`gallery_id`) : POP contrôle les limites, envoie les textures `T_*.png` en assets **Image**
+   et le FBX en asset **Model** (Assets API d'Open Cloud), attend le traitement et rend `asset_id` et la modération.
+2. `inserer_asset` (`asset_id`, `location` facultatif) : POP met le modèle dans la place ouverte dans Studio, ancré,
+   posé au sol, remis à la taille attendue en studs, texture de couleur posée. Journalisé et annulable.
+
+## Limites contrôlées avant l'envoi (refus avec la raison, rien ne part)
+
+| Limite | Source |
+|---|---|
+| 20 000 triangles au plus **par maillage** (chaque objet devient une MeshPart) | doc de Roblox, « General specifications » |
+| 20 Mo au plus par fichier (FBX et chaque texture) | doc de Roblox, Assets API |
+| 2048 studs au plus par côté (1 stud = 28 cm, soit 573 m) | taille maximale d'une pièce Roblox |
+| textures de 4096 px au plus de côté | doc de Roblox, « Texture specifications » |
 
 ## Liste avant l'export (ce que votre script doit laisser)
 
-1. **Échelle** : unité de scène 1,0, objets à l'échelle 1, rotation appliquée (`pop_finaliser`).
+1. **Échelle** : modélisez en **mètres réels**, unité de scène 1,0, objets à l'échelle 1, rotation appliquée
+   (`pop_finaliser`). `blender_build` rend `dimensions_studs` (1 stud = 28 cm).
 2. **Pivot** : centre de la base au sol, objet à l'origine (`pop_finaliser`). Face avant vers **-Y** dans Blender.
-3. **Modificateurs** : appliqués par `pop_finaliser` (les booléens deviennent de la vraie géométrie, les normales
-   pondérées restent si `lissage=180`).
-4. **Un seul mesh** : UEFN importe un mesh par objet ; plusieurs objets = plusieurs assets.
-5. **Collisions** dans le même FBX : `UCX_<nom du mesh>_NN` (convexe, 255 sommets au plus, sans chevauchement) ;
-   Unreal comprend aussi `UBX_` (boîte), `USP_` (sphère), `UCP_` (capsule). `pop_collision` fait des `UCX_`.
-6. **Triangles et n-gones** : pas de n-gone (les tangentes du FBX échouent en silence dessus) ; triangulez-les.
-7. **Matériaux** : Principled simples (`pop_materiau`), nommés par rôle, le moins possible ; rien de procédural.
-8. **Noms** : ASCII, uniques, sans espace ; UEFN retrouve meshes et matériaux par leur nom à chaque réimport.
+3. **Modificateurs** : appliqués par `pop_finaliser`.
+4. **Objets** : chaque objet devient une MeshPart dans un Model. Un seul objet (joint) pour un accessoire ; plusieurs
+   si une partie doit bouger à part (porte) ou si un objet dépasse 20 000 triangles.
+5. **Collisions** : pas dans le FBX. Roblox calcule la collision de chaque MeshPart (`CollisionFidelity`, réglable
+   ensuite avec `update_instances`).
+6. **Pas de n-gone** ; POP triangule à l'export.
+7. **Matériaux** : un seul par objet de préférence (une MeshPart n'a qu'une texture de couleur) ; rien de procédural.
+8. **Noms** : ASCII, uniques, sans espace : ce sont les noms des MeshPart dans Studio.
 9. **Rien de caché ni d'inutile** : un objet caché est exporté quand même.
 
-## Ce qu'Unreal attend (rappel de la fiche Unreal)
+## Vérifier
 
-- Unité dans l'en-tête du FBX : Unreal convertit en cm **sans** échelle 100 sur l'objet.
-- Lissage « Face » : pas d'avertissement « no smoothing groups ».
-- LOD : `<Mesh>_LOD0..N` dans un FBX avec « Import Mesh LODs » ; POP n'exporte que le LOD0 (`blender:optimisation`).
-- UV de lightmap : Unreal peut la générer ; n'en livrez une que si on la demande.
-- Sockets : vides nommés `SOCKET_<Nom>` ; POP n'exporte que les meshes, donc pas de socket pour l'instant.
-- Nanite : réservé aux meshes statiques opaques ; pas un objectif pour les assets de POP (budgets d'Epic).
-- Textures (plus tard) : couleur de base sRGB, normales **DirectX**, ORM sans sRGB, noms `T_<Asset>_BC/_N/_ORM`.
-
-## Vérifier après l'export
-
-- `blender_build` relit le résultat : `dimensions_cm`, `min_cm` (z min = 0), `triangles`, `collisions`,
-  `materiaux`, `avertissements`. Le banc de POP relit aussi le glTF dans un Blender neuf (mêmes dimensions).
-- Dans UEFN (humain) : taille à côté d'un joueur, normales et lissage, collisions (on bute dessus, on passe par la
-  porte).
+- Avant l'envoi : `blender_build` rend `dimensions_cm`, `dimensions_studs`, `min_cm` (z min = 0), `triangles`,
+  `materiaux`, `avertissements` et la planche de 4 vues.
+- Après `inserer_asset` : `taille_studs` (taille dans Studio) et `echelle` (correction appliquée si Roblox l'avait
+  importé à une autre taille). Regardez-le dans la place (capture de Studio si l'humain le demande).
+- Modération : un asset « en cours d'examen » peut ne pas encore s'insérer (non vérifié : réessayez plus tard) ; « refusé » ne s'insère pas.
 
 ## Hors périmètre pour l'instant
 
-Squelettes, animations, morph targets, vêtements, cheveux : POP ne fait que des **meshes statiques**. Une animation
-peut devenir une texture d'animation de sommets (VAT, `KB/UEFN.md` #326), pas par `blender_build`.
+Squelettes, animations, vêtements, accessoires d'avatar : POP ne fait que des **meshes statiques**.

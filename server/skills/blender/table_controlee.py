@@ -31,7 +31,7 @@ def pop_uv_coutures(o, angle=60, marge_px=8, resolution=1024):
 
 
 def pop_densite_texels(o, resolution=1024):
-    """Densité moyenne en pixels par mètre pour une texture de `resolution` px (UEFN : 512 px/m en vue à la 3e
+    """Densité moyenne en pixels par mètre pour une texture de `resolution` px (repère : 512 px/m en vue à la 3e
     personne ; textures en puissance de 2, 2K au plus)."""
     me = o.data
     me.calc_loop_triangles()
@@ -47,7 +47,7 @@ def pop_densite_texels(o, resolution=1024):
 
 def pop_controle(o, eps=0.001, contact=0.002, dos_a_dos=True):
     """Contrôle d'un objet fini : lève une erreur avec la liste des défauts (le message revient à l'IA).
-    Faces superposées (scintillent dans UEFN), faces dos à dos (triangles cachés ; dos_a_dos=False pour l'ignorer),
+    Faces superposées (scintillent dans Roblox), faces dos à dos (triangles cachés ; dos_a_dos=False pour l'ignorer),
     pièces qui ne touchent rien, pièces fermées retournées, arêtes à plus de 2 faces, faces dégénérées, n-gones."""
     bm = bmesh.new()
     bm.from_object(o, bpy.context.evaluated_depsgraph_get())
@@ -145,4 +145,3 @@ densite = pop_densite_texels(table, 1024)
 if not 100 <= densite <= 2048:
     raise ValueError("Densité de texels de %d px/m : hors plage" % densite)
 pop_controle(table)
-pop_collision(table)

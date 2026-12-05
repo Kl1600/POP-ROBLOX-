@@ -16,6 +16,7 @@ mod apprendre;
 mod assets;
 mod auth;
 mod blender_biblio;
+mod blender_roblox;
 mod boards;
 mod brief;
 mod catalog;
@@ -435,6 +436,14 @@ fn api() -> Router<AppState> {
         .route(
             "/api/maps/{mid}/studio3d/{id}/refuser",
             post(studio3d::refuser),
+        )
+        .route(
+            "/api/maps/{mid}/blender/roblox/{gid}",
+            get(blender_roblox::etat).post(blender_roblox::envoyer_route),
+        )
+        .route(
+            "/api/maps/{mid}/blender/roblox/{gid}/inserer",
+            post(blender_roblox::inserer_route),
         )
         .route("/api/maps/{mid}/guide", get(guide::guide))
         .route("/api/maps/{mid}/guide/ask", get(guide::ask))

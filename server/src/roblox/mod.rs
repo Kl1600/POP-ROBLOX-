@@ -3,6 +3,7 @@
 //! Pour les autres issues : ouvrir le client avec [`OpenCloud::ouvrir`], lire avec [`OpenCloud::lire`], modifier
 //! avec [`OpenCloud::modifier`] (toujours journalisé, avec une [`Annulation`]), suivre une opération longue avec
 //! [`OpenCloud::attendre_operation`], et trouver l'expérience d'une map avec [`lien_map`].
+pub mod assets;
 pub mod coffre;
 pub mod opencloud;
 pub mod permissions;
@@ -11,7 +12,7 @@ pub mod routes;
 #[allow(unused_imports)]
 pub use opencloud::{
     preciser_annulation, Annulation, AppelInverse, Corps, ErreurRoblox, Fait, Modification,
-    OpenCloud, BASE_ROBLOX,
+    OpenCloud, Partie, BASE_ROBLOX,
 };
 
 use crate::{error::AppError, AppState};

@@ -1,11 +1,11 @@
-# Exemple POP (#965) : dalle de sol modulaire à la grille de Fortnite (512 × 512 × 24 cm), 4 carreaux séparés par
+# Exemple POP (#965) : dalle de sol modulaire de 512 × 512 × 24 cm (environ 18 × 18 × 1 studs), 4 carreaux séparés par
 # des joints creux, avec la vérification d'un kit modulaire : emprise multiple de la grille, pivot au centre de la
 # base, aucun trou à l'intérieur de la pièce, sommets des bords sur la grille (les pièces voisines se raccordent).
 # Adapté de EL4CTEO/blender-skills (MIT) : blender-environment-kits (kit_check.py).
 # ATTENDU dimensions_cm=512x512x24 triangles_max=700
 import bpy, bmesh
 
-G, E = 5.12, 0.24  # grille de construction (m) et épaisseur d'un sol de Fortnite
+G, E = 5.12, 0.24  # grille de construction (m) et épaisseur du sol
 J = 0.02  # largeur des joints entre carreaux
 
 
@@ -58,4 +58,3 @@ for sx in (-1, 1):
         b.width, b.segments = 0.008, 1
 sol = pop_finaliser("Sol_512", lissage=None)
 pop_verifier_kit(sol, grille=G)
-pop_collision(sol)

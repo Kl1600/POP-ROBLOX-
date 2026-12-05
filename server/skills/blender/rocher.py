@@ -1,4 +1,4 @@
-# Exemple POP (#956) : rocher low poly de 120 × 100 × 80 cm (icosphère déformée, faces plates), collision boîte.
+# Exemple POP (#956) : rocher low poly de 120 × 100 × 80 cm (icosphère déformée, faces plates).
 # ATTENDU dimensions_cm=120x100x80 triangles_max=600
 import bpy, random
 from mathutils import Vector
@@ -19,4 +19,3 @@ for v in o.data.vertices:
 o.data.materials.append(pop_materiau("Roche", "#8C8C86", rugosite=0.95))
 
 rocher = pop_finaliser("Rocher", lissage=None)
-pop_collision(rocher)

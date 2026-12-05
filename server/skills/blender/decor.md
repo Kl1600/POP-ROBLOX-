@@ -4,20 +4,19 @@
 > licence : `LICENSE-blender-skills.md` (© 2026 EL4CTEO). Exemples vérifiés : `blender:sol_modulaire` (fonction
 > `pop_verifier_kit`), `blender:mur_modulaire`, `blender:amas_rochers` (fonction `pop_poisson`).
 
-## Ce qui se fait dans Blender, ce qui se fait dans UEFN
+## Ce qui se fait dans Blender, ce qui se fait dans Roblox Studio
 
 - **Dans Blender (`blender_build`)** : les **pièces** du décor, une par asset : mur, sol, escalier, rambarde, amas de
   rochers, buisson, ruine.
-- **Dans UEFN** : le terrain (paysage d'UEFN : l'humain le crée, voir la compétence `level-design`, et
+- **Dans Roblox Studio** : le terrain (Terrain de Roblox : l'humain le crée dans Studio, et
   `paint_terrain`), la disposition des pièces (`build_modular`, `place_mesh`) et la dispersion à grande échelle
-  (`scatter_props`, `dress_zone`). Ne faites pas un terrain ni une forêt entière en un seul mesh : trop lourd, et UEFN
+  (copies avec `duplicate_instances`, `place_instance`). Ne faites pas un terrain ni une forêt entière en un seul mesh : trop lourd (20 000 triangles par maillage), et Roblox
   ne pourrait plus éliminer ce qui est hors champ.
 
 ## Kits modulaires
 
-- **Les cotes d'abord**, et partout les mêmes : grille de Fortnite de **512 cm** (demi 256, quart 128). Mur
-  512 × 24 × 384 (demi-mur 192 de haut), sol 512 × 512 × 24, escalier et toit 512 × 512 × 384 ; porte de
-  128 × 256 cm.
+- **Les cotes d'abord**, et partout les mêmes : grille de **4 studs** (112 cm) ou un multiple, comme les pièces de Studio. Exemple
+  de kit : mur de 16 × 1 × 12 studs (448 × 28 × 336 cm), sol de 16 × 16 × 1 studs, porte de 4 × 8 studs (112 × 224 cm).
 - **Pivot** : centre de la base au sol (`pop_finaliser`), pour toutes les pièces du kit. L'emprise X et Y est un
   multiple de la grille ; une dimension plus fine qu'un pas (épaisseur d'un mur, moulure) peut être hors grille.
 - **Bords ouverts** seulement sur les faces extérieures de la pièce (raccords) ; un trou à l'intérieur est une
@@ -39,7 +38,7 @@
 - Variation : taille (0,8 à 1,2), rotation autour de Z, une ou deux formes de base.
 - Zones de matériau selon la pente : mousse ou neige sur les faces tournées vers le ciel (`normal.z > 0,8`), roche
   sur les pentes ; c'est la version « matériaux unis » des masques de pente du terrain.
-- Une collision par gros élément (10 `UCX_` au plus), pas sur les petits détails.
+- Collision : réglée dans Studio sur la MeshPart (`CollisionFidelity` : Box pour un petit détail, Hull ou Default pour un gros élément) ; `CanCollide` désactivé sur les détails décoratifs.
 - Geometry Nodes marche sans fenêtre, mais ses instances doivent être **réalisées** avant l'export FBX ; une boucle
   Python comme `pop_poisson` est plus simple et plus sûre.
 

@@ -5,13 +5,13 @@
 
 ## Ce qui est possible dans POP
 
-Les nœuds procéduraux de Blender (bruit, courbure, masques) **ne s'exportent pas** : pour qu'ils arrivent dans UEFN,
+Les nœuds procéduraux de Blender (bruit, courbure, masques) **ne s'exportent pas** : pour qu'ils arrivent dans Roblox,
 il faut les **cuire** dans une image (`blender:cuisson`). Toute image branchée dans un matériau (nœud Image Texture)
 part avec le modèle (#972) : `T_<nom>.png` à côté du FBX, importée dans le même dossier que le mesh. Le lien
-matériau → texture dans UEFN reste à vérifier : suivez la `consigne` rendue par l'import.
+texture de couleur est posée par `inserer_asset` sur les MeshPart (`TextureID`) ; les autres cartes (normales, rugosité) demandent une SurfaceAppearance réglée dans Studio.
 
 Sans texture, « l'histoire de la surface » se raconte aussi **par la géométrie et les matériaux unis** (plus léger,
-souvent suffisant pour Fortnite) :
+souvent suffisant pour Roblox) :
 
 - **Zones de matériau** : un matériau par zone, choisi face par face (`polygon.material_index`). Exemple : la
   mousse sur les faces tournées vers le ciel dans `blender:amas_rochers` (`f.normal.z > 0.8`). Deux ou trois
@@ -20,7 +20,7 @@ souvent suffisant pour Fortnite) :
   (`blender:hardsurface`).
 - **Décalques en géométrie** : un plan posé **2 à 5 mm au-dessus** de la surface (jamais à 0 : scintillement
   garanti), orienté selon la normale, avec son matériau. Chaque décalque coûte des triangles ; regroupez-les.
-- **Couleurs par sommet** : possibles (`mesh.color_attributes`), mais leur lecture par un matériau d'UEFN n'est pas
+- **Couleurs par sommet** : possibles (`mesh.color_attributes`), mais leur lecture par Roblox n'est pas
   vérifiée ; cuisez-les dans une image si elles portent la couleur.
 
 ## Comment les pros empilent les couches (à garder en tête)

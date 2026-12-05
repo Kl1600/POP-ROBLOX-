@@ -12,7 +12,7 @@ Ne supposez jamais qu'un mesh généré est juste : vérifiez par des nombres, p
    `pop_finaliser` (`pop_controle(objet)`). S'il trouve un défaut, il arrête le script et vous rend la liste.
    `blender_build` ajoute ses propres avertissements (pivot, échelle non appliquée, UV, n-gones, plusieurs objets).
 2. **Corrigez chaque défaut** (tableau ci-dessous) et renvoyez, jusqu'à zéro défaut et zéro avertissement.
-3. **Regardez la planche de 4 vues**, toujours : silhouette, proportions face au joueur de 192 cm, pièces qui flottent
+3. **Regardez la planche de 4 vues**, toujours : silhouette, proportions face au l'avatar de 154 cm (environ 5,5 studs), pièces qui flottent
    ou se traversent, faces noires.
 4. Rapport à l'humain : triangles, défauts corrigés, ce qui reste et pourquoi.
 
@@ -31,7 +31,7 @@ Ne supposez jamais qu'un mesh généré est juste : vérifiez par des nombres, p
 | échelle négative ou non appliquée | transformation de l'objet | `pop_finaliser` ; une échelle négative retourne les normales à l'export |
 | pas d'UV, UV de surface nulle | dépliage manquant ou raté | `blender:retopo-uv` |
 | pivot pas au sol | l'asset flotte ou s'enfonce | `pop_finaliser` (centre de la base, z min = 0) |
-| face sans matériau | emplacement vide | assigner un matériau ; UEFN montre du gris ou du magenta |
+| face sans matériau | emplacement vide | assigner un matériau ; Roblox montre la MeshPart en gris |
 
 ## Ce que le contrôle ne juge pas
 

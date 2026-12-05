@@ -58,7 +58,7 @@ impl RelayConn {
 }
 
 /// Protocole attendu du relais (#158), égal à `PROTO` dans `link/src/lib.rs` (vérifié par un test).
-pub const RELAY_PROTO: u32 = 5;
+pub const RELAY_PROTO: u32 = 6;
 
 /// Message montré quand le relais ne connaît pas une action ou annonce un protocole plus ancien.
 pub const STALE_MSG: &str = "Relais périmé : il ne connaît pas cette action. Installez la dernière version de POP Roblox (POP → Télécharger POP Roblox), fermez l’ancien relais (pop-link.exe) s’il est ouvert, puis lancez Forge.";
@@ -1537,6 +1537,50 @@ async fn prepare(
                 None,
             ))
         }
+        "asset_insert" => {
+            // Blender → Roblox : un asset Roblox (modèle envoyé par l'Assets API) mis dans la place ouverte.
+            // Annulable : l'annulation supprime l'instance insérée (validation humaine pour une IA).
+            let id = args["asset_id"]
+                .as_i64()
+                .or_else(|| {
+                    args["asset_id"]
+                        .as_str()
+                        .and_then(|s| s.trim().parse().ok())
+                })
+                .filter(|i| *i > 0)
+                .ok_or_else(|| bad("asset_id : identifiant d'asset Roblox attendu."))?;
+            args["asset_id"] = json!(id);
+            let nom = args["name"].as_str().unwrap_or("").trim().to_string();
+            check_len("Nom", &nom, 0, 100)?;
+            if let Some(f) = args["folder"].as_str().filter(|f| !f.is_empty()) {
+                check_len("Parent", f, 1, 300)?;
+            }
+            for k in ["location", "attendu"] {
+                if !args[k].is_null()
+                    && !args[k]
+                        .as_array()
+                        .map(|v| v.len() == 3 && v.iter().all(|x| x.is_number()))
+                        .unwrap_or(false)
+                {
+                    return Err(bad(format!("{k} : trois nombres attendus.")));
+                }
+            }
+            if let Some(t) = args["texture"].as_str() {
+                let n = t.strip_prefix("rbxassetid://").unwrap_or("");
+                if n.is_empty() || !n.chars().all(|c| c.is_ascii_digit()) {
+                    return Err(bad("texture : rbxassetid://<nombre> attendu."));
+                }
+            }
+            Ok((
+                if nom.is_empty() {
+                    format!("Insertion de l’asset Roblox {id}")
+                } else {
+                    format!("Insertion de l’asset Roblox {id} ({nom})")
+                },
+                Value::Null,
+                None,
+            ))
+        }
         "script_list" => Ok(("Liste des scripts".into(), Value::Null, None)),
         "script_read" => {
             if args["id"].as_str().unwrap_or("").trim().is_empty() {
@@ -1692,6 +1736,7 @@ async fn run_action(
             | "lore_checkin"
             | "stop_session"
             | "asset_import"
+            | "asset_insert"
     ) {
         120
     } else if matches!(
@@ -1776,6 +1821,7 @@ async fn run_action(
                     action,
                     "actor_duplicate"
                         | "actor_spawn"
+                        | "asset_insert"
                         | "mesh_spawn"
                         | "actor_blockout"
                         | "actor_scatter"

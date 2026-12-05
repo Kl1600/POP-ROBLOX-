@@ -1,6 +1,7 @@
 // Blender dans Forge (#351) : installé au premier usage, après accord (taille annoncée), puis un essai de script isolé
 // (aperçu PNG et nombre de triangles). Base des outils Texte 3D/2D, Low Mesh et 3D Studio.
-// Galerie (#954) : chaque modèle (essai ou blender_build d'un agent) reste sur le PC ; aperçu 3D, import, suppression.
+// Galerie (#954) : chaque modèle (essai ou blender_build d'un agent) reste sur le PC ; aperçu 3D, envoi sur Roblox,
+// insertion dans la place ouverte dans Studio, suppression.
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Box, Download, Play, Trash2, Upload } from '../icons'
 import { useApp } from '../state'
@@ -143,38 +144,54 @@ function Galerie({ invoke, mapId, maj, biblio }: { invoke: Invoke; mapId: number
           <span className="small muted">{tr("{0} triangles · {1} objet(s)", [m.triangles.toLocaleString('fr-FR'), m.objets])}</span>
           <span className="small muted">{quand(m.date)} · {ko(m.taille)}</span>
           <span className="small muted">{tr("Par {0}", [m.createur])}</span>
-          {m.publie && <span className="small">{tr("Publié dans la bibliothèque")}</span>}
         </button>)}
       </div>}
     {ouvert && <Fiche invoke={invoke} mapId={mapId} m={ouvert} biblio={biblio} fermer={() => setOuvert(null)} retire={() => { setOuvert(null); lire() }} publie={a => { setOuvert({ ...ouvert, publie: a }); lire() }} />}
   </section>
 }
 
-/** Un modèle ouvert : aperçu 3D, détails, import dans UEFN (action journalisée et annulable), suppression. */
-function Fiche({ invoke, mapId, m, fermer, retire, publie, biblio }: { invoke: Invoke; mapId: number; m: Modele; fermer: () => void; retire: () => void; publie: (a: number) => void; biblio?: () => void }) {
+/** Ce que POP sait d'un modèle envoyé sur Roblox (server/src/blender_roblox.rs). */
+type EnvoiRoblox = { envoye: boolean; asset_id?: number; moderation?: string; moderation_fr?: string; attendu_studs?: number[] | null; textures?: Record<string, number> }
+
+/** Un modèle ouvert : aperçu 3D, détails, envoi sur Roblox (Assets API) puis insertion dans la place ouverte dans
+ * Roblox Studio (journalisée et annulable), suppression. */
+function Fiche({ invoke, mapId, m, fermer, retire }: { invoke: Invoke; mapId: number; m: Modele; fermer: () => void; retire: () => void; publie: (a: number) => void; biblio?: () => void }) {
   const app = useApp()
   const [glb, setGlb] = useState<ArrayBuffer | null>(null)
   const [erreur, setErreur] = useState('')
-  const [occupe, setOccupe] = useState(false)
+  const [occupe, setOccupe] = useState('')
+  const [envoi, setEnvoi] = useState<EnvoiRoblox | null>(null)
   const [consigne, setConsigne] = useState('')
   useEffect(() => { invoke<string>('blender_fichier', { id: m.id, quoi: 'modele.glb' }).then(b => setGlb(octets(b))).catch(e => setErreur(String(e))) }, [m.id])
-  const importer = async () => {
-    setErreur(''); setOccupe(true)
+  const lireEnvoi = () => api.get<EnvoiRoblox>(`/api/maps/${mapId}/blender/roblox/${m.id}`).then(setEnvoi).catch(() => setEnvoi({ envoye: false }))
+  useEffect(() => { lireEnvoi() }, [m.id])
+  const envoyer = async () => {
+    setErreur(''); setConsigne(''); setOccupe('envoi')
     try {
-      const r = await api.post(`/api/maps/${mapId}/uefn/action`, { action: 'asset_import', args: { local_path: m.chemin, filename: m.fbx, folder: '' } })
-      app.toast(tr("{0} : import envoyé à UEFN (annulable dans le journal)", [m.fbx]))
-      // Textures (#972) : importées à côté du mesh ; le lien avec le matériau n'est pas encore vérifié dans UEFN.
-      if (r?.textures?.length) setConsigne(tr("{0} texture(s) importée(s) dans le même dossier que le mesh. Si le mesh reste uni dans UEFN : ouvrez son matériau, glissez-y la texture T_… et branchez-la sur Base Color, Roughness ou Normal (pour une normale, compression « Normalmap »), puis enregistrez.", [r.textures.length]))
-      // Bibliothèque (#955) : le modèle importé y est publié (une seule fois).
-      if (r?.library?.asset_id) publie(r.library.asset_id)
-      else if (r?.library?.error) setErreur(tr("Pas publié dans la bibliothèque : {0}", [r.library.error]))
+      const r = await api.post<EnvoiRoblox & { message?: string }>(`/api/maps/${mapId}/blender/roblox/${m.id}`, {})
+      app.toast(tr("Modèle envoyé sur Roblox : asset {0}", [r.asset_id ?? '']))
+      await lireEnvoi()
     } catch (er: any) { setErreur(er?.message ?? String(er)) }
-    setOccupe(false)
+    setOccupe('')
+  }
+  const inserer = async () => {
+    setErreur(''); setConsigne(''); setOccupe('insertion')
+    try {
+      const r = await api.post<any>(`/api/maps/${mapId}/blender/roblox/${m.id}/inserer`, {})
+      if (r?.queued) setConsigne(r.message)
+      else {
+        app.toast(tr("Modèle mis dans la place (annulable dans le journal)"))
+        const t = Array.isArray(r?.taille_studs) ? r.taille_studs.map((x: number) => x.toFixed(1).replace('.', ',')).join(' × ') : ''
+        setConsigne([t && tr("Taille dans Studio : {0} studs.", [t]), typeof r?.echelle === 'number' && tr("Échelle corrigée × {0} (Roblox l’avait importé à une autre taille).", [r.echelle.toFixed(2).replace('.', ',')])].filter(Boolean).join(' '))
+      }
+    } catch (er: any) { setErreur(er?.message ?? String(er)) }
+    setOccupe('')
   }
   const supprimer = async () => {
-    if (!confirm(tr("Supprimer « {0} » de la galerie ? Ses fichiers sont effacés de ce PC (un import déjà fait dans UEFN reste).", [m.nom]))) return
+    if (!confirm(tr("Supprimer « {0} » de la galerie ? Ses fichiers sont effacés de ce PC (un asset déjà envoyé sur Roblox reste).", [m.nom]))) return
     try { await invoke('blender_supprimer', { id: m.id }); vignettes.delete(m.id); app.toast(tr("Modèle supprimé.")); retire() } catch (er: any) { setErreur(String(er)) }
   }
+  const refuse = envoi?.moderation === 'Rejected'
   return <Layer><Modal onClose={fermer} label={m.nom}>
     <div className="stack" style={{ gap: 12 }}>
       <h2 style={{ margin: 0 }}>{m.nom}</h2>
@@ -185,15 +202,17 @@ function Fiche({ invoke, mapId, m, fermer, retire, publie, biblio }: { invoke: I
         <span className="muted">{tr("Créé le {0} par {1}", [quand(m.date), m.createur])}</span>
         <span className="muted">{tr("Fichier glTF : {0} Ko", [Math.ceil(m.taille / 1024)])}{m.fbx ? ` · ${m.fbx}` : ''}</span>
         {!!m.textures?.length && <span className="muted">{tr("Textures : {0}", [m.textures.join(', ')])}</span>}
-        {m.publie ? <span>{tr("Publié dans la bibliothèque")} {biblio && <button className="linkbtn small" onClick={() => { fermer(); biblio() }}>{tr("Voir la bibliothèque")}</button>}</span>
-          : <span className="muted">{tr("À l’import dans UEFN, il est publié dans la bibliothèque publique (créé avec Blender dans POP Roblox).")}</span>}
+        {envoi?.envoye ? <span>{tr("Sur Roblox : asset {0}, {1}", [envoi.asset_id ?? '', envoi.moderation_fr ?? ''])}</span>
+          : envoi && <span className="muted">{tr("Pas encore envoyé sur Roblox. L’envoi vérifie d’abord les limites de Roblox (20 000 triangles par maillage, 20 Mo).")}</span>}
       </div>
       {consigne && <p className="small" style={{ margin: 0 }}>{consigne}</p>}
       {erreur && <p className="small" role="alert" style={{ color: 'var(--danger, #c0392b)', margin: 0, whiteSpace: 'pre-wrap' }}>{erreur}</p>}
-      <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
+      <div className="row" style={{ gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
         <button className="btn" onClick={supprimer}><Trash2 size={15} strokeWidth={1.6} />{tr("Supprimer")}</button>
-        <button className="btn pri" disabled={occupe || !m.fbx || !app.canEdit} title={!m.fbx ? tr("Ce modèle n’a pas de FBX à importer.") : undefined} onClick={importer}>
-          <Upload size={15} strokeWidth={1.6} />{occupe ? tr("Import…") : tr("Importer dans UEFN")}</button>
+        <button className="btn" disabled={!!occupe || !m.fbx || !app.canEdit} title={!m.fbx ? tr("Ce modèle n’a pas de FBX à envoyer.") : undefined} onClick={envoyer}>
+          <Upload size={15} strokeWidth={1.6} />{occupe === 'envoi' ? tr("Envoi…") : envoi?.envoye ? tr("Renvoyer sur Roblox") : tr("Envoyer sur Roblox")}</button>
+        <button className="btn pri" disabled={!!occupe || !envoi?.envoye || refuse || !app.canEdit} title={!envoi?.envoye ? tr("Envoyez d’abord le modèle sur Roblox.") : refuse ? tr("Refusé par la modération de Roblox.") : undefined} onClick={inserer}>
+          <Download size={15} strokeWidth={1.6} />{occupe === 'insertion' ? tr("Insertion…") : tr("Mettre dans Studio")}</button>
       </div>
     </div>
   </Modal></Layer>

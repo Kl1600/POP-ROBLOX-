@@ -1,6 +1,6 @@
 # Exemple POP (#965) : amas de rochers de 300 × 300 × 90 cm pour habiller un décor. Rochers répartis par un tirage
 # de Poisson (distance minimale entre eux), nettoyés (fusion des sommets proches, faces dégénérées, sommets isolés)
-# puis allégés par Decimate jusqu'au budget de triangles ; une collision par gros rocher (10 au plus).
+# puis allégés par Decimate jusqu'au budget de triangles.
 # Adapté de EL4CTEO/blender-skills (MIT) : blender-environment-kits (scatter.py) et blender-game-optimization
 # (make_lods.py, mesh_stats.py).
 # ATTENDU dimensions_cm=300x300x90 triangles_max=2500
@@ -75,15 +75,6 @@ for o in rochers:
     for v in o.data.vertices:
         w = o.matrix_world @ v.co
         v.co = o.matrix_world.inverted() @ Vector([(w[i] - lo[i]) / (hi[i] - lo[i]) * cible[i] for i in range(3)])
-gros = sorted(rochers, key=lambda o: -max(o.dimensions))[:10]
-boites = []
-for o in gros:  # collision : une boîte par rocher (convexe), mesurée avant la jonction
-    ws = [o.matrix_world @ v.co for v in o.data.vertices]
-    a = Vector([min(w[i] for w in ws) for i in range(3)])
-    b = Vector([max(w[i] for w in ws) for i in range(3)])
-    boites.append((a, b))
 amas = pop_finaliser("Amas_rochers", lissage=None)
 pop_nettoyer(amas)
 pop_alleger(amas, BUDGET)
-# pop_finaliser a recentré l'amas (pivot au centre de la base) : on recentre les boîtes de la même façon.
-pop_collision(amas, [(((a + b) / 2) - Vector((ZONE, ZONE, 0)), b - a) for a, b in boites])

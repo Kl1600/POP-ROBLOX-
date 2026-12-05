@@ -9,17 +9,17 @@
 | Méthode | Quand | Dans POP |
 |---|---|---|
 | **Mid-poly** (biseaux + normales pondérées, sans cuisson) | props vus de près, itération rapide | **la méthode par défaut** : elle sort directement un mesh de jeu |
-| Low poly à faces plates | style Fortnite simple, décor lointain | `pop_finaliser(..., lissage=None)`, voir `blender:caisse` |
+| Low poly à faces plates | style Roblox simple, décor lointain | `pop_finaliser(..., lissage=None)`, voir `blender:caisse` |
 | High → low avec cuisson de normales | asset « héros » à texture unique | possible, cuisson courte (120 s) : les textures partent avec le FBX (`blender:cuisson`) |
-| Subdivision (boucles de soutien) | rendu film | inutile pour UEFN (trop de triangles) |
+| Subdivision (boucles de soutien) | rendu film | inutile pour Roblox (trop de triangles) |
 
 ## Méthode
 
 1. **Blockout** à la vraie taille avec des primitives ; silhouette et proportions d'abord (planche de 4 vues avec
-   le joueur de 192 cm).
+   le l'avatar de 154 cm (environ 5,5 studs)).
 2. **Appliquez l'échelle** avant biseaux, booléens et Solidify : leurs distances sont dans l'espace de l'objet.
 3. Formes primaires → secondaires → tertiaires. Booléens pour les découpes, puis biseaux. Les tout petits détails
-   ne se modélisent pas pour UEFN : ils coûtent des triangles pour rien.
+   ne se modélisent pas pour Roblox : ils coûtent des triangles pour rien.
 4. Pile de modificateurs dans cet ordre : Mirror → Booleans → Bevel → Weighted Normal → Triangulate (n-gones
    seulement). `pile_midpoly` de `blender:caisse_munitions` la construit.
 5. **Ombrage** : lissage + Weighted Normal, finalisé avec `pop_finaliser(nom, lissage=180)` pour garder les normales
@@ -43,7 +43,7 @@
 
 - Pôles (sommets à 5 arêtes et plus) sur les zones plates, jamais sur un biseau.
 - **Segments d'un cylindre selon sa taille à l'écran** : boulon 6 à 8, poignée 12 à 16, tonneau 24 à 32 ; des
-  multiples de 4 ou 8 pour que miroirs et booléens tombent sur des boucles existantes. Pour UEFN, restez bas.
+  multiples de 4 ou 8 pour que miroirs et booléens tombent sur des boucles existantes. Pour Roblox, restez bas.
 - Pas de longs triangles fins sur une surface courbe visible (artefacts d'ombrage et de LOD).
 - Densité là où la silhouette en a besoin, pas sur les faces plates.
 

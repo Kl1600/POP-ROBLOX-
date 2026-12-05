@@ -1,13 +1,15 @@
 //! Galerie des modèles Blender (#954) : chaque modèle fait dans Blender (essai de Forge ou `blender_build` d'un agent)
 //! reste sur le PC, dans « POP Roblox\creations\blender\<id> » : `modele.glb` (aperçu 3D), `apercu.png` (vignette),
-//! le FBX à importer dans UEFN, ses textures `T_*.png` (#972, à côté du FBX, qui y renvoie) et `infos.json` (nom, créateur, date, chiffres). Forge relit ce dossier au démarrage.
+//! le FBX à envoyer sur Roblox, ses textures `T_*.png` (#972, à côté du FBX, qui y renvoie) et `infos.json` (nom, créateur, date, chiffres). Forge relit ce dossier au démarrage.
 use crate::blender::Resultat;
 use anyhow::{anyhow, bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-/// Ajouté à la fin du script de l'essai : export FBX pour l'import dans UEFN (même export que `blender_build`, #327).
-pub const EXPORT_FBX: &str = "\n\n# --- POP (#954) : export pour UEFN ---\nimport bpy as _pop_bpy, os as _pop_os\nif \"pop_textures\" in globals(): pop_textures()\n_pop_bpy.ops.export_scene.fbx(filepath=_pop_os.path.join(TRAVAIL, \"sortie.fbx\"), object_types={\"MESH\", \"EMPTY\"}, mesh_smooth_type=\"FACE\")\n";
+/// Ajouté à la fin du script de l'essai : export FBX pour Roblox (même export que `blender_build`). Réglages de la doc
+/// de Roblox (« Export settings ») : « Apply Scalings » = « FBX Unit Scale », textures copiées et embarquées ; Y en
+/// haut comme dans Roblox ; maillages triangulés (la limite de Roblox se compte en triangles).
+pub const EXPORT_FBX: &str = "\n\n# --- POP : export FBX pour Roblox (Y en haut, triangles, unité du FBX, textures embarquées) ---\nimport bpy as _pop_bpy, os as _pop_os\nif \"pop_textures\" in globals(): pop_textures()\n_pop_bpy.ops.export_scene.fbx(filepath=_pop_os.path.join(TRAVAIL, \"sortie.fbx\"), object_types={\"MESH\"}, use_mesh_modifiers=True, mesh_smooth_type=\"FACE\", use_triangles=True, apply_unit_scale=True, apply_scale_options=\"FBX_SCALE_UNITS\", global_scale=1.0, axis_forward=\"-Z\", axis_up=\"Y\", add_leaf_bones=False, bake_anim=False, path_mode=\"COPY\", embed_textures=True)\n";
 
 /// Une entrée de la galerie (contenu de `infos.json`).
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -22,12 +24,16 @@ pub struct Infos {
     pub objets: u64,
     /// Taille du glTF en octets.
     pub taille: u64,
-    /// Nom du FBX à importer dans UEFN (vide si le script n'en a pas produit).
+    /// Nom du FBX à envoyer sur Roblox (vide si le script n'en a pas produit).
     #[serde(default)]
     pub fbx: String,
     /// Textures du modèle (#972) : `T_<nom>.png`, à côté du FBX.
     #[serde(default)]
     pub textures: Vec<String>,
+    /// Ce que Blender a mesuré (dimensions en cm, triangles par maillage, textures…) : contrôlé avant l'envoi sur
+    /// Roblox.
+    #[serde(default)]
+    pub mesures: serde_json::Value,
     /// Asset de la bibliothèque publique où le modèle a été publié à son import dans UEFN (#955).
     #[serde(default)]
     pub publie: Option<i64>,
@@ -111,6 +117,7 @@ pub fn garder(base: &Path, nom: &str, createur: &str, r: &Resultat) -> Result<In
         taille: r.glb.len() as u64,
         fbx,
         textures,
+        mesures: r.infos.clone(),
         publie: None,
         chemin: String::new(),
     };

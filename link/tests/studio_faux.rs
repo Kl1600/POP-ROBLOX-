@@ -82,7 +82,7 @@ async fn creer_deplacer_annuler_par_le_relais() {
     );
     assert_eq!(outils["roles"]["session_start"], "start_stop_play");
     let hello = attendre(&mut ws, "hello").await;
-    assert_eq!(hello["proto"], 5);
+    assert_eq!(hello["proto"], pop_link::PROTO);
     assert_eq!(hello["uefn"], "connected");
     assert_eq!(hello["project"], "Place de test");
     let etat = attendre(&mut ws, "actors").await;
@@ -171,6 +171,29 @@ async fn creer_deplacer_annuler_par_le_relais() {
         r["data"]["created_ids"],
         json!([id]),
         "même identifiant après restauration"
+    );
+
+    // Blender → Roblox : un asset envoyé par l'Assets API est mis dans la place, à la taille attendue, puis retiré
+    // (annulation = suppression de l'instance insérée).
+    let r = commande(&mut ws, &mut n, "asset_insert", json!({ "asset_id": 555, "name": "Caisse", "location": [0, 0, 10], "attendu": [4.0, 4.0, 4.0], "texture": "rbxassetid://901" })).await;
+    assert_eq!(r["ok"], true, "{r}");
+    let caisse = r["data"]["created_ids"][0].as_str().unwrap().to_string();
+    assert!(caisse.starts_with("pop:"), "{r}");
+    assert_eq!(r["data"]["echelle"], 0.28);
+    assert_eq!(r["data"]["textures_posees"], 1);
+    assert_eq!(r["data"]["taille_studs"], json!([4.0, 4.0, 4.0]));
+    assert_eq!(r["data"]["changed"][0]["name"], "Caisse");
+    let r = commande(&mut ws, &mut n, "actor_delete", json!({ "ids": [caisse] })).await;
+    assert_eq!(r["ok"], true, "{r}");
+    // Asset refusé par InsertService et pas d'outil insert_asset : message clair.
+    let r = commande(&mut ws, &mut n, "asset_insert", json!({ "asset_id": 404 })).await;
+    assert_eq!(r["ok"], false);
+    assert!(
+        r["error"]
+            .as_str()
+            .unwrap()
+            .contains("InsertService:LoadAsset a refusé l'asset 404"),
+        "{r}"
     );
 
     // Classe interdite : refusée avant d'aller dans Studio.

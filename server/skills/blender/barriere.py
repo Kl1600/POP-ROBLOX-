@@ -1,4 +1,4 @@
-# Exemple POP (#956) : barrière en bois de 200 cm de long, 100 cm de haut (2 poteaux, 3 lisses), collision boîte.
+# Exemple POP (#956) : barrière en bois de 200 cm de long, 100 cm de haut (2 poteaux, 3 lisses).
 # ATTENDU dimensions_cm=200x10x100 triangles_max=400
 import bpy
 
@@ -21,4 +21,3 @@ for i, z in enumerate((0.25, 0.55, 0.85)):
     boite("lisse%d" % i, (0, 0.02, z), (L - 0.2, 0.04, 0.12), peinture)
 
 barriere = pop_finaliser("Barriere", lissage=None)
-pop_collision(barriere)
