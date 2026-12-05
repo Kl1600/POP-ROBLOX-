@@ -1,5 +1,0 @@
-web/node_modules
-server/target
-link/target
-**/*.db*
-.env

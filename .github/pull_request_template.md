@@ -1,17 +1,16 @@
-Closes #
+## Étape du BRIEF
+
 
 ## Ce qui a été fait
 
 
 ## Preuves
-<!-- compilé · testé en local · testé avec le vrai UEFN · lecture du code seulement -->
+<!-- pour chaque critère : compilé · testé en local · testé avec le vrai Roblox Studio · lecture du code seulement -->
 
-## Plan de test manuel
-<!-- une étape numérotée par critère d'acceptation : point de départ, actions, résultat attendu -->
+## Plan de test sur le PC
 1. 
 
 ## À vérifier
-- [ ] `web/dist` reconstruit si `web/` a changé
-- [ ] `pop-link.exe` recompilé et copié si `link/` a changé
-- [ ] nouvelle migration plutôt que modifier une existante
+- [ ] nouvelle migration plutôt que modifier une migration publiée
 - [ ] interface et messages en français, pas de violet, pas de données de démo
+- [ ] aucun lien avec POP Forge (dépôt, serveur, secrets)
