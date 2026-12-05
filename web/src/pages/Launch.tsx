@@ -8,7 +8,6 @@ import { CardHead, Modal, PageHead, Tabs } from '../components/ui'
 import { tr, tx } from '../i18n/t'
 import { Scenarios } from '../components/Scenarios'
 import { ForgeVerifications } from '../components/ForgeVerifications'
-import { ForgeAudit } from '../components/ForgeAudit'
 import { ForgeScenarios, captureJeu } from '../components/ForgeScenarios'
 import { invokeForge } from '../session'
 
@@ -31,7 +30,7 @@ export default function Launch() {
       <PageHead title={tr("Lancer et suivre")} help={tr("Vérifiez la map, faites-la tester et préparez le jour J.")} />
       <Tabs value={tab} onChange={setTab} items={[['checks', tr("Vérification")], ['swap', tr("Test")], ['dday', tr("Jour J")]]} />
       {tab === 'checks' && <div className="stack" style={{ gap: 18 }}>
-        {invoke && map && <><ForgeVerifications mapId={map.id} sansListe ouvrir={url => { window.location.href = url }} /><ForgeAudit mapId={map.id} /></>}
+        {invoke && map && <><ForgeVerifications mapId={map.id} sansListe ouvrir={url => { window.location.href = url }} /></>}
         <Checks />
       </div>}
       {tab === 'swap' && <>{invoke && map && <div style={{ marginBottom: 18 }}><ForgeScenarios mapId={map.id} capturer={() => captureJeu(invoke)} /></div>}<Scenarios /><Swap /></>}

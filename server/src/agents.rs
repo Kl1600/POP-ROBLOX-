@@ -790,28 +790,6 @@ async fn notifier_fin(st: &AppState, agent: i64) -> Result<(), AppError> {
     Ok(())
 }
 
-/// Refuse l'écriture d'un fichier Verse qu'un autre agent a écrit depuis qu'il a réservé sa tâche en cours.
-pub async fn check_file(st: &AppState, agent: i64, mid: i64, path: &str) -> Result<(), AppError> {
-    let autre: Option<(String, String, i64)> = sqlx::query_as(
-        "SELECT a.name, u.name, t.number FROM uefn_actions x
-         JOIN api_tokens a ON a.id = x.agent_id JOIN users u ON u.id = a.user_id JOIN tasks t ON t.id = a.task_id
-         WHERE x.map_id = ? AND x.action = 'write_file' AND x.agent_id <> ? AND json_extract(x.args, '$.path') = ?
-           AND x.at >= a.task_since AND x.status <> 'undone'
-         ORDER BY x.id DESC LIMIT 1",
-    )
-    .bind(mid)
-    .bind(agent)
-    .bind(path)
-    .fetch_optional(&st.db)
-    .await?;
-    match autre {
-        Some((nom, humain, n)) => Err(AppError::Conflict(format!(
-            "{path} est en cours de modification par l'agent « {nom} » ({humain}) pour la tâche #{n}."
-        ))),
-        None => Ok(()),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1339,7 +1317,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn liste_journal_et_fichiers() {
+    async fn liste_et_journal() {
         let m = monde().await;
         claim(&m.st, m.a, m.mid, 1).await.unwrap();
         sqlx::query("UPDATE api_tokens SET last_used = datetime('now'), calls = 3 WHERE id = ?")
@@ -1372,23 +1350,6 @@ mod tests {
             .unwrap();
         assert_eq!(j.as_array().unwrap().len(), 1);
         assert_eq!(j[0]["agent_name"], "Codex");
-        // Fichier écrit par Claude pour sa tâche : Codex ne peut pas l'écrire ; Claude oui.
-        assert!(matches!(
-            check_file(&m.st, m.b, m.mid, "Content/jeu.verse").await,
-            Err(AppError::Conflict(_))
-        ));
-        check_file(&m.st, m.a, m.mid, "Content/jeu.verse")
-            .await
-            .unwrap();
-        // Codex n'a pas de tâche : son fichier ne bloque personne.
-        check_file(&m.st, m.a, m.mid, "Content/hud.verse")
-            .await
-            .unwrap();
-        // Claude libère sa tâche : le fichier est de nouveau libre.
-        release(&m.st, m.a).await.unwrap();
-        check_file(&m.st, m.b, m.mid, "Content/jeu.verse")
-            .await
-            .unwrap();
     }
 }
 

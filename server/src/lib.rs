@@ -14,25 +14,17 @@ mod agents;
 mod aide_forge;
 mod apprendre;
 mod assets;
-mod audit_habillage;
 mod auth;
 mod blender_biblio;
 mod boards;
 mod brief;
-mod captures;
 mod catalog;
-mod catalogue_assets;
-mod checks;
 mod construire;
 mod courante;
-mod device_configs;
-mod devices;
-mod engine;
 mod error;
 mod faisabilite;
 mod fil;
 mod guide;
-mod habillage;
 mod integrations;
 mod lancement;
 mod launch;
@@ -45,8 +37,6 @@ mod manage;
 mod mcp;
 mod mcp_sse;
 mod messages;
-mod miniature;
-mod modulaire;
 mod oauth;
 mod orchestre;
 mod ordre;
@@ -54,7 +44,6 @@ mod pages;
 mod ping;
 mod plan;
 mod plan2d;
-mod plan_blockout;
 mod plan_image;
 mod questions;
 mod ranger;
@@ -69,11 +58,9 @@ mod studio;
 mod studio3d;
 mod suggestions;
 mod tasks;
-mod terrain;
 mod uefn;
 mod verify;
 mod verse;
-mod widgets;
 mod ws;
 
 use axum::{
@@ -413,23 +400,6 @@ fn api() -> Router<AppState> {
             "/api/me/sessions/close-others",
             post(security::revoke_others),
         )
-        .route(
-            "/api/admin/miniatures",
-            // Image en base64 de 10 Mo au plus (#810) : au-delà des 2 Mo que JSON accepte par défaut.
-            get(miniature::liste)
-                .post(miniature::ajouter)
-                .layer(axum::extract::DefaultBodyLimit::max(miniature::CORPS_MAX)),
-        )
-        .route("/api/admin/miniatures/{id}", delete(miniature::retirer))
-        .route("/api/maps/{mid}/miniatures", get(miniature::de_la_map))
-        .route(
-            "/api/maps/{mid}/miniatures/demandes",
-            post(miniature::demander),
-        )
-        .route(
-            "/api/maps/{mid}/miniatures/{id}/utiliser",
-            post(miniature::utiliser),
-        )
         .route("/api/maps/{mid}/apprendre", get(apprendre::liste))
         .route(
             "/api/maps/{mid}/apprendre/verse",
@@ -600,32 +570,6 @@ fn api() -> Router<AppState> {
         .route("/api/relay/ws", get(uefn::relay_ws))
         .route("/api/maps/{mid}/uefn", get(uefn::state))
         .route("/api/maps/{mid}/uefn/props", get(uefn::props))
-        .route(
-            "/api/maps/{mid}/device-configs",
-            post(device_configs::route_enregistrer),
-        )
-        .route(
-            "/api/maps/{mid}/device-configs/{id}/apply",
-            post(device_configs::route_appliquer),
-        )
-        .route(
-            "/api/maps/{mid}/device-configs/{id}/place",
-            post(device_configs::route_poser),
-        )
-        .route(
-            "/api/studios/{sid}/device-configs",
-            get(device_configs::route_liste),
-        )
-        .route(
-            "/api/studios/{sid}/device-configs/{id}",
-            delete(device_configs::route_supprimer),
-        )
-        .route(
-            "/api/maps/{mid}/devices/catalog",
-            get(devices::route_catalogue),
-        )
-        .route("/api/maps/{mid}/devices/graph", get(devices::route_graphe))
-        .route("/api/maps/{mid}/captures", get(captures::route_liste))
         .route("/api/maps/{mid}/uefn/topview", get(uefn::topview))
         .route("/api/maps/{mid}/uefn/action", post(uefn::action))
         .route("/api/maps/{mid}/uefn/journal", get(uefn::journal))
@@ -635,8 +579,6 @@ fn api() -> Router<AppState> {
         )
         .route("/api/maps/{mid}/build", get(construire::etat))
         .route("/api/maps/{mid}/diagnostic", get(aide_forge::route))
-        // Vérifications automatiques du niveau (#96) ; « /checks » est la checklist de la page Lancer (#130).
-        .route("/api/maps/{mid}/level-checks", get(checks::get))
         .route("/api/maps/{mid}/agents", get(agents::list))
         .route("/api/maps/{mid}/resumes", get(resume::route))
         .route("/api/maps/{mid}/agents/activity", get(agents::activite))
@@ -671,10 +613,6 @@ fn api() -> Router<AppState> {
         )
         .route("/api/maps/{mid}/plan2d/level", get(plan2d::route_niveau))
         .route(
-            "/api/maps/{mid}/audit",
-            get(audit_habillage::route_dernier).post(audit_habillage::route_lancer),
-        )
-        .route(
             "/api/maps/{mid}/plan2d/validate",
             post(plan2d::route_valider),
         )
@@ -687,7 +625,6 @@ fn api() -> Router<AppState> {
             get(brief::route_lire).put(brief::route_ecrire),
         )
         .route("/api/maps/{mid}/brief/refs", post(brief::route_ajouter_ref))
-        .route("/api/kits", get(modulaire::route_apercus))
         .route(
             "/api/maps/{mid}/brief/refs/{id}",
             delete(brief::route_retirer_ref),
@@ -860,8 +797,6 @@ pub async fn run(
         .await?;
     sqlx::migrate!("./migrations").run(&db).await?;
     // Graine du catalogue des assets (héritée de POP Roblox, convertie pour Roblox à l'étape 3).
-    catalogue_assets::seed(&db).await?;
-    modulaire::seed(&db).await?;
     let st = AppState {
         db,
         hub: Arc::new(ws::Hub::default()),

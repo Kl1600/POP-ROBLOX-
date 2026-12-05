@@ -671,6 +671,53 @@ pub async fn delete(
     Ok(Json(json!({ "ok": true })))
 }
 
+/// Lien d'import d'un asset (#382, #90, #779) : adresse du fichier principal, nom, et pour un asset en dossier la
+/// liste de ses fichiers (`url`, `path` relatif), que le relais télécharge dans un même dossier avant l'import.
+#[allow(dead_code)] // import dans Roblox : étape 4 du BRIEF
+pub struct LienImport {
+    pub url: String,
+    pub name: String,
+    pub files: Vec<Value>,
+}
+
+/// Lien d'import (15 min) d'un asset que le compte peut lire, pour l'importer dans un projet UEFN (#382, #90) :
+/// une adresse du serveur POP (le relais n'importe que depuis POP), qui redirige vers le stockage.
+#[allow(dead_code)]
+pub async fn lien_import(st: &AppState, u: &AuthUser, id: i64) -> Result<LienImport, AppError> {
+    let (_, _, name, status, _) = fiche(st, u, id, Role::Viewer).await?;
+    if status != "ready" {
+        return Err(AppError::NotFound);
+    }
+    let token = random_token();
+    sqlx::query("INSERT INTO asset_import_links (token, asset_id, expires_at) VALUES (?, ?, datetime('now', '+15 minutes'))")
+        .bind(&token)
+        .bind(id)
+        .execute(&st.db)
+        .await?;
+    let base = format!(
+        "{}/api/assets/import/{token}",
+        crate::mail::public_url().trim_end_matches('/')
+    );
+    let chemins: Vec<(i64, String)> =
+        sqlx::query_as("SELECT n, path FROM asset_files WHERE asset_id = ? ORDER BY n")
+            .bind(id)
+            .fetch_all(&st.db)
+            .await?;
+    let files = if chemins.len() > 1 {
+        chemins
+            .into_iter()
+            .map(|(n, p)| json!({ "url": format!("{base}/{n}"), "path": p }))
+            .collect()
+    } else {
+        vec![]
+    };
+    Ok(LienImport {
+        url: base,
+        name,
+        files,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1333,51 +1380,6 @@ pub async fn miens(
         "morceau": MORCEAU_MAX,
         "configure": S3::from_env().is_some(),
     })))
-}
-
-/// Lien d'import d'un asset (#382, #90, #779) : adresse du fichier principal, nom, et pour un asset en dossier la
-/// liste de ses fichiers (`url`, `path` relatif), que le relais télécharge dans un même dossier avant l'import.
-pub struct LienImport {
-    pub url: String,
-    pub name: String,
-    pub files: Vec<Value>,
-}
-
-/// Lien d'import (15 min) d'un asset que le compte peut lire, pour l'importer dans un projet UEFN (#382, #90) :
-/// une adresse du serveur POP (le relais n'importe que depuis POP), qui redirige vers le stockage.
-pub async fn lien_import(st: &AppState, u: &AuthUser, id: i64) -> Result<LienImport, AppError> {
-    let (_, _, name, status, _) = fiche(st, u, id, Role::Viewer).await?;
-    if status != "ready" {
-        return Err(AppError::NotFound);
-    }
-    let token = random_token();
-    sqlx::query("INSERT INTO asset_import_links (token, asset_id, expires_at) VALUES (?, ?, datetime('now', '+15 minutes'))")
-        .bind(&token)
-        .bind(id)
-        .execute(&st.db)
-        .await?;
-    let base = format!(
-        "{}/api/assets/import/{token}",
-        crate::mail::public_url().trim_end_matches('/')
-    );
-    let chemins: Vec<(i64, String)> =
-        sqlx::query_as("SELECT n, path FROM asset_files WHERE asset_id = ? ORDER BY n")
-            .bind(id)
-            .fetch_all(&st.db)
-            .await?;
-    let files = if chemins.len() > 1 {
-        chemins
-            .into_iter()
-            .map(|(n, p)| json!({ "url": format!("{base}/{n}"), "path": p }))
-            .collect()
-    } else {
-        vec![]
-    };
-    Ok(LienImport {
-        url: base,
-        name,
-        files,
-    })
 }
 
 async fn cle_par_lien(st: &AppState, token: &str) -> Result<(i64, String), AppError> {

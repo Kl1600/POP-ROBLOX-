@@ -17,7 +17,7 @@ import { ForgeEquipe } from '../components/ForgeEquipe'
 import { nomAgent } from '../components/StudioScene'
 import { useQuestionsIA, voirQuestion } from '../components/QuestionsIA'
 import { BoutonRetour } from '../components/Retour'
-import { ForgeOutils } from '../components/ForgeMiniature'
+import { ForgeOutils } from '../components/ForgeOutils'
 import { ForgeDictee, RACCOURCIS, raccourci, choisirRaccourci, type Raccourci } from '../components/ForgeDictee'
 import { Selecteur } from '../components/Selecteur'
 import { useApp, studioName, useLive, useLoad } from '../state'
@@ -543,6 +543,7 @@ function Reglages({ invoke }: { invoke: Invoke | null }) {
             {invoke && <button className="btn" onClick={() => copierDiagnostic(true)}>{tr("Copier les dernières lignes")}</button>}
             {invoke && <button className="btn" onClick={() => invoke('journal_ouvrir_dossier').catch(e => app.toast(journalIndisponible(e), true))}>{tr("Ouvrir le dossier des journaux")}</button>}
           </span>)}
+          {invoke && ligne(tr("Roblox Studio"), tr("Studio trouvé ? Serveur MCP de Studio activé ? Place ouverte et reliée ? Le diagnostic s’affiche dans l’Accueil."), <button className="btn" onClick={() => { try { localStorage.removeItem('pop-roblox-assistant-fait') } catch { /* stockage indisponible */ } app.toast(tr("Diagnostic de Roblox Studio affiché dans l’Accueil.")) }}>{tr("Revoir le diagnostic")}</button>)}
         </>)}
         {carte('nouveautes', tr("Nouveautés"), tr("Ce qui a changé dans les dernières versions de Forge."), <>
           {nouveautes().slice(0, 6).map(n => <div key={n.version} className="li" style={{ alignItems: 'flex-start' }}>
@@ -555,9 +556,9 @@ function Reglages({ invoke }: { invoke: Invoke | null }) {
   </div>
 }
 
-/** Accueil (retour de Kl1600 du 24/11) : toutes les maps du compte, celles du site, chacune avec son projet UEFN ;
- * relier une map à un projet trouvé tout seul (Documents, projets récents d'UEFN, projet ouvert) ou choisi avec
- * « Parcourir… » ; plusieurs projets reliés à la fois. « Créer une map » crée la map dans Forge
+/** Accueil (retour de Kl1600 du 24/11) : toutes les maps du compte, chacune avec sa place Roblox ; relier une map à
+ * une place ouverte dans Roblox Studio (trouvée par le MCP de Studio) ou dont on tape le nom ; plusieurs places
+ * reliées à la fois. « Créer une map » crée la map dans Forge
  * (#846, #874). */
 function Accueil({ invoke, etat, liaison, relire, aller, prendre, retour }: { invoke: Invoke; etat: string; liaison: Liaison; relie: boolean; relire: () => Promise<void>; aller: (s: Cible) => void; prendre: (n: number) => void; retour?: () => void }) {
   const app = useApp()
@@ -631,10 +632,6 @@ function Accueil({ invoke, etat, liaison, relire, aller, prendre, retour }: { in
   const ignorer = async (projet: string) => {
     try { await invoke('ignorer', { projet }); await relire() } catch (e: any) { setMsg({ ok: false, texte: e?.message ?? String(e) }) }
   }
-  const parcourir = async (mapId: number) => {
-    const d = await invoke<string | null>('choisir_dossier').catch(() => null)
-    if (d) setChoix(c => ({ ...c, [mapId]: d }))
-  }
 
   return <div className="stack" style={{ gap: 32 }}>
     <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
@@ -646,13 +643,13 @@ function Accueil({ invoke, etat, liaison, relire, aller, prendre, retour }: { in
 
     <section id="forge-vos-maps" className="stack" style={{ gap: 10 }}>
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-        <h2 className="forge-h2" style={{ margin: 0 }}>{tr("Vos maps et leurs projets UEFN")}</h2>
+        <h2 className="forge-h2" style={{ margin: 0 }}>{tr("Vos maps et leurs places Roblox")}</h2>
         <div className="row" style={{ gap: 8 }}>
           <button className="btn" onClick={() => { chercher(); app.reload(); relire() }}><RefreshCw size={16} strokeWidth={1.5} />{tr("Actualiser")}</button>
           <button className="btn" onClick={() => openCreate({ kind: 'map' })}><Plus size={16} strokeWidth={1.5} />{tr("Créer une map")}</button>
         </div>
       </div>
-      <p className="small muted" style={{ margin: 0 }}>{tr("Reliez chaque map à son projet UEFN : Forge cherche les projets dans vos Documents et parmi ceux ouverts récemment dans UEFN.")}</p>
+      <p className="small muted" style={{ margin: 0 }}>{tr("Reliez chaque map à sa place Roblox : POP Roblox voit les places ouvertes dans Roblox Studio (serveur MCP de Studio activé), ou tapez le nom de la place.")}</p>
       <div className="forge-maps">
         {maps.length === 0 && <p className="muted" style={{ margin: 0, padding: 14 }}>{tr("Aucune map pour l'instant : « Créer une map », elle apparaîtra ici.")}</p>}
         {maps.map(m => {
@@ -663,17 +660,18 @@ function Accueil({ invoke, etat, liaison, relire, aller, prendre, retour }: { in
               <span aria-hidden="true" className="forge-point" style={{ background: p ? 'var(--tg)' : 'var(--text3)' }} />
               <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
                 <span>{m.nom} <span className="small muted">· {m.studio}</span></span>
-                <span className="small muted">{p ? tr("Reliée à {0}", [nomDossier(p)]) : tr("Pas encore reliée à un projet UEFN")}</span>
+                <span className="small muted">{p ? tr("Reliée à {0}", [nomDossier(p)]) : tr("Pas encore reliée à une place Roblox")}</span>
               </span>
-              {p && ouvert?.toLowerCase() !== p.toLowerCase() && <button className="btn pri" disabled={occupe === 'uefn' + m.id || !!bloque} title={bloque?.texte} onClick={() => ouvrirUefn(m.id, p)}>{occupe === 'uefn' + m.id ? tr("Ouverture…") : bloque ? bloque.off : tr("Ouvrir dans UEFN")}</button>}
-              {p && ouvert?.toLowerCase() === p.toLowerCase() && <span className="small muted">{tr("Ouvert dans UEFN")}</span>}
-              <button className={'btn' + (p ? '' : ' pri')} onClick={() => setOuverte(ouverte === m.id ? null : m.id)}>{p ? tr("Changer de projet") : tr("Relier")}</button>
+              {p && ouvert?.toLowerCase() !== p.toLowerCase() && <button className="btn pri" disabled={occupe === 'uefn' + m.id || !!bloque} title={bloque?.texte} onClick={() => ouvrirUefn(m.id, p)}>{occupe === 'uefn' + m.id ? tr("Ouverture…") : bloque ? bloque.off : tr("Ouvrir dans Studio")}</button>}
+              {p && ouvert?.toLowerCase() === p.toLowerCase() && <span className="small muted">{tr("Ouverte dans Studio")}</span>}
+              <button className={'btn' + (p ? '' : ' pri')} onClick={() => setOuverte(ouverte === m.id ? null : m.id)}>{p ? tr("Changer de place") : tr("Relier")}</button>
             </div>
             {ouverte === m.id && <div className="forge-ligne">
-              <Selecteur label={tr("Projet UEFN pour {0}", [m.nom])} placeholder={tr("Choisir le projet UEFN…")} value={sel || undefined}
-                options={[...new Set([...(sel ? [sel] : []), ...projets])].map(x => ({ value: x, label: nomDossier(x) + (ouvert === x ? ' · ' + tr("ouvert dans UEFN") : '') + (relies.has(x.toLowerCase()) ? ' · ' + tr("déjà relié") : '') }))}
+              <Selecteur label={tr("Place Roblox pour {0}", [m.nom])} placeholder={tr("Choisir la place…")} value={sel || undefined}
+                options={[...new Set([...(sel ? [sel] : []), ...projets])].map(x => ({ value: x, label: nomDossier(x) + (ouvert === x ? ' · ' + tr("ouverte dans Studio") : '') + (relies.has(x.toLowerCase()) ? ' · ' + tr("déjà reliée") : '') }))}
                 onChange={v => setChoix(c => ({ ...c, [m.id]: v }))} />
-              <button className="btn" onClick={() => parcourir(m.id)}>{tr("Parcourir…")}</button>
+              <input className="field" style={{ maxWidth: 220 }} aria-label={tr("Nom de la place")} placeholder={tr("ou nom de la place")} value={choix[m.id] ?? ''}
+                onChange={e => { const v = e.target.value; setChoix(c => ({ ...c, [m.id]: v })) }} />
               <button className="btn pri" disabled={!sel || occupe !== null} onClick={() => relier(m.id, sel)}>{occupe === String(m.id) ? tr("Liaison…") : tr("Relier")}</button>
             </div>}
           </div>
@@ -681,7 +679,7 @@ function Accueil({ invoke, etat, liaison, relire, aller, prendre, retour }: { in
       </div>
       {nouveaux.length > 0 && <div className="stack" style={{ gap: 6 }}>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap', justifyContent: 'space-between' }}>
-          <h3 className="forge-h2" style={{ margin: 0, fontSize: 15 }}>{tr("Nouveaux projets UEFN détectés")}</h3>
+          <h3 className="forge-h2" style={{ margin: 0, fontSize: 15 }}>{tr("Nouvelles places ouvertes dans Studio")}</h3>
           {studioCible && orphelins.length > 1 && <button className="btn" disabled={occupe !== null} onClick={() => importer(orphelins)}>{occupe === 'importer' ? tr("Liaison…") : tr("Créer les maps et relier ({0}) dans {1}", [orphelins.length, studioName(studioCible)])}</button>}
         </div>
         {nouveaux.map(o => {
@@ -690,7 +688,7 @@ function Accueil({ invoke, etat, liaison, relire, aller, prendre, retour }: { in
           const mapId = Number(choisi ?? memes[0]?.id ?? 0)
           return <div key={o} className="forge-map-ligne row" style={{ gap: 12, flexWrap: 'wrap' }}>
             <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-              <span>{nomDossier(o)}{ouvert === o && <span className="small muted"> · {tr("ouvert dans UEFN")}</span>}</span>
+              <span>{nomDossier(o)}{ouvert === o && <span className="small muted"> · {tr("ouverte dans Studio")}</span>}</span>
               <span className="small muted">{memes.length > 1 ? tr("Plusieurs maps portent ce nom : laquelle ?") : memes.length === 1 ? tr("Relié tout seul à « {0} » dans un instant.", [memes[0].nom]) : tr("Aucune map POP de ce nom.")}</span>
             </span>
             {memes.length > 1 && <Selecteur label={tr("Map pour {0}", [nomDossier(o)])} placeholder={tr("Choisir la map…")} value={String(mapId)}
@@ -702,7 +700,7 @@ function Accueil({ invoke, etat, liaison, relire, aller, prendre, retour }: { in
           </div>
         })}
       </div>}
-      {projets.length === 0 && <p className="small muted" style={{ margin: 0 }}>{tr("Aucun projet UEFN trouvé sur ce PC. Ouvrez votre projet dans UEFN, puis « Actualiser », ou reliez une map avec « Parcourir… ».")}</p>}
+      {projets.length === 0 && <p className="small muted" style={{ margin: 0 }}>{tr("Aucune place ouverte dans Roblox Studio. Ouvrez la place dans Studio (serveur MCP de Studio activé), puis « Actualiser », ou tapez son nom pour relier une map.")}</p>}
       {msg && <p className="small" style={{ margin: 0, color: msg.ok ? 'var(--text)' : 'var(--red)' }}>{msg.texte}</p>}
     </section>
 

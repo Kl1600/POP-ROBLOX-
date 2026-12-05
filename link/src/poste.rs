@@ -3,7 +3,7 @@
 //! `activer_demarrage_auto`, qui garde une copie du fichier de réglages d'UEFN.
 
 use anyhow::{bail, Context, Result};
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -474,37 +474,6 @@ pub fn ouvrir_uefn(projet: &Path) -> Result<String> {
         .unwrap_or_else(|e| e.into_inner())
         .lancer(Instant::now());
     Ok("UEFN démarre avec ce projet présélectionné : cliquez sur « Lancer » dans UEFN.".into())
-}
-
-/// Bilan pour l'assistant : chaque vérification avec son résultat (`null` : pas vérifiable maintenant).
-pub async fn bilan(projet: Option<&Path>, mcp_url: Option<&str>) -> Value {
-    let uefn = uefn_installe();
-    let auto = demarrage_auto();
-    let racine = projet
-        .map(Path::to_path_buf)
-        .unwrap_or_else(|| PathBuf::from("."));
-    let url = crate::mcpdriver::find_url(mcp_url, &racine);
-    let mut m = crate::mcpdriver::Mcp::new(url, Default::default());
-    let (mcp, toolsets, python) = match m.connect_with(true).await {
-        Ok(()) => {
-            let n = m.toolsets.len();
-            let py = m.list_actors().await.is_ok();
-            (true, Some(n), Some(py))
-        }
-        Err(_) => (false, None, None),
-    };
-    json!({
-        "windows": cfg!(windows),
-        "uefn": uefn.map(|p| p.to_string_lossy().to_string()),
-        "uefn_ouvert": uefn_ouvert() || mcp,
-        "mcp": mcp,
-        "toolsets": toolsets,
-        "python": python,
-        "demarrage_auto": demarrage_auto_actif(auto.as_ref().map(|a| a.1), mcp),
-        // Réglage absent des fichiers : UEFN utilise sa valeur par défaut (activé).
-        "demarrage_auto_defaut": auto.is_none(),
-        "reglages_uefn": auto.map(|a| a.0.to_string_lossy().to_string()),
-    })
 }
 
 #[cfg(test)]
