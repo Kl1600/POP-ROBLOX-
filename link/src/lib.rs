@@ -336,6 +336,27 @@ impl Link {
                 out["changed"] = json!(fiches);
                 out["removed"] = json!([]);
             }
+            // Blender → Roblox : asset envoyé par l'Assets API, mis dans la place (annulable : POP supprime l'instance).
+            "asset_insert" => {
+                self.need_studio()?;
+                let id = a["asset_id"].as_i64().filter(|i| *i > 0);
+                let Some(id) = id else {
+                    bail!("asset_id : identifiant d'asset Roblox attendu.");
+                };
+                let mut b = json!({ "asset_id": id });
+                for k in ["name", "folder", "location", "attendu", "texture"] {
+                    if !a[k].is_null() {
+                        b[k] = a[k].clone();
+                    }
+                }
+                let (cree, fiches, infos) = self.studio.inserer(&b).await?;
+                out["created_ids"] = json!([cree]);
+                out["changed"] = json!(fiches);
+                out["removed"] = json!([]);
+                for (k, v) in infos.as_object().cloned().unwrap_or_default() {
+                    out[k] = v;
+                }
+            }
             "actor_duplicate" => {
                 self.need_studio()?;
                 let (crees, fiches) = self.studio.dupliquer(&ids).await?;
@@ -413,8 +434,8 @@ impl Link {
 
 /// Version du protocole entre le relais et le serveur (#158). À augmenter, avec `RELAY_PROTO` dans
 /// `server/src/uefn.rs`, chaque fois que le relais apprend une action : un relais plus ancien est alors signalé
-/// « périmé » dans POP. 1 = relais d'avant #158, qui n'annonce rien. 4 : relais de Roblox Studio (étape 2).
-pub const PROTO: u32 = 4;
+/// « périmé » dans POP. 1 = relais d'avant #158, qui n'annonce rien. 4 : relais de Roblox Studio (étape 2). 5 : `asset_insert` (Blender → Roblox).
+pub const PROTO: u32 = 5;
 
 /// Commande externe lancée sans fenêtre (#410) : depuis POP Roblox (application fenêtrée), Windows ouvrirait sinon une
 /// console noire à chaque appel, ce qui ressemble à un virus.

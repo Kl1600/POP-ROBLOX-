@@ -473,7 +473,7 @@ pub struct Resultat {
     pub apercu: Vec<u8>,
     pub triangles: u64,
     pub objets: u64,
-    /// Ce que l'enveloppe a mesuré (#956) : dimensions en cm, matériaux, collisions, avertissements…
+    /// Ce que l'enveloppe a mesuré (#956) : dimensions en cm, triangles par maillage, matériaux, avertissements…
     #[serde(skip)]
     pub infos: serde_json::Value,
     /// Autres fichiers produits par le script (`sortie.fbx`, `sortie.png`…) et textures `T_*.png` (#972), par nom.
@@ -482,7 +482,7 @@ pub struct Resultat {
 }
 
 /// Script ajouté autour de celui de l'IA ou de l'outil : journal dans le dossier de travail, outils `pop_materiau`,
-/// `pop_finaliser` et `pop_collision` (#956), erreur avec sa ligne, export glTF si le script n'a rien exporté,
+/// et `pop_finaliser` (#956), erreur avec sa ligne, export glTF si le script n'a rien exporté,
 /// mesures (triangles, dimensions en cm, matériaux, avertissements) et aperçu PNG (Cycles sur le processeur : pas
 /// besoin de carte graphique) ; 4 vues si le script pose `POP_APERCU_VUES = True`. Vérifié avec Blender 5.2 (et 4.5) par
 /// le test `enveloppe_avec_blender`.
@@ -494,8 +494,7 @@ sys.stdout = sys.stderr = open(os.path.join(T, "journal.txt"), "w", encoding="ut
 def fin(msg):
     open(os.path.join(T, "erreur.txt"), "w", encoding="utf-8").write(msg)
     sys.exit(1)
-COLLISIONS = ("UCX_", "UBX_", "USP_", "UCP_")
-# --- Outils de POP pour les scripts (#956) : matériau simple, finition pour UEFN, collision simple. ---
+# --- Outils de POP pour les scripts (#956) : matériau simple, finition pour Roblox. ---
 def pop_materiau(nom, couleur, rugosite=0.6, metal=0.0):
     """Matériau PBR simple (Principled BSDF), exporté en FBX et glTF. couleur : (r, g, b) de 0 à 1 ou '#RRGGBB'."""
     if isinstance(couleur, str):
@@ -512,10 +511,10 @@ def pop_materiau(nom, couleur, rugosite=0.6, metal=0.0):
     m.diffuse_color = (*couleur[:3], 1)
     return m
 def pop_finaliser(nom, objets=None, lissage=None, uv=True):
-    """Prépare pour UEFN : un seul objet `nom` (modificateurs appliqués), transformations appliquées, pivot au centre
+    """Prépare pour Roblox : un seul objet (une MeshPart) `nom` (modificateurs appliqués), transformations appliquées, pivot au centre
     de la base (au sol, z = 0), arêtes vives au-delà de `lissage` degrés (None : faces plates), UV dépliées."""
     sc = bpy.context.scene
-    objets = objets or [o for o in sc.objects if o.type in ("MESH", "CURVE", "FONT") and not o.name.upper().startswith(COLLISIONS)]
+    objets = objets or [o for o in sc.objects if o.type in ("MESH", "CURVE", "FONT")]
     if not objets:
         raise ValueError("pop_finaliser : aucun objet à finaliser")
     if bpy.context.object and bpy.context.object.mode != "OBJECT":
@@ -551,24 +550,6 @@ def pop_finaliser(nom, objets=None, lissage=None, uv=True):
         bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.02)
         bpy.ops.object.mode_set(mode="OBJECT")
     return o
-def pop_collision(objet, boites=None):
-    """Collision simple pour UEFN : boîtes UCX_<nom>_NN (convexes). boites : [(centre, taille)] en mètres ; sans
-    boites, une boîte autour de l'objet."""
-    vs = [objet.matrix_world @ v.co for v in objet.data.vertices]
-    if not boites:
-        lo = Vector([min(v[i] for v in vs) for i in range(3)])
-        hi = Vector([max(v[i] for v in vs) for i in range(3)])
-        boites = [((lo + hi) / 2, hi - lo)]
-    out = []
-    for i, (c, t) in enumerate(boites[:10]):
-        bpy.ops.mesh.primitive_cube_add(size=1, location=c)
-        b = bpy.context.object
-        b.scale = t
-        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-        b.name = b.data.name = "UCX_%s_%02d" % (objet.name, i + 1)
-        b.display_type = "WIRE"
-        out.append(b)
-    return out
 TEXTURES = {"liste": None, "avert": []}
 def pop_textures():
     """Textures des matériaux exportés (#972) : chaque image d'un nœud Image Texture (cuite, peinte ou chargée) est
@@ -577,7 +558,7 @@ def pop_textures():
     if TEXTURES["liste"] is not None:
         return TEXTURES["liste"]
     liste, avert, vues, noms = [], TEXTURES["avert"], set(), set()
-    objs = [o for o in bpy.context.scene.objects if o.type == "MESH" and not o.name.upper().startswith(COLLISIONS)]
+    objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     mats = {s.material for o in objs for s in o.material_slots if s.material and s.material.node_tree}
     for m in sorted(mats, key=lambda m: m.name):
         for n in m.node_tree.nodes:
@@ -599,10 +580,10 @@ def pop_textures():
             if max(w, h) > 4096:
                 f = 4096 / max(w, h)
                 im.scale(max(1, round(w * f)), max(1, round(h * f)))
-                avert.append("Texture %s réduite de %d × %d à %d × %d (4096 px au plus dans UEFN)." % (nom, w, h, im.size[0], im.size[1]))
+                avert.append("Texture %s réduite de %d × %d à %d × %d (4096 px au plus dans Roblox)." % (nom, w, h, im.size[0], im.size[1]))
                 w, h = im.size
             if w & (w - 1) or h & (h - 1):
-                avert.append("Texture %s : %d × %d n'est pas une puissance de deux (512, 1024, 2048…) : UEFN la garde sans mipmaps." % (nom, w, h))
+                avert.append("Texture %s : %d × %d n'est pas une puissance de deux (512, 1024, 2048…) , conseillée pour Roblox." % (nom, w, h))
             chemin = os.path.join(T, nom + ".png")
             im.filepath_raw = chemin
             im.file_format = "PNG"
@@ -614,7 +595,7 @@ def pop_textures():
             liste.append({"fichier": nom + ".png", "taille": [w, h], "materiau": m.name})
     TEXTURES["liste"] = liste
     return liste
-G = {"__name__": "__main__", "TRAVAIL": T, "pop_materiau": pop_materiau, "pop_finaliser": pop_finaliser, "pop_collision": pop_collision, "pop_textures": pop_textures}
+G = {"__name__": "__main__", "TRAVAIL": T, "pop_materiau": pop_materiau, "pop_finaliser": pop_finaliser, "pop_textures": pop_textures}
 def erreur_claire(e, src):
     """Erreur du script avec sa ligne (#956) : « script.py, ligne N : code », l'erreur, puis la fin de la pile."""
     n = e.lineno if isinstance(e, SyntaxError) and e.filename == "script.py" else None
@@ -639,8 +620,7 @@ if bpy.context.object and bpy.context.object.mode != "OBJECT":
     bpy.ops.object.mode_set(mode="OBJECT")
 sc = bpy.context.scene
 tous = [o for o in sc.objects if o.type == "MESH"]
-collisions = [o for o in tous if o.name.upper().startswith(COLLISIONS)]
-objets = [o for o in tous if o not in collisions]
+objets = tous
 if not objets:
     fin("Le script n'a créé aucun objet 3D.")
 dg = bpy.context.evaluated_depsgraph_get()
@@ -678,13 +658,14 @@ if not pts:
 lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
 hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
 if len(objets) > 1:
-    avert.append("%d objets : UEFN importera un mesh par objet. Joignez-les en un seul (pop_finaliser)." % len(objets))
+    avert.append("%d objets : Roblox fera une MeshPart par objet dans un Model. Joignez-les (pop_finaliser) sauf s'ils doivent bouger à part." % len(objets))
 if abs(lo.z) > 0.01 or abs(lo.x + hi.x) > 0.02 or abs(lo.y + hi.y) > 0.02:
     avert.append("Pivot : l'objet doit être posé au sol (z min = 0) et centré sur l'origine en X et Y.")
 if len(objets) == 1 and objets[0].location.length > 0.001:
-    avert.append("L'origine de l'objet n'est pas en (0, 0, 0) : elle sert de pivot dans UEFN.")
+    avert.append("L'origine de l'objet n'est pas en (0, 0, 0) : elle sert de pivot dans Roblox.")
 infos = {"triangles": tri, "objets": len(objets), "dimensions_cm": cm(hi - lo), "min_cm": cm(lo), "max_cm": cm(hi),
-         "materiaux": sorted({x for d in details for x in d["materiaux"]}), "collisions": [o.name for o in collisions],
+         "materiaux": sorted({x for d in details for x in d["materiaux"]}),
+         "maillages": [{"nom": d["nom"], "triangles": d["triangles"]} for d in details],
          "details": details[:20], "avertissements": avert[:20]}
 # Textures (#972) : déjà enregistrées par l'export FBX de POP, sinon maintenant (glTF et création).
 infos["textures"] = pop_textures()
@@ -692,8 +673,6 @@ infos["avertissements"] = (avert + TEXTURES["avert"])[:20]
 sortie = os.path.join(T, "sortie.glb")
 if not os.path.exists(sortie):
     bpy.ops.export_scene.gltf(filepath=sortie, export_format="GLB")
-for o in collisions:
-    o.hide_render = True
 c = (lo + hi) / 2
 r = max((hi - lo).length / 2, 0.01)
 cam = bpy.data.objects.new("pop_camera", bpy.data.cameras.new("pop_camera"))
@@ -1466,7 +1445,7 @@ mod tests {
             r
         };
         // Un cube de 2 m posé au sol, pivot au centre : 200 cm, aucun avertissement, planche de 768 px.
-        let (ok, infos, png, _) = lancer("import bpy\nbpy.ops.mesh.primitive_cube_add(size=2, location=(0, 0, 1))\nbpy.context.object.data.materials.append(pop_materiau('Gris', '#808080'))\no = pop_finaliser('Cube', lissage=30)\npop_collision(o)\nPOP_APERCU_VUES = True\n");
+        let (ok, infos, png, _) = lancer("import bpy\nbpy.ops.mesh.primitive_cube_add(size=2, location=(0, 0, 1))\nbpy.context.object.data.materials.append(pop_materiau('Gris', '#808080'))\no = pop_finaliser('Cube', lissage=30)\nPOP_APERCU_VUES = True\n");
         assert!(ok);
         let i: serde_json::Value = serde_json::from_slice(&infos).unwrap();
         assert_eq!(
@@ -1478,7 +1457,10 @@ mod tests {
             (i["triangles"].as_u64(), i["objets"].as_u64()),
             (Some(12), Some(1))
         );
-        assert_eq!(i["collisions"], serde_json::json!(["UCX_Cube_01"]));
+        assert_eq!(
+            i["maillages"],
+            serde_json::json!([{ "nom": "Cube", "triangles": 12 }])
+        );
         assert_eq!(i["avertissements"], serde_json::json!([]), "{i}");
         assert!(i["apercu"].as_str().unwrap().contains("4 vues"));
         assert_eq!(&png[16..24], &[0, 0, 3, 0, 0, 0, 3, 0], "PNG de 768 × 768");

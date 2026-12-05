@@ -551,6 +551,57 @@ impl Studio {
         Ok((textes(&r["ids"]), tableau(&r["actors"])))
     }
 
+    /// Blender → Roblox : met l'asset `asset_id` dans la place (InsertService ; sinon l'outil `insert_asset` de Studio)
+    /// ; rend son identifiant et sa fiche, et ce qui a été fait (échelle corrigée, textures posées, taille en studs).
+    pub async fn inserer(&mut self, a: &Value) -> Result<(String, Vec<Value>, Value)> {
+        let r = match self.op("inserer", a).await {
+            Ok(r) => r,
+            Err(e) if e.to_string().contains("POP_LOADASSET:") => {
+                let raison = e.to_string().replace("POP_LOADASSET:", "");
+                if !self.a_outil("insert_asset") {
+                    bail!(
+                        "InsertService:LoadAsset a refusé l'asset {} : {}",
+                        a["asset_id"],
+                        raison.trim()
+                    );
+                }
+                // Repli : l'outil d'insertion de Studio, puis POP adopte le nouvel enfant de Workspace.
+                let avant = self.op("compter", &json!({})).await?["n"]
+                    .as_u64()
+                    .unwrap_or(0);
+                let t = self.outil("insert_asset")?;
+                let props = t["inputSchema"]["properties"]
+                    .as_object()
+                    .cloned()
+                    .unwrap_or_default();
+                let cle = props
+                    .keys()
+                    .find(|k| k.to_lowercase().contains("asset"))
+                    .cloned()
+                    .unwrap_or_else(|| "asset_id".into());
+                let id = &a["asset_id"];
+                let v = if props.get(&cle).is_some_and(|p| p["type"] == "string") {
+                    json!(id.to_string())
+                } else {
+                    id.clone()
+                };
+                self.appel("insert_asset", json!({ cle: v }), DELAI)
+                    .await
+                    .with_context(|| format!("InsertService a refusé l'asset ({}) et l'outil insert_asset de Studio aussi", raison.trim()))?;
+                let mut b = a.clone();
+                b["avant"] = json!(avant);
+                self.op("adopter", &b).await?
+            }
+            Err(e) => return Err(e),
+        };
+        let id = r["id"]
+            .as_str()
+            .ok_or_else(|| anyhow!("Studio n'a rien inséré"))?
+            .to_string();
+        let infos = json!({ "echelle": r["echelle"], "textures_posees": r["textures"], "meshparts": r["meshparts"], "taille_studs": r["taille"] });
+        Ok((id, tableau(&r["actors"]), infos))
+    }
+
     pub async fn selectionner(&mut self, ids: &[String]) -> Result<usize> {
         let r = self.op("selectionner", &json!({ "ids": ids })).await?;
         Ok(r["n"].as_u64().unwrap_or(0) as usize)
@@ -781,14 +832,22 @@ pub fn script(op: &str, args: &Value) -> Result<String> {
         "supprimer" => LUA_SUPPRIMER,
         "restaurer" => LUA_RESTAURER,
         "selectionner" => LUA_SELECTIONNER,
+        "inserer" => LUA_INSERER,
+        "compter" => LUA_COMPTER,
+        "adopter" => LUA_ADOPTER,
         _ => bail!("opération inconnue : {op}"),
     };
     let j = args.to_string();
     if j.contains("]=====]") {
         bail!("paramètres refusés (séquence réservée)");
     }
+    let finir = if matches!(op, "inserer" | "adopter") {
+        LUA_FINIR
+    } else {
+        ""
+    };
     Ok(format!(
-        "-- POP:op={op}\nlocal ARGS = game:GetService(\"HttpService\"):JSONDecode([=====[{j}]=====])\n{LUA_COMMUN}\n{corps}"
+        "-- POP:op={op}\nlocal ARGS = game:GetService(\"HttpService\"):JSONDecode([=====[{j}]=====])\n{LUA_COMMUN}\n{finir}\n{corps}"
     ))
 }
 
@@ -1168,6 +1227,108 @@ end
 return "POPJSON:" .. HttpService:JSONEncode(R)
 "##;
 
+/// Blender → Roblox : remise en forme d'un asset inséré (`x`) dans l'enregistrement en cours. Ancré, nommé, rangé ;
+/// remis à la taille attendue (`ARGS.attendu`, studs) si Roblox l'a importé à une autre échelle ; texture de couleur
+/// posée sur les `MeshPart` qui n'en ont pas ; posé au sol en `ARGS.location` (ou devant la caméra).
+const LUA_FINIR: &str = r##"
+local function taille(x)
+	if x:IsA("Model") then local _, t = x:GetBoundingBox() return t end
+	return x.Size
+end
+local function finir(x)
+	nouvelId(x)
+	if ARGS.name and ARGS.name ~= "" then x.Name = ARGS.name end
+	local parent = workspace
+	if ARGS.folder and ARGS.folder ~= "" then
+		parent = trouver(ARGS.folder)
+		if not parent then error("dossier introuvable : " .. ARGS.folder, 0) end
+	end
+	x.Parent = parent
+	local parts = x:GetDescendants()
+	table.insert(parts, x)
+	R.meshparts = 0
+	R.textures = 0
+	for _, d in ipairs(parts) do
+		if d:IsA("BasePart") then d.Anchored = true end
+		if d:IsA("MeshPart") then
+			R.meshparts = R.meshparts + 1
+			if ARGS.texture and ARGS.texture ~= "" and d.TextureID == "" and not d:FindFirstChildOfClass("SurfaceAppearance") then
+				d.TextureID = ARGS.texture
+				R.textures = R.textures + 1
+			end
+		end
+	end
+	if ARGS.attendu then
+		local t = taille(x)
+		local plus = math.max(t.X, t.Y, t.Z)
+		local voulu = math.max(ARGS.attendu[1], ARGS.attendu[2], ARGS.attendu[3])
+		if plus > 0 and voulu > 0 then
+			local f = voulu / plus
+			if math.abs(f - 1) > 0.05 then
+				if x:IsA("Model") then x:ScaleTo(x:GetScale() * f) else x.Size = x.Size * f end
+				R.echelle = f
+			end
+		end
+	end
+	local pos
+	if ARGS.location then
+		pos = Vector3.new(ARGS.location[1], ARGS.location[2], ARGS.location[3])
+	else
+		local cam = workspace.CurrentCamera
+		pos = cam and (cam.CFrame.Position + cam.CFrame.LookVector * 20) or Vector3.new(0, 0, 0)
+	end
+	if x:IsA("Model") then
+		local cf, t = x:GetBoundingBox()
+		local bas = cf.Position - Vector3.new(0, t.Y / 2, 0)
+		x:PivotTo(x:GetPivot() + (pos - bas))
+	elseif x:IsA("BasePart") then
+		x.Position = pos + Vector3.new(0, x.Size.Y / 2, 0)
+	end
+	R.id = ident(x)
+	R.actors = { fiche(x) }
+	R.taille = vec(taille(x))
+end
+"##;
+
+/// Charge l'asset par `InsertService:LoadAsset` (assets du créateur de la place) ; rend un `Model` qui le contient.
+const LUA_INSERER: &str = r##"
+local x
+enregistrer("POP : insertion d'un asset", function()
+	local ok, m = pcall(function() return game:GetService("InsertService"):LoadAsset(ARGS.asset_id) end)
+	if not ok or not m then error("POP_LOADASSET:" .. tostring(m), 0) end
+	local enfants = m:GetChildren()
+	if #enfants == 1 and (enfants[1]:IsA("Model") or enfants[1]:IsA("BasePart")) then
+		x = enfants[1]
+		x.Parent = nil
+		m:Destroy()
+	else
+		x = m
+	end
+	finir(x)
+end)
+return "POPJSON:" .. HttpService:JSONEncode(R)
+"##;
+
+/// Nombre d'enfants de Workspace (avant l'outil `insert_asset` de Studio).
+const LUA_COMPTER: &str = r##"
+R.n = #workspace:GetChildren()
+return "POPJSON:" .. HttpService:JSONEncode(R)
+"##;
+
+/// Après l'outil `insert_asset` de Studio : prend le nouvel enfant de Workspace (après les `ARGS.avant` premiers) et le
+/// remet en forme comme une insertion de POP.
+const LUA_ADOPTER: &str = r##"
+local enfants = workspace:GetChildren()
+local x
+for i = #enfants, (ARGS.avant or 0) + 1, -1 do
+	local c = enfants[i]
+	if c:GetAttribute("POP_Id") == nil and (c:IsA("Model") or c:IsA("BasePart")) then x = c break end
+end
+if not x then error("Studio n'a rien inséré dans Workspace", 0) end
+enregistrer("POP : insertion d'un asset", function() finir(x) end)
+return "POPJSON:" .. HttpService:JSONEncode(R)
+"##;
+
 const LUA_SELECTIONNER: &str = r##"
 local l = {}
 for _, id in ipairs(ARGS.ids) do
@@ -1303,6 +1464,19 @@ mod tests {
         assert!(s.contains("local function trouver") && s.contains("POPJSON:"));
         assert!(script("poser", &json!({ "name": "]=====]" })).is_err());
         assert!(script("inconnue", &json!({})).is_err());
+        // Blender → Roblox : insertion avec la remise en forme commune.
+        let s = script("inserer", &json!({ "asset_id": 12 })).unwrap();
+        assert!(
+            s.contains("InsertService")
+                && s.contains("local function finir")
+                && s.contains("ScaleTo")
+        );
+        assert!(script("adopter", &json!({ "avant": 3 }))
+            .unwrap()
+            .contains("local function finir"));
+        assert!(!script("poser", &json!({}))
+            .unwrap()
+            .contains("local function finir"));
     }
 
     #[test]
