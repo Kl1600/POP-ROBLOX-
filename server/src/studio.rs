@@ -12,41 +12,49 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::FromRow;
 
+/// Vérification avant publication (Lancer et suivre) : règles de Roblox, vérifiées le 05/12/2026 dans
+/// about.roblox.com/community-standards et create.roblox.com/docs (Content maturity and compliance ; Create and publish
+/// games and places ; Text filtering ; Developer Products ; Data stores). (clé, titre, règle.)
 pub const DEFAULT_CHECKS: &[(&str, &str, &str)] = &[
     (
-        "title",
-        "Titre",
-        "Pas de mention de V-Bucks, d’XP ni de récompense trompeuse.",
+        "titre",
+        "Titre et description",
+        "Décrivent le vrai jeu : rien de trompeur, de racoleur ni de copié sur un autre jeu (Community Standards).",
     ),
     (
-        "thumbnail",
-        "Vignette",
-        "Image fidèle au jeu, sans texte racoleur ni faux éléments d’interface.",
+        "classification",
+        "Questionnaire de classification",
+        "Rempli dans le Creator Hub et à jour après chaque changement de contenu ; sans classification, le jeu est restreint pour tous.",
     ),
     (
-        "description",
-        "Description",
-        "Décrit le vrai gameplay, sans promesse de gains.",
+        "publication",
+        "Conditions de publication",
+        "Compte en règle d’au moins 2 jours et contrôle d’âge fait ; pour tous les âges : vérification d’identité, validation en deux étapes et classification Minimal, Mild ou Moderate.",
     ),
     (
-        "tags",
-        "Tags",
-        "Tags pertinents, en nombre autorisé, cohérents avec le gameplay.",
+        "taille",
+        "Taille de la place",
+        "100 Mo au plus, sinon l’enregistrement et la publication peuvent échouer.",
     ),
     (
-        "rating",
-        "Classification d’âge",
-        "Questionnaire de classification rempli et cohérent.",
+        "texte",
+        "Filtrage du texte",
+        "Tout texte écrit par un joueur et montré aux autres passe par TextService:FilterStringAsync ; le chat passe par TextChatService.",
     ),
     (
-        "notes",
-        "Notes de version",
-        "Changements de la version résumés clairement.",
+        "liens",
+        "Pas de sortie de Roblox",
+        "Aucun lien ni incitation à quitter Roblox, aucune demande d’informations personnelles.",
     ),
     (
-        "memory",
-        "Mémoire et performances",
-        "Budget mémoire de l’île respecté sur toutes les plateformes.",
+        "achats",
+        "Achats",
+        "Produits donnés seulement dans ProcessReceipt (serveur), sans doublon ; objets aléatoires payants avec leurs probabilités affichées avant l’achat ; pas de jeu d’argent.",
+    ),
+    (
+        "donnees",
+        "Données des joueurs",
+        "Sauvegardes testées sur une copie de test : l’accès de Studio aux API (Enable Studio Access to API Services) peut écraser les vraies données.",
     ),
 ];
 
@@ -61,7 +69,7 @@ pub async fn seed_map_defaults(st: &AppState, map_id: i64) -> Result<(), AppErro
     for (t, title, owner) in [
         (
             "10:00",
-            "Vérifier que la version validée par Epic est la bonne",
+            "Vérifier dans Studio que la place à publier est la bonne version",
             "",
         ),
         ("14:00", "Dernier playtest de contrôle (30 min)", ""),

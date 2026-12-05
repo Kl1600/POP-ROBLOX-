@@ -23,7 +23,7 @@ export default function Launch() {
   const [tab, setTab] = useState<Onglet>(onglet)
   useEffect(() => { setTab(onglet) }, [onglet])
   const { map } = useApp()
-  // Contrôle du niveau et scénarios joués à côté d'UEFN (anciennes Vérifications de Forge, #884) : seulement dans Forge.
+  // Contrôle du niveau et scénarios joués à côté de Roblox Studio (anciennes Vérifications de Forge, #884) : seulement dans Forge.
   const invoke = invokeForge()
   return (
     <main className="content">
@@ -48,11 +48,11 @@ function Checks() {
   return <>
     <div className="tiles">
       <div className="card"><div className="lab">{tr("Points conformes")}</div><div className="num">{count('ok')} / {data.length}</div><div className="bar" style={{ marginTop: 12 }}><span style={{ width: `${(count('ok') / data.length) * 100}%` }} /></div></div>
-      <div className="card"><div className="lab">{tr("À corriger")}</div><div className="num">{count('warn')}</div><div className="muted">{tr("avant l'envoi en modération")}</div></div>
+      <div className="card"><div className="lab">{tr("À corriger")}</div><div className="num">{count('warn')}</div><div className="muted">{tr("avant de publier sur Roblox")}</div></div>
       <div className="card"><div className="lab">{tr("Bloquants")}</div><div className="num">{count('block')}</div><div className="muted">{tr("empêchent la publication")}</div></div>
     </div>
     <section className="card">
-      <CardHead title={tr("Vérification avant publication")} sub={tr("Liste indicative à aligner sur les règles de modération Epic en vigueur.")} />
+      <CardHead title={tr("Vérification avant publication")} sub={tr("Règles de Roblox vérifiées dans sa documentation le 05/12/2026 (Community Standards, classification, publication) : relisez-les si elles ont changé.")} />
       <div className="list">
         {data.map(c => { const [l, cls, I] = ST[c.status]; return (
           <div key={c.key} className="li" style={{ flexWrap: 'wrap' }}>
@@ -95,7 +95,7 @@ function Swap() {
         {data.open.length === 0 && <p className="muted">{tr("Aucune map à tester pour le moment.")}</p>}
           <div className="list">{data.open.map((m: any) => (
             <div key={m.id} className="li" style={{ flexWrap: 'wrap' }}>
-              <div style={{ flex: '1 1 180px' }}><div style={{ fontWeight: 500 }}>{m.map}</div><div className="small muted">{tr("{0} · {1} min · {2}{3}", [m.genre, m.minutes, m.studio, m.island_code ? tr(" · code {0}", [m.island_code]) : ''])}{m.scenarios?.length ? ' · ' + tr("{0} scénario(s) à jouer", [m.scenarios.length]) : ''}</div></div>
+              <div style={{ flex: '1 1 180px' }}><div style={{ fontWeight: 500 }}>{m.map}</div><div className="small muted">{tr("{0} · {1} min · {2}{3}", [m.genre, m.minutes, m.studio, m.island_code ? tr(" · place {0}", [m.island_code]) : ''])}{m.scenarios?.length ? ' · ' + tr("{0} scénario(s) à jouer", [m.scenarios.length]) : ''}</div></div>
               <span className="badge">{tr("+{0} crédits", [m.reward])}</span>
               <button className="btn" disabled={m.done} onClick={() => setTesting(m)}>{m.done ? tr("Déjà testée") : tr("Tester")}</button>
             </div>
@@ -116,7 +116,7 @@ function Swap() {
               <label className="label">{tr("Crédits / test")}<input className="field" type="number" min={5} max={100} value={req.reward} onChange={e => setReq({ ...req, reward: Number(e.target.value) })} /></label>
               <label className="label">{tr("Minutes")}<input className="field" type="number" min={5} max={60} value={req.minutes} onChange={e => setReq({ ...req, minutes: Number(e.target.value) })} /></label>
             </div>
-            <label className="label">{tr("Code de l'île")}<input className="field mono" value={req.island_code} onChange={e => setReq({ ...req, island_code: e.target.value })} placeholder="1234-5678-9012" /></label>
+            <label className="label">{tr("Identifiant de la place")}<input className="field mono" value={req.island_code} onChange={e => setReq({ ...req, island_code: e.target.value })} placeholder="1234567890" /></label>
             {prets.length > 0 && <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
               <legend className="label" style={{ marginBottom: 6 }}>{tr("Scénarios à faire jouer (facultatif, 5 au plus)")}</legend>
               <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>{prets.map(s => <label key={s.id} className="chip"><input type="checkbox" checked={req.scenarios.includes(s.id)} onChange={() => basculer(s.id)} />{s.title}</label>)}</div>
@@ -155,7 +155,7 @@ function Questionnaire({ m, onClose, onDone }: { m: any; onClose: () => void; on
     <Modal onClose={onClose} label={tr("Questionnaire guidé")}>
       <form className="stack" onSubmit={submit}>
         <h2 style={{ margin: 0, fontWeight: 400 }}>{tr("Questionnaire · {0}", [m.map])}</h2>
-        <p className="muted" style={{ margin: 0 }}>{tr("Jouez {0} minutes{1}, puis répondez.", [m.minutes, m.island_code ? ` (code ${m.island_code})` : ''])}</p>
+        <p className="muted" style={{ margin: 0 }}>{tr("Jouez {0} minutes{1}, puis répondez.", [m.minutes, m.island_code ? ` (place ${m.island_code})` : ''])}</p>
         {m.scenarios?.length > 0 && <div className="stack" style={{ gap: 6 }}>
           <div style={{ fontWeight: 500 }}>{tr("Scénarios à jouer")}</div>
           {m.scenarios.map((s: any) => <div key={s.id} className="row" style={{ gap: 8 }}>
