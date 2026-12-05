@@ -41,3 +41,8 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 futures = "0.3"
 anyhow = "1"
+# Clé Open Cloud de Roblox (#4) : trousseau du système (Gestionnaire d'identification Windows, Trousseau macOS,
+# Secret Service Linux par zbus, sans libdbus). La clé en mémoire est effacée dès qu'elle ne sert plus.
+keyring = { version = "3.6", features = ["apple-native", "windows-native", "async-secret-service", "async-io", "crypto-rust"] }
+zeroize = "1"
+bytes = "1"

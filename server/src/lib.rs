@@ -60,6 +60,7 @@ mod questions;
 mod ranger;
 mod resume;
 mod retours;
+mod roblox;
 mod roles;
 mod s3;
 mod scenarios;
@@ -108,6 +109,8 @@ pub struct AppState {
     pub dummy_hash: String,
     pub relays: Arc<uefn::RelayHub>,
     pub http: reqwest::Client,
+    /// Clé Open Cloud (trousseau) et adresse d'Open Cloud (#4).
+    pub roblox: Arc<roblox::Roblox>,
 }
 
 /// État d'application pour les tests de routes : base SQLite en mémoire, migrations appliquées.
@@ -132,6 +135,7 @@ pub async fn test_state() -> AppState {
         dummy_hash: auth::hash_password("mot-de-passe-factice").unwrap(),
         relays: Arc::new(uefn::RelayHub::default()),
         http: reqwest::Client::new(),
+        roblox: Arc::new(roblox::Roblox::memoire("http://127.0.0.1:9")),
     }
 }
 
@@ -467,6 +471,30 @@ fn api() -> Router<AppState> {
         .route("/api/maps/{mid}/guide", get(guide::guide))
         .route("/api/maps/{mid}/guide/ask", get(guide::ask))
         .route("/api/maps/{mid}/report", get(report))
+        .route("/api/roblox/compte", get(roblox::routes::compte))
+        .route(
+            "/api/roblox/fonctions",
+            put(roblox::routes::changer_fonctions),
+        )
+        .route(
+            "/api/roblox/cle",
+            post(roblox::routes::enregistrer_cle).delete(roblox::routes::supprimer_cle),
+        )
+        .route(
+            "/api/roblox/cle/verifier",
+            post(roblox::routes::verifier_cle),
+        )
+        .route("/api/roblox/journal", get(roblox::routes::journal))
+        .route(
+            "/api/roblox/journal/{id}/annuler",
+            post(roblox::routes::annuler),
+        )
+        .route(
+            "/api/maps/{mid}/roblox",
+            get(roblox::routes::lien)
+                .put(roblox::routes::changer_lien)
+                .delete(roblox::routes::retirer_lien),
+        )
         // Tâches
         .route(
             "/api/maps/{mid}/tasks",
@@ -874,6 +902,7 @@ pub async fn run(
         http: reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(30))
             .build()?,
+        roblox: Arc::new(roblox::Roblox::systeme()),
     };
     local::compte(&st)
         .await
