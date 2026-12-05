@@ -1367,6 +1367,8 @@ details.fold:not([open]) > summary .chead,details.fold:not([open]) > summary > *
 .forge-titlebar button:hover{background:rgb(28,28,28);color:rgb(245,245,245)}
 .forge-titlebar button.fermer:hover{background:rgb(196,43,28);color:#fff}
 .forge-titlebar button:focus-visible{outline:2px solid #ED753E;outline-offset:-2px}
+/* macOS (issue #3) : les boutons natifs de la fenêtre sont à gauche, par-dessus la barre ; le nom se décale. */
+.forge-titlebar-mac .forge-titlebar-nom{padding-left:80px}
 .forge-shell .app{height:calc(100vh / var(--ui-zoom) - 34px);min-height:0}
 .forge-shell .side{height:calc(100vh / var(--ui-zoom) - 34px);padding-top:8px}
 /* #880 : pied de la barre (Discord + profil) collé en bas de la fenêtre ; le fond noir masque les onglets qui défilent dessous. */

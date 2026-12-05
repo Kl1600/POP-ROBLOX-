@@ -132,6 +132,7 @@ fn autoriser(app: &AppHandle, u: &Url) {
         .permission("allow-projet-ouvert")
         .permission("allow-liaison")
         .permission("allow-fenetre")
+        .permission("allow-plateforme")
         .permission("allow-choisir-dossier")
         .permission("allow-action-forge")
         // Capture de l'écran du jeu pour les scénarios de test (#350).
@@ -603,7 +604,16 @@ fn ouvrir_ia(id: String) -> Result<(), String> {
         .find(|a| a.id == id)
         .ok_or("IA inconnue.")?;
     if let Some(exe) = &a.app {
-        return std::process::Command::new(exe)
+        // macOS : l'app est un dossier `.app`, ouvert par `open -a`.
+        #[cfg(target_os = "macos")]
+        let mut c = {
+            let mut c = std::process::Command::new("open");
+            c.arg("-a").arg(exe);
+            c
+        };
+        #[cfg(not(target_os = "macos"))]
+        let mut c = std::process::Command::new(exe);
+        return c
             .spawn()
             .map(|_| ())
             .map_err(|e| format!("Ouverture de {} impossible : {e}", a.nom));
@@ -1041,7 +1051,7 @@ fn direct_relancer(d: tauri::State<'_, direct::Directs>, agent: i64) -> Result<(
     direct::relancer(&d, agent)
 }
 
-/// Connexion de Claude Code au compte Claude de l'utilisateur (#483) : Claude Code s'ouvre dans une console Windows,
+/// Connexion de Claude Code au compte Claude de l'utilisateur (#483) : Claude Code s'ouvre dans une console (Terminal sous macOS),
 /// où l'on tape /login ; Forge ne voit jamais les identifiants.
 #[tauri::command]
 fn connexion_claude() -> Result<(), String> {
@@ -1058,7 +1068,7 @@ fn connexion_claude() -> Result<(), String> {
 }
 
 /// Installe Claude Code avec l'installateur officiel d'Anthropic (#607), après le clic de l'utilisateur dans Forge :
-/// sans droits d'administrateur, dans %USERPROFILE%\.local\bin. Rien n'est téléchargé d'ailleurs.
+/// sans droits d'administrateur, dans le dossier .local/bin de l'utilisateur. Rien n'est téléchargé d'ailleurs.
 #[tauri::command]
 async fn claude_installer() -> Result<(), String> {
     if agents_locaux::outils()
@@ -1068,7 +1078,10 @@ async fn claude_installer() -> Result<(), String> {
         return Ok(());
     }
     let sortie = tauri::async_runtime::spawn_blocking(|| {
-        installer_powershell("irm https://claude.ai/install.ps1 | iex")
+        installer_officiel(
+            "irm https://claude.ai/install.ps1 | iex",
+            "curl -fsSL https://claude.ai/install.sh | bash",
+        )
     })
     .await
     .map_err(|e| e.to_string())??;
@@ -1092,8 +1105,10 @@ async fn claude_installer() -> Result<(), String> {
     }
 }
 
+/// Installateur officiel de l'outil : PowerShell sous Windows, `curl … | sh` sous macOS et Linux (sans droits
+/// d'administrateur ; les outils se rangent dans le dossier de l'utilisateur, ~/.local/bin le plus souvent).
 #[cfg(windows)]
-fn installer_powershell(script: &str) -> Result<String, String> {
+fn installer_officiel(script: &str, _unix: &str) -> Result<String, String> {
     use std::os::windows::process::CommandExt;
     const SANS_FENETRE: u32 = 0x0800_0000;
     let o = std::process::Command::new("powershell")
@@ -1115,8 +1130,18 @@ fn installer_powershell(script: &str) -> Result<String, String> {
 }
 
 #[cfg(not(windows))]
-fn installer_powershell(_script: &str) -> Result<String, String> {
-    Err("L'installation automatique n'existe que sous Windows.".into())
+fn installer_officiel(_windows: &str, script: &str) -> Result<String, String> {
+    let o = std::process::Command::new("/bin/sh")
+        .args(["-c", script])
+        .env("PATH", agents_locaux::path_etendu())
+        .stdin(std::process::Stdio::null())
+        .output()
+        .map_err(|e| format!("Installation impossible : {e}"))?;
+    Ok(format!(
+        "{}{}",
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr)
+    ))
 }
 
 /// Installe Codex avec l'installateur officiel d'OpenAI (#621), après le clic de l'utilisateur dans Forge : sans Node
@@ -1132,7 +1157,10 @@ async fn codex_installer() -> Result<(), String> {
         return Ok(());
     }
     let sortie = tauri::async_runtime::spawn_blocking(|| {
-        installer_powershell("irm https://chatgpt.com/codex/install.ps1 | iex")
+        installer_officiel(
+            "irm https://chatgpt.com/codex/install.ps1 | iex",
+            "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
+        )
     })
     .await
     .map_err(|e| e.to_string())??;
@@ -1146,7 +1174,7 @@ async fn codex_installer() -> Result<(), String> {
     }
 }
 
-/// Connexion de Codex au compte ChatGPT de l'utilisateur (#621) : `codex login` s'ouvre dans une console Windows et
+/// Connexion de Codex au compte ChatGPT de l'utilisateur (#621) : `codex login` s'ouvre dans une console (Terminal sous macOS) et
 /// ouvre le navigateur ; Forge ne voit jamais les identifiants.
 #[tauri::command]
 fn connexion_codex() -> Result<(), String> {
@@ -1171,7 +1199,10 @@ async fn cursor_installer() -> Result<(), String> {
         return Ok(());
     }
     let sortie = tauri::async_runtime::spawn_blocking(|| {
-        installer_powershell("irm 'https://cursor.com/install?win32=true' | iex")
+        installer_officiel(
+            "irm 'https://cursor.com/install?win32=true' | iex",
+            "curl -fsS https://cursor.com/install | bash",
+        )
     })
     .await
     .map_err(|e| e.to_string())??;
@@ -1185,7 +1216,7 @@ async fn cursor_installer() -> Result<(), String> {
     }
 }
 
-/// Connexion de Cursor Agent au compte Cursor (#636) : `agent login` dans une console Windows, qui ouvre le navigateur.
+/// Connexion de Cursor Agent au compte Cursor (#636) : `agent login` dans une console (Terminal sous macOS), qui ouvre le navigateur.
 #[tauri::command]
 fn connexion_cursor() -> Result<(), String> {
     let o = agents_locaux::outils()
@@ -1212,7 +1243,10 @@ async fn gemini_installer() -> Result<(), String> {
         return Ok(());
     }
     let sortie = tauri::async_runtime::spawn_blocking(|| {
-        installer_powershell("irm https://antigravity.google/cli/install.ps1 | iex")
+        installer_officiel(
+            "irm https://antigravity.google/cli/install.ps1 | iex",
+            "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+        )
     })
     .await
     .map_err(|e| e.to_string())??;
@@ -1226,7 +1260,7 @@ async fn gemini_installer() -> Result<(), String> {
     }
 }
 
-/// Connexion de Gemini au compte Google (#640) : `agy` s'ouvre dans une console Windows et propose la connexion dans
+/// Connexion de Gemini au compte Google (#640) : `agy` s'ouvre dans une console (Terminal sous macOS) et propose la connexion dans
 /// le navigateur ; Forge ne voit jamais les identifiants.
 #[tauri::command]
 fn connexion_gemini() -> Result<(), String> {
@@ -1525,15 +1559,17 @@ async fn capture_jeu() -> Result<String, String> {
         })
 }
 
-#[cfg(windows)]
+/// Windows et macOS (xcap ; sous macOS, le système demande l'autorisation « Enregistrement de l'écran » au premier
+/// appel). Linux : Roblox Studio n'y tourne pas, il n'y a pas de jeu à capturer.
+#[cfg(any(windows, target_os = "macos"))]
 fn capture_png() -> Result<Vec<u8>, String> {
     use xcap::{Monitor, Window};
     let jeu = Window::all().ok().and_then(|ws| {
         ws.into_iter().find(|w| {
             let app = w.app_name().unwrap_or_default().to_lowercase();
             let titre = w.title().unwrap_or_default().to_lowercase();
-            // Le client de jeu, pas l'éditeur (« Unreal Editor for Fortnite »).
-            (app.contains("fortniteclient") || titre == "fortnite")
+            // Le client de jeu, pas l'éditeur (« Unreal Editor for Fortnite ») ; Roblox : le lecteur ou Studio.
+            (app.contains("fortniteclient") || titre == "fortnite" || app.contains("roblox"))
                 && !titre.contains("unreal editor")
                 && !w.is_minimized().unwrap_or(true)
         })
@@ -1558,9 +1594,26 @@ fn capture_png() -> Result<Vec<u8>, String> {
     Ok(png.into_inner())
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 fn capture_png() -> Result<Vec<u8>, String> {
-    Err("La capture de l'écran du jeu n'est disponible que sous Windows.".into())
+    Err("Capture du jeu indisponible sous Linux : Roblox Studio ne tourne que sous Windows et macOS.".into())
+}
+
+/// Système de l'application (`windows`, `macos` ou `linux`) : l'interface en déduit la barre de titre (boutons de
+/// macOS à gauche) et si Roblox Studio peut tourner sur ce poste (pas sous Linux).
+#[tauri::command]
+fn plateforme() -> &'static str {
+    nom_plateforme()
+}
+
+fn nom_plateforme() -> &'static str {
+    if cfg!(windows) {
+        "windows"
+    } else if cfg!(target_os = "macos") {
+        "macos"
+    } else {
+        "linux"
+    }
 }
 
 #[tauri::command]
@@ -1639,7 +1692,8 @@ fn journal_dernieres_lignes(n: Option<usize>) -> String {
     pop_link::journal::dernieres_lignes(n.unwrap_or(200).min(2000))
 }
 
-/// Version de Windows (« Microsoft Windows [version 10.0.26200.1234] »), pour la ligne de démarrage du journal.
+/// Version du système (« Microsoft Windows [version 10.0.26200.1234] », « macOS 15.2 », « Ubuntu 24.04 LTS »), pour
+/// la ligne de démarrage du journal.
 fn version_windows() -> String {
     #[cfg(windows)]
     {
@@ -1657,9 +1711,27 @@ fn version_windows() -> String {
         }
         "Windows (version inconnue)".into()
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
     {
-        std::env::consts::OS.into()
+        std::process::Command::new("sw_vers")
+            .arg("-productVersion")
+            .output()
+            .ok()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .filter(|v| !v.is_empty())
+            .map(|v| format!("macOS {v}"))
+            .unwrap_or_else(|| "macOS (version inconnue)".into())
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::fs::read_to_string("/etc/os-release")
+            .ok()
+            .and_then(|t| {
+                t.lines()
+                    .find_map(|l| l.strip_prefix("PRETTY_NAME="))
+                    .map(|v| v.trim_matches('"').to_string())
+            })
+            .unwrap_or_else(|| "Linux".into())
     }
 }
 
@@ -1764,7 +1836,8 @@ fn main() {
             lowmesh_reduire,
             creation_garder,
             journal_ouvrir_dossier,
-            journal_dernieres_lignes
+            journal_dernieres_lignes,
+            plateforme
         ])
         .setup(|app| {
             // Le serveur local d'abord : la page locale l'attend avant d'ouvrir POP.
@@ -1782,9 +1855,18 @@ fn main() {
                 }
             }
             let h = app.handle().clone();
-            let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title("POP Roblox")
-                .decorations(false)
+            let b = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+                .title("POP Roblox");
+            // Barre de titre dessinée par la page (#78). macOS : les boutons natifs (fermer, réduire, agrandir)
+            // restent, à gauche, par-dessus la barre de la page, qui leur laisse la place (issue #3).
+            #[cfg(target_os = "macos")]
+            let b = b
+                .decorations(true)
+                .title_bar_style(tauri::TitleBarStyle::Overlay)
+                .hidden_title(true);
+            #[cfg(not(target_os = "macos"))]
+            let b = b.decorations(false);
+            let w = b
                 .inner_size(1400.0, 900.0)
                 .min_inner_size(900.0, 600.0)
                 .center()
@@ -1799,8 +1881,9 @@ fn main() {
             *app.state::<Home>().0.lock().unwrap() = w.url().ok();
             {
                 use tauri_plugin_deep_link::DeepLinkExt;
-                // L'installateur enregistre pop-roblox:// ; on le refait au lancement (copie portable, mise à jour).
-                #[cfg(windows)]
+                // L'installateur enregistre pop-roblox:// ; on le refait au lancement (copie portable, mise à jour,
+                // AppImage sous Linux). macOS : le schéma vient de l'Info.plist du paquet .app.
+                #[cfg(any(windows, target_os = "linux"))]
                 let _ = app.deep_link().register_all();
                 if let Ok(Some(liens)) = app.deep_link().get_current() {
                     if let Some(l) = liens.first() {
@@ -1840,6 +1923,16 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::{check, cible_de, normalize, page_pop};
+
+    /// Issue #3 : la plateforme annoncée à l'interface est celle de la compilation.
+    #[test]
+    fn plateforme_du_systeme() {
+        let p = super::plateforme();
+        assert!(["windows", "macos", "linux"].contains(&p));
+        assert_eq!(p == "windows", cfg!(windows));
+        assert_eq!(p == "macos", cfg!(target_os = "macos"));
+        assert!(!super::version_windows().is_empty());
+    }
 
     #[test]
     fn seul_le_serveur_local_s_ouvre_dans_la_fenetre() {

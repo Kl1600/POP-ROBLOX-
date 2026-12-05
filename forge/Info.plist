@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- macOS : sans cette phrase, le système ferme l'application au premier accès au micro (dictée locale). -->
+  <key>NSMicrophoneUsageDescription</key>
+  <string>POP Roblox utilise le micro pour la dictée vocale. Le son est transcrit sur ce Mac et ne le quitte pas.</string>
+</dict>
+</plist>

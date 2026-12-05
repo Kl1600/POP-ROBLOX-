@@ -55,6 +55,7 @@
     "allow-projet-ouvert",
     "allow-liaison",
     "allow-fenetre",
+    "allow-plateforme",
     "allow-action-forge",
     "allow-choisir-dossier",
     "allow-capture-jeu",

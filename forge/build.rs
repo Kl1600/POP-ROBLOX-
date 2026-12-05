@@ -51,6 +51,7 @@ fn main() {
             "projet_ouvert",
             "liaison",
             "fenetre",
+            "plateforme",
             "action_forge",
             "choisir_dossier",
             "capture_jeu",

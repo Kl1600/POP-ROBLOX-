@@ -2,7 +2,7 @@
 name = "pop-roblox"
 version = "0.1.0"
 edition = "2021"
-description = "POP Roblox : application de bureau Windows de Kl1600 pour Roblox Studio"
+description = "POP Roblox : application de bureau de Kl1600 pour Roblox Studio (Windows, macOS, Linux)"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -36,5 +36,6 @@ sha1 = "0.10"
 # Jeton d'entrée du compte local, tiré au hasard à chaque ouverture.
 rand = "0.8"
 
-[target.'cfg(windows)'.dependencies]
+# Capture d'écran du jeu : Windows et macOS (Roblox Studio n'existe pas sous Linux).
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 xcap = "0.9"

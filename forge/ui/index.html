@@ -39,6 +39,9 @@
   .barre button:hover { background:rgb(28,28,28); color:rgb(245,245,245); }
   .barre button.fermer:hover { background:rgb(196,43,28); color:#fff; }
   .barre svg { width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:1.5; }
+  /* macOS (issue #3) : boutons natifs de la fenêtre à gauche, par-dessus la barre ; pas d'autres boutons. */
+  .barre.mac span { padding-left:80px; }
+  .barre.mac button { display:none; }
   /* Écran de démarrage (#690) : visible dès l'ouverture, remplacé par la carte si POP ne s'ouvre pas. */
   .demarrage { display:flex; flex-direction:column; align-items:center; gap:28px; color:rgb(245,245,245); text-align:center; }
   .demarrage[hidden] { display:none; }
