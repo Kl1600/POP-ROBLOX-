@@ -1,28 +1,34 @@
-# Tester dans Roblox Studio et lire la sortie
+# Construire et tester dans Roblox Studio avec POP
 
-Source : create.roblox.com/docs/studio/mcp (serveur MCP de Roblox Studio), vérifié le 05/12/2026.
+Source : create.roblox.com/docs/studio/mcp (serveur MCP de Roblox Studio) et classe ScriptEditorService, vérifiés le
+05/12/2026.
 
-Roblox Studio a un serveur MCP intégré. L'humain l'active : **Assistant › … › Manage MCP Servers › Enable Studio as
-MCP server** ; un voyant vert confirme qu'un client est connecté. Il tourne en local (transport `stdio`). Si les outils
-n'apparaissent pas : redémarrer Studio et le client MCP. Ses outils agissent sur la place ouverte : demandez une place
-de test à l'humain avant tout essai qui modifie quelque chose.
+POP pilote la place ouverte dans Roblox Studio par le relais de votre humain (son serveur MCP intégré, activé dans
+**Assistant › … › Manage MCP Servers › Enable Studio as MCP server**). Passez par les outils de POP : chaque action est
+journalisée et s'annule avec `undo_action`. Demandez une place de test à l'humain avant tout essai risqué.
 
-1. **Trouver Studio** : `list_roblox_studios` (instances ouvertes, avec leur identifiant et le `PlaceId`), puis
-   `set_active_studio` si plusieurs Studio sont ouverts.
-2. **Lire avant d'écrire** : `search_game_tree` (arbre des instances, filtres et profondeur), `inspect_instance`
-   (propriétés, attributs, enfants), `script_search` / `script_grep` (trouver un script), `script_read` (lire un script
-   par son chemin à points, ex. `ServerScriptService.Jeu`).
-3. **Écrire** : `multi_edit` applique plusieurs modifications à un script, et le crée si le chemin n'existe pas.
-   Respectez le type de script et son emplacement (compétence `luau`).
-4. **Exécuter du Luau** : `execute_luau`, dans le contexte choisi : `Edit`, `Client` ou `Server`.
-5. **Test de jeu** : `get_studio_state` (état du test et contextes disponibles), `start_stop_play` pour lancer puis
-   arrêter, `character_navigation`, `user_keyboard_input`, `user_mouse_input` pour jouer, `screen_capture` pour voir.
-6. **Lire la sortie** : `get_console_output` rend le journal Output de Studio : c'est là qu'on lit les `print`, les
-   `warn` et les erreurs (avec le script et la ligne). **Ne dites jamais qu'un test a réussi sans avoir lu la sortie du
-   dernier test.**
-7. **Boucle** : modifier → lancer le test → lire la sortie → corriger → recommencer. Arrêtez le test
-   (`start_stop_play`) avant de modifier les scripts.
-8. **Enregistrer** : `save_place` enregistre comme Fichier › Enregistrer, **sans publier** ; les joueurs ne voient
-   rien tant que l'humain ne publie pas. Une place jamais enregistrée doit l'être une première fois à la main.
+1. **Choisir la map** : `list_maps`, puis `use_map`.
+2. **Vérifier Studio** : `studio_status` doit dire `connected` (place ouverte, MCP activé). Sinon, dites à l'humain
+   d'ouvrir la place dans Studio et d'ouvrir POP Roblox ; n'insistez pas.
+3. **Lire avant d'écrire** : `list_instances` (décor, services), `list_scripts` (chemin, classe, RunContext, lignes),
+   `read_script` (source complète par identifiant ou chemin, ex. `ServerScriptService.Jeu`).
+4. **Construire le décor** : `place_instance`, `update_instances`, `duplicate_instances` ; pour supprimer,
+   `delete_instances` (un humain valide, rien n'est détruit : POP range dans `ServerStorage.POP_Corbeille`).
+5. **Écrire le code** : `write_script` crée un script (class, name, parent) ou remplace **toute** sa source (id). Lisez
+   d'abord la compétence `luau` (type de script et emplacement) et `client-serveur`. 200 000 octets au plus par
+   script : au-delà, découpez en ModuleScripts. `undo_action` remet l'ancienne source.
+6. **Vérifier vite** : `run_luau` exécute un extrait Luau en mode édition et rend la valeur ou l'erreur (ex.
+   `return #workspace:GetChildren()`). Il n'est **pas annulable** et ses suppressions échappent à POP : jamais de
+   `Destroy` ni de `Parent = nil` par `run_luau`, utilisez `delete_instances`.
+7. **Test de jeu** : `start_playtest` (un seul appel, attendez la réponse), puis `playtest_output` : c'est là qu'on lit
+   les `print`, les `warn` et les erreurs (avec le script et la ligne). **Ne dites jamais qu'un test a réussi sans
+   avoir lu la sortie du dernier test.** Puis `stop_playtest` avant de modifier les scripts.
+8. **Boucle** : corriger (`read_script` → `write_script`) → `start_playtest` → `playtest_output` → `stop_playtest`,
+   jusqu'à zéro erreur.
+9. **Enregistrer** : `save_place` enregistre comme Fichier › Enregistrer, **sans publier**, quand l'humain le veut.
    Publier reste à l'humain.
-9. Notez ce que vous avez vérifié dans la tâche POP (`comment_task`) avant de la passer en `done`.
+10. Notez ce que vous avez vérifié dans la tâche POP (`comment_task`) avant de la passer en `done`.
+
+Pour information, sous les outils de POP : `start_playtest` et `stop_playtest` appellent `start_stop_play` de Studio,
+`playtest_output` lit `get_console_output`, `save_place` appelle `save_place`, et les scripts et `run_luau` passent
+par `execute_luau` (contexte `Edit`).
