@@ -17,7 +17,7 @@ pub struct Outil {
 }
 
 /// Cherche un exécutable dans le PATH, puis dans des dossiers connus.
-fn trouver(noms: &[&str], autres: &[PathBuf]) -> Option<PathBuf> {
+fn trouver(noms: &[String], autres: &[PathBuf]) -> Option<PathBuf> {
     let path = std::env::var_os("PATH").unwrap_or_default();
     std::env::split_paths(&path)
         .chain(autres.iter().cloned())
@@ -45,11 +45,55 @@ fn env_dir(var: &str, suite: &str) -> Option<PathBuf> {
     std::env::var_os(var).map(|v| PathBuf::from(v).join(suite))
 }
 
+/// Noms possibles d'une commande : `x.exe` et `x.cmd` sous Windows, `x` ailleurs.
+fn noms(base: &str) -> Vec<String> {
+    if cfg!(windows) {
+        vec![format!("{base}.exe"), format!("{base}.cmd")]
+    } else {
+        vec![base.to_string()]
+    }
+}
+
+/// Dossiers où les installateurs officiels et les gestionnaires de paquets rangent les commandes sous macOS et Linux.
+/// Une application ouverte depuis le Finder ou le menu n'a qu'un PATH réduit (`/usr/bin:/bin…`) : on les ajoute.
+fn dossiers_unix() -> Vec<PathBuf> {
+    if cfg!(windows) {
+        return vec![];
+    }
+    let mut v: Vec<PathBuf> = [".local/bin", ".npm-global/bin", "bin"]
+        .iter()
+        .filter_map(|d| env_dir("HOME", d))
+        .collect();
+    v.extend(
+        ["/opt/homebrew/bin", "/usr/local/bin"]
+            .iter()
+            .map(PathBuf::from),
+    );
+    v
+}
+
+/// PATH donné aux outils lancés par POP Roblox : celui de l'application, plus `dossiers_unix()` (pour que `node` et les
+/// commandes installées par npm ou Homebrew se trouvent aussi quand l'application a été ouverte depuis le Finder).
+pub fn path_etendu() -> std::ffi::OsString {
+    let actuel = std::env::var_os("PATH").unwrap_or_default();
+    let mut tous: Vec<PathBuf> = std::env::split_paths(&actuel).collect();
+    for d in dossiers_unix() {
+        if !tous.contains(&d) {
+            tous.push(d);
+        }
+    }
+    std::env::join_paths(tous).unwrap_or(actuel)
+}
+
 /// Outils d'IA en ligne de commande et leur état sur ce PC (Cursor, l'app Claude et ChatGPT : « Mon IA », #420).
 pub fn outils() -> Vec<Outil> {
-    let npm: Vec<PathBuf> = [env_dir("APPDATA", "npm")].into_iter().flatten().collect();
+    let npm: Vec<PathBuf> = [env_dir("APPDATA", "npm")]
+        .into_iter()
+        .flatten()
+        .chain(dossiers_unix())
+        .collect();
     let claude = trouver(
-        &["claude.exe", "claude.cmd"],
+        &noms("claude"),
         &[
             npm.clone(),
             [env_dir("USERPROFILE", ".local/bin")]
@@ -59,11 +103,15 @@ pub fn outils() -> Vec<Outil> {
         ]
         .concat(),
     );
-    // Installateur officiel (#621) : Codex rangé sous %USERPROFILE%\.codex ; npm : %APPDATA%\npm.
-    let codex = trouver(&["codex.exe", "codex.cmd"], &npm)
-        .or_else(|| env_dir("USERPROFILE", ".codex").and_then(|d| chercher("codex.exe", &d, 5)));
-    // Cursor Agent (#636) : installateur officiel sous %LOCALAPPDATA%\cursor-agent, commande `agent` ou `cursor-agent`.
-    let cursor = trouver(&["cursor-agent.exe", "cursor-agent.cmd"], &[]).or_else(|| {
+    // Installateur officiel (#621) : Codex rangé sous %USERPROFILE%\.codex (Windows) ou ~/.codex ; npm : %APPDATA%\npm.
+    let codex_exe = if cfg!(windows) { "codex.exe" } else { "codex" };
+    let codex = trouver(&noms("codex"), &npm).or_else(|| {
+        env_dir(if cfg!(windows) { "USERPROFILE" } else { "HOME" }, ".codex")
+            .and_then(|d| chercher(codex_exe, &d, 5))
+    });
+    // Cursor Agent (#636) : installateur officiel sous %LOCALAPPDATA%\cursor-agent (Windows) ou ~/.local/bin,
+    // commande `agent` ou `cursor-agent`.
+    let cursor = trouver(&noms("cursor-agent"), &dossiers_unix()).or_else(|| {
         env_dir("LOCALAPPDATA", "cursor-agent").and_then(|d| {
             chercher("cursor-agent.exe", &d, 3)
                 .or_else(|| chercher("agent.exe", &d, 3))
@@ -71,12 +119,20 @@ pub fn outils() -> Vec<Outil> {
                 .or_else(|| chercher("agent.cmd", &d, 3))
         })
     });
-    // Gemini (Antigravity CLI, #640) : commande `agy`, sous %LOCALAPPDATA%\agy\bin (ou %LOCALAPPDATA%\Antigravity).
-    let agy = trouver(&["agy.exe", "agy.cmd"], &[]).or_else(|| {
-        ["agy", "Antigravity"]
-            .iter()
-            .filter_map(|n| env_dir("LOCALAPPDATA", n))
-            .find_map(|d| chercher("agy.exe", &d, 3))
+    // Gemini (Antigravity CLI, #640) : commande `agy`, sous %LOCALAPPDATA%\agy\bin (ou %LOCALAPPDATA%\Antigravity),
+    // ou ~/.local/bin, ~/.agy, ~/.antigravity hors Windows.
+    let agy = trouver(&noms("agy"), &dossiers_unix()).or_else(|| {
+        if cfg!(windows) {
+            ["agy", "Antigravity"]
+                .iter()
+                .filter_map(|n| env_dir("LOCALAPPDATA", n))
+                .find_map(|d| chercher("agy.exe", &d, 3))
+        } else {
+            [".agy", ".antigravity"]
+                .iter()
+                .filter_map(|n| env_dir("HOME", n))
+                .find_map(|d| chercher("agy", &d, 3))
+        }
     });
     let absent = |n: &str| Some(format!("{n} n'est pas installé sur ce PC."));
     vec![
@@ -181,30 +237,49 @@ pub struct AppIa {
 }
 
 pub fn apps_ia() -> Vec<AppIa> {
+    // Une app macOS est un dossier `.app` ; sous Windows, un `.exe`. Pas d'app de bureau connue sous Linux : le site.
     let app = |chemins: &[Option<PathBuf>]| {
         chemins
             .iter()
             .flatten()
-            .find(|p| p.is_file())
+            .find(|p| {
+                if cfg!(target_os = "macos") {
+                    p.is_dir()
+                } else {
+                    p.is_file()
+                }
+            })
             .map(|p| p.to_string_lossy().into())
+    };
+    let chemins = |windows: &str, mac: &str| -> Vec<Option<PathBuf>> {
+        if cfg!(windows) {
+            vec![env_dir("LOCALAPPDATA", windows)]
+        } else if cfg!(target_os = "macos") {
+            vec![
+                Some(PathBuf::from("/Applications").join(mac)),
+                env_dir("HOME", &format!("Applications/{mac}")),
+            ]
+        } else {
+            vec![]
+        }
     };
     vec![
         AppIa {
             id: "claude_desktop",
             nom: "App Claude",
-            app: app(&[env_dir("LOCALAPPDATA", "AnthropicClaude/claude.exe")]),
+            app: app(&chemins("AnthropicClaude/claude.exe", "Claude.app")),
             site: Some("https://claude.ai/new"),
         },
         AppIa {
             id: "chatgpt",
             nom: "ChatGPT",
-            app: app(&[env_dir("LOCALAPPDATA", "Programs/ChatGPT/ChatGPT.exe")]),
+            app: app(&chemins("Programs/ChatGPT/ChatGPT.exe", "ChatGPT.app")),
             site: Some("https://chatgpt.com/"),
         },
         AppIa {
             id: "cursor",
             nom: "Cursor",
-            app: app(&[env_dir("LOCALAPPDATA", "Programs/cursor/Cursor.exe")]),
+            app: app(&chemins("Programs/cursor/Cursor.exe", "Cursor.app")),
             site: None,
         },
     ]
@@ -265,14 +340,139 @@ pub fn lancer(exe: &Path, args: &[String], dossier: &Path, token: &str) -> Resul
         .map_err(|e| format!("Lancement impossible : {e}"))
 }
 
+/// Hors Windows : l'outil s'ouvre dans le Terminal (macOS) ou le terminal du bureau (Linux), par un petit script
+/// temporaire qui s'efface en démarrant. La clé de l'agent ne passerait pas par le Terminal de macOS sans être écrite
+/// dans ce script : avec une clé, on refuse et on renvoie vers le terminal intégré de POP Roblox (onglet Agents), qui la
+/// donne par l'environnement du processus seulement.
 #[cfg(not(windows))]
-pub fn lancer(_: &Path, _: &[String], _: &Path, _: &str) -> Result<(), String> {
-    Err("Le lancement d'un agent n'est disponible que sous Windows.".into())
+pub fn lancer(exe: &Path, args: &[String], dossier: &Path, token: &str) -> Result<(), String> {
+    if !token.is_empty() {
+        return Err("Sous macOS et Linux, lancez l'agent dans le terminal intégré de POP Roblox (onglet Agents) : sa clé ne passe que par l'environnement du processus, jamais par un fichier.".into());
+    }
+    let script = script_terminal(exe, args, dossier, &path_etendu().to_string_lossy());
+    let f = std::env::temp_dir().join(format!(
+        "pop-roblox-{}-{}.command",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+    ));
+    {
+        use std::io::Write;
+        use std::os::unix::fs::OpenOptionsExt;
+        let mut o = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o700)
+            .open(&f)
+            .map_err(|e| format!("Script de lancement impossible : {e}"))?;
+        o.write_all(script.as_bytes())
+            .map_err(|e| format!("Script de lancement impossible : {e}"))?;
+    }
+    ouvrir_terminal(&f).inspect_err(|_| {
+        let _ = std::fs::remove_file(&f);
+    })
+}
+
+#[cfg(target_os = "macos")]
+fn ouvrir_terminal(script: &Path) -> Result<(), String> {
+    std::process::Command::new("open")
+        .args(["-a", "Terminal"])
+        .arg(script)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Terminal introuvable : {e}"))
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn ouvrir_terminal(script: &Path) -> Result<(), String> {
+    // Le terminal par défaut (Debian, Ubuntu), puis les plus courants. gnome-terminal attend `--` au lieu de `-e`.
+    let essais: [(&str, &[&str]); 6] = [
+        ("x-terminal-emulator", &["-e"]),
+        ("gnome-terminal", &["--"]),
+        ("konsole", &["-e"]),
+        ("xfce4-terminal", &["-x"]),
+        ("kitty", &[]),
+        ("xterm", &["-e"]),
+    ];
+    for (prog, avant) in essais {
+        let r = std::process::Command::new(prog)
+            .args(avant)
+            .arg(script)
+            .spawn();
+        if r.is_ok() {
+            return Ok(());
+        }
+    }
+    Err("Aucun terminal trouvé (x-terminal-emulator, gnome-terminal, konsole, xfce4-terminal, kitty, xterm) : utilisez le terminal intégré de POP Roblox (onglet Agents).".into())
+}
+
+/// Texte entre apostrophes pour `sh` : rien n'y est interprété (une apostrophe devient `'\''`).
+#[cfg_attr(windows, allow(dead_code))]
+fn citer_sh(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "'\\''"))
+}
+
+/// Script de lancement : il s'efface, se place dans le dossier, complète le PATH, puis lance l'outil, et garde le
+/// terminal ouvert à la fin (comme `cmd /k` sous Windows).
+#[cfg_attr(windows, allow(dead_code))]
+fn script_terminal(exe: &Path, args: &[String], dossier: &Path, path: &str) -> String {
+    let mut ligne = citer_sh(&exe.to_string_lossy());
+    for a in args {
+        ligne.push(' ');
+        ligne.push_str(&citer_sh(a));
+    }
+    format!(
+        "#!/bin/sh\nrm -f \"$0\"\ncd {} || exit 1\nPATH={}\nexport PATH\n{ligne}\nexec \"${{SHELL:-/bin/sh}}\"\n",
+        citer_sh(&dossier.to_string_lossy()),
+        citer_sh(path)
+    )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Issue #3 : le script de lancement macOS/Linux ne laisse rien interpréter par le shell.
+    #[test]
+    fn script_terminal_cite_tout() {
+        assert_eq!(citer_sh("a b"), "'a b'");
+        assert_eq!(citer_sh("l'ile $HOME `x`"), "'l'\\''ile $HOME `x`'");
+        let s = script_terminal(
+            Path::new("/u/.local/bin/claude"),
+            &["login".into(), "x; rm -rf ~".into()],
+            Path::new("/u/Mon projet"),
+            "/usr/bin:/u/.local/bin",
+        );
+        assert!(s.starts_with("#!/bin/sh\nrm -f \"$0\"\n"), "{s}");
+        assert!(s.contains("cd '/u/Mon projet' || exit 1"), "{s}");
+        assert!(
+            s.contains("'/u/.local/bin/claude' 'login' 'x; rm -rf ~'"),
+            "{s}"
+        );
+        assert!(!s.contains("POP_TOKEN"), "aucune clé dans le script");
+    }
+
+    #[test]
+    fn noms_et_path_selon_le_systeme() {
+        if cfg!(windows) {
+            assert_eq!(noms("agy"), ["agy.exe", "agy.cmd"]);
+            assert!(dossiers_unix().is_empty());
+        } else {
+            assert_eq!(noms("agy"), ["agy"]);
+            let p = path_etendu();
+            assert!(std::env::split_paths(&p).any(|d| d == Path::new("/usr/local/bin")));
+        }
+    }
+
+    /// Hors Windows, une clé d'agent ne part jamais dans un script : refus net, avant toute écriture.
+    #[cfg(not(windows))]
+    #[test]
+    fn pas_de_cle_dans_un_terminal_externe() {
+        let e = lancer(Path::new("/bin/true"), &[], Path::new("/"), "cle-secrete").unwrap_err();
+        assert!(e.contains("terminal intégré"), "{e}");
+    }
 
     #[test]
     fn codex_installe_trouve() {
