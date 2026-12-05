@@ -44,7 +44,7 @@ fn est_texture(n: &str) -> bool {
 }
 
 /// Un fichier du modèle (`modele.glb`, `apercu.png`, `fbx`, une texture), lu en morceaux sur le relais du créateur ; et ses infos.
-async fn lire(
+pub(crate) async fn lire(
     st: &AppState,
     ctx: &MapCtx,
     id: &str,

@@ -311,7 +311,9 @@ fn tools_forge() -> Value {
         tool("delete_actors", "Supprime des instances (toutes en UN SEUL appel). Rien n'est détruit : POP les range dans ServerStorage.POP_Corbeille, d'où l'annulation les remet en place. Si l'admin du studio a activé « Les IA peuvent supprimer seules », c'est fait aussitôt (journalisé, restaurable) ; sinon un humain doit valider dans POP Roblox.", json!({ "ids": ids }), &["ids"]),
         tool("read_other_map", "Lit une AUTRE map de l'utilisateur comme contexte, en lecture seule (ex. reprendre une idée ou un module d'une map précédente) ; la map de travail ne change pas. map : identifiant (list_maps). what : pages | page | tasks | task | modules | module ; selon what : path (page), number (tâche), id (module), query (recherche dans les modules). Aucun outil d'écriture n'agit sur l'autre map.", json!({ "map": { "type": "integer" }, "what": { "type": "string", "enum": ["pages", "page", "tasks", "task", "modules", "module"] }, "path": { "type": "string" }, "number": { "type": "integer" }, "id": { "type": "integer" }, "query": { "type": "string" } }), &["map", "what"]),
         tool("propose_lesson", "Bibliothèque qui apprend (#120) : proposez une leçon pour les maps suivantes du studio (ce qui a marché, ce qui a échoué, comment faire mieux). title : court ; content : la leçon, concrète. Elle attend la validation d'un membre ; validée, elle devient une compétence lue par les IA (get_skill).", json!({ "title": { "type": "string" }, "content": { "type": "string" } }), &["title", "content"]),
-        tool("blender_build", "3D Studio (#327) : construit un modèle 3D par un script Python pour Blender 5.2 LTS (bpy), exécuté isolé sur le PC du créateur dans POP Roblox (sans Internet ni accès à ses fichiers, 120 s au plus ; dossier TRAVAIL). Lisez d'abord la compétence « studio3d » (échelle UEFN : 1 unité Blender = 1 m = 100 cm dans UEFN, méthode, budgets) et partez d'un exemple vérifié (get_skill « blender:caisse »…) ; cherchez avant dans search_library. name : nom court ; script : le code, sur une scène vide, avec pop_materiau, pop_finaliser et pop_collision déjà définis (POP exporte le FBX). Rend dimensions_cm [X, Y, Z] et min_cm (pivot au sol : z min = 0), triangles, too_heavy, objects, materiaux, collisions (UCX_), avertissements à corriger, textures (images des matériaux, gardées en T_*.png à côté du FBX), local_path (le FBX sur le PC) et une image de 4 vues (3/4, face avec un joueur de 192 cm, côté, dessus) : regardez-la et corrigez avant de proposer. Erreur Python : « script.py, ligne N : code » puis l'erreur. Importez ensuite avec import_asset si l'humain le veut.", json!({ "name": { "type": "string" }, "script": { "type": "string" } }), &["name", "script"]),
+        tool("blender_build", "Construit un modèle 3D par un script Python pour Blender 5.2 LTS (bpy), exécuté isolé sur le PC du créateur dans POP Roblox (sans Internet ni accès à ses fichiers, 120 s au plus ; dossier TRAVAIL). Lisez d'abord la compétence « studio3d » (échelle : modélisez en mètres réels, 1 stud = 28 cm ; 20 000 triangles au plus par objet ; méthode) et partez d'un exemple vérifié (get_skill « blender:caisse »…). name : nom court ; script : le code, sur une scène vide, avec pop_materiau et pop_finaliser déjà définis (POP exporte le FBX pour Roblox). Rend gallery_id (le modèle dans la galerie), dimensions_cm [X, Y, Z] et dimensions_studs [X, Y (haut), Z], min_cm (pivot au sol : z min = 0), triangles, too_heavy, objects, materiaux, avertissements à corriger, textures (T_*.png) et une image de 4 vues (3/4, face avec un joueur de 5,5 studs, côté, dessus) : regardez-la et corrigez avant de proposer. Erreur Python : « script.py, ligne N : code » puis l'erreur. Ensuite : blender_vers_roblox (gallery_id) puis inserer_asset.", json!({ "name": { "type": "string" }, "script": { "type": "string" } }), &["name", "script"]),
+        tool("blender_vers_roblox", "Envoie un modèle de la galerie Blender sur Roblox (Assets API d'Open Cloud : le FBX en asset Model, ses textures en assets Image), attend le traitement et rend asset_id, l'état de modération et la taille attendue en studs. Contrôle d'abord les limites de Roblox (20 000 triangles par maillage, 20 Mo par fichier, 2048 studs par côté, textures de 4096 px au plus) : un modèle hors limites est refusé avec la raison, rien ne part. gallery_id : rendu par blender_build ; name et description facultatifs. Journalisé (journal Roblox) ; l'annulation archive l'asset. Puis inserer_asset.", json!({ "gallery_id": { "type": "string" }, "name": { "type": "string" }, "description": { "type": "string" } }), &["gallery_id"]),
+        tool("inserer_asset", "Met un asset Roblox (asset_id rendu par blender_vers_roblox, ou gallery_id) dans la place ouverte dans Roblox Studio : chargé par InsertService, ancré, posé au sol en location [x, y, z] (studs ; sans location, devant la caméra de Studio), remis à la taille attendue en studs si Roblox l'a importé à une autre échelle, texture de couleur posée sur les MeshPart sans texture. Facultatifs : name, folder (parent). Rend l'id de l'instance, taille_studs et echelle (correction appliquée). Journalisé et annulable (undo_action supprime l'instance insérée : demandé par une IA, cela attend un humain).", json!({ "asset_id": { "type": "integer" }, "gallery_id": { "type": "string" }, "name": { "type": "string" }, "folder": { "type": "string" }, "location": { "type": "array", "items": { "type": "number" } }, "task": task }), &[]),
         tool("start_session", "Lance un test de jeu (Play) dans Roblox Studio. Un seul appel : attendez sa réponse. Ensuite : playtest_output pour lire la sortie (print, erreurs), stop_playtest pour arrêter.", json!({}), &[]),
         tool("stop_session", "Arrête le test de jeu dans Roblox Studio.", json!({}), &[]),
         tool("session_output", "Lit la sortie de Roblox Studio (fenêtre Output : print, avertissements, erreurs), les dernières lignes d'abord coupées à max_results (100 par défaut). pattern : texte cherché (facultatif).", json!({ "pattern": { "type": "string" }, "max_results": { "type": "integer" } }), &[]),
@@ -1089,7 +1091,7 @@ async fn documentation(
 }
 
 #[cfg(test)]
-async fn call(
+pub(crate) async fn call(
     st: &AppState,
     user: &AuthUser,
     mid: i64,
@@ -1559,6 +1561,20 @@ async fn call_outil(
             ctx.can_edit()?;
             crate::studio3d::construire(st, mid, user.id, agent, &a).await
         }
+        "blender_vers_roblox" => {
+            crate::blender_roblox::envoyer(
+                st,
+                &ctx,
+                "mcp",
+                crate::blender_roblox::Demande {
+                    galerie_id: a["gallery_id"].as_str().unwrap_or("").to_string(),
+                    nom: a["name"].as_str().map(String::from),
+                    description: a["description"].as_str().map(String::from),
+                },
+            )
+            .await
+        }
+        "inserer_asset" => crate::blender_roblox::inserer(st, o(), &a).await,
         "duplicate_actors" => exec(st, o(), "actor_duplicate", json!({ "ids": a["ids"] })).await,
         "delete_actors" => {
             ctx.require(Role::Member)?;

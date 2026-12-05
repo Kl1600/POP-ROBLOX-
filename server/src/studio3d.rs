@@ -1,7 +1,6 @@
 //! 3D Studio (#327) : un modèle 3D depuis un texte, par l'IA de l'utilisateur connectée par MCP. Elle écrit un script
-//! Blender (`blender_build`) ; Forge l'exécute isolé sur le PC (#351) et garde le FBX ; POP montre l'aperçu et
-//! n'importe qu'après « Accepter » (action `asset_import`, journalisée et annulable, #90). POP n'appelle aucun service
-//! payant (décision du 25/11).
+//! Blender (`blender_build`) ; POP Roblox l'exécute isolé sur le PC (#351) et garde le FBX dans la galerie ; il part
+//! ensuite sur Roblox par `blender_vers_roblox` puis dans la place par `inserer_asset` (voir `blender_roblox.rs`).
 use crate::{
     access::map_ctx,
     auth::AuthUser,
@@ -19,13 +18,12 @@ use axum::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-/// Le validateur de mesh d'Epic avertit au-delà de 30 000 sommets : on propose Low Mesh à partir de ce nombre de
-/// triangles (ordre de grandeur équivalent).
-const TRIANGLES_LOURD: i64 = 50_000;
+/// Roblox refuse plus de 20 000 triangles par maillage (MeshPart).
+const TRIANGLES_LOURD: i64 = crate::blender_roblox::MAX_TRIANGLES as i64;
 
-/// Ajouté à la fin du script de l'IA : export FBX (le format d'import vérifié dans UEFN, #90) et aperçu en 4 vues
-/// (#956, lu par l'enveloppe de Forge ; un Forge plus ancien l'ignore).
-const EXPORT_FBX: &str = "\n\n# --- POP (#327) : export pour UEFN ---\nimport bpy as _pop_bpy, os as _pop_os\nif \"pop_textures\" in globals(): pop_textures()\n_pop_bpy.ops.export_scene.fbx(filepath=_pop_os.path.join(TRAVAIL, \"sortie.fbx\"), object_types={\"MESH\", \"EMPTY\"}, mesh_smooth_type=\"FACE\")\nPOP_APERCU_VUES = True\n";
+/// Ajouté à la fin du script de l'IA : export FBX pour Roblox (le même que `link/src/galerie.rs`) et aperçu en 4 vues
+/// (#956, lu par l'enveloppe de Forge).
+const EXPORT_FBX: &str = "\n\n# --- POP : export FBX pour Roblox (Y en haut, triangles, unité du FBX, textures embarquées) ---\nimport bpy as _pop_bpy, os as _pop_os\nif \"pop_textures\" in globals(): pop_textures()\n_pop_bpy.ops.export_scene.fbx(filepath=_pop_os.path.join(TRAVAIL, \"sortie.fbx\"), object_types={\"MESH\"}, use_mesh_modifiers=True, mesh_smooth_type=\"FACE\", use_triangles=True, apply_unit_scale=True, apply_scale_options=\"FBX_SCALE_UNITS\", global_scale=1.0, axis_forward=\"-Z\", axis_up=\"Y\", add_leaf_bones=False, bake_anim=False, path_mode=\"COPY\", embed_textures=True)\nPOP_APERCU_VUES = True\n";
 
 fn nom_propre(n: &str) -> String {
     n.trim()
@@ -116,7 +114,8 @@ pub async fn construire(
         "too_heavy": triangles > TRIANGLES_LOURD,
         "local_path": chemin,
         "filename": fichier,
-        "message": "Modèle construit ; le FBX est sur le PC du créateur (local_path). Vérifiez d'abord (compétence studio3d, §7) : regardez l'aperçu, comparez dimensions_cm à votre référence, triangles au budget, corrigez chaque avertissement et renvoyez. Ensuite seulement, décrivez-le à l'humain ; s'il le veut, importez-le avec import_asset (local_path, folder) : journalisé et annulable. Trop lourd : simplifiez le script, ou l'humain utilisera Forge → Outils → Low Mesh.",
+        "gallery_id": r["gallery_id"],
+        "message": "Modèle construit et gardé dans la galerie (gallery_id). Vérifiez d'abord (compétence studio3d) : regardez l'aperçu, comparez dimensions_studs à votre référence, 20 000 triangles au plus par objet, corrigez chaque avertissement et renvoyez. Ensuite : blender_vers_roblox (gallery_id) l'envoie sur Roblox, puis inserer_asset le met dans la place ouverte (journalisé et annulable). Trop lourd : simplifiez le script (Decimate) ou l'humain utilisera Outils → Low Mesh.",
     });
     // De quoi se vérifier (#958) : dimensions en cm, matériaux, avertissements, rendus par l'enveloppe de Forge.
     let infos = &r["infos"];
@@ -126,7 +125,6 @@ pub async fn construire(
             "min_cm",
             "max_cm",
             "materiaux",
-            "collisions",
             "details",
             "avertissements",
             "apercu",
@@ -135,6 +133,9 @@ pub async fn construire(
             if !infos[k].is_null() {
                 out[k] = infos[k].clone();
             }
+        }
+        if let Some(s) = crate::blender_roblox::studs(&infos["dimensions_cm"]) {
+            out["dimensions_studs"] = json!(s);
         }
     } else {
         out["avertissements"] = json!(["POP Roblox est trop ancien pour rendre les dimensions et les 4 vues : demandez à l'humain de le mettre à jour (Réglages → Mises à jour)."]);
