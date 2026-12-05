@@ -19,7 +19,7 @@ import bpy, json, sys
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=sys.argv[-1])
 pts = [o.matrix_world @ v.co for o in bpy.context.scene.objects if o.type == "MESH"
-       and not o.name.upper().startswith(("UCX_", "UBX_", "USP_", "UCP_")) for v in o.data.vertices]
+       for v in o.data.vertices]
 print("GLTF=" + json.dumps([round((max(p[i] for p in pts) - min(p[i] for p in pts)) * 100, 1) for i in range(3)]))
 '''
 
@@ -61,8 +61,9 @@ def verifier(py, enveloppe, export, nom, apercus):
             pb.append("%d triangles (budget %d)" % (infos["triangles"], tri_max))
         if infos["avertissements"]:
             pb.append("avertissements : " + " | ".join(infos["avertissements"]))
-        if not infos["collisions"]:
-            pb.append("aucune collision UCX_")
+        gros = [m for m in infos.get("maillages", []) if m["triangles"] > 20000]
+        if gros:
+            pb.append("plus de 20 000 triangles (limite de Roblox) : " + ", ".join(m["nom"] for m in gros))
         for f in ("sortie.fbx", "sortie.glb", "apercu.png"):
             if not os.path.getsize(os.path.join(t, f)):
                 pb.append(f + " vide")
@@ -73,9 +74,9 @@ def verifier(py, enveloppe, export, nom, apercus):
         if apercus:
             os.makedirs(apercus, exist_ok=True)
             shutil.copy(os.path.join(t, "apercu.png"), os.path.join(apercus, nom[:-3] + ".png"))
-        resume = "%s cm, %d triangles (budget %d), %d objet, matériaux %s, collisions %d, glTF relu %s cm" % (
+        resume = "%s cm, %d triangles (budget %d), %d objet, matériaux %s, glTF relu %s cm" % (
             "×".join("%g" % x for x in infos["dimensions_cm"]), infos["triangles"], tri_max, infos["objets"],
-            ", ".join(infos["materiaux"]), len(infos["collisions"]), "×".join("%g" % x for x in g[0]) if g else "?")
+            ", ".join(infos["materiaux"]), "×".join("%g" % x for x in g[0]) if g else "?")
         return not pb, resume + ("" if not pb else " ; PROBLÈME : " + " ; ".join(pb))
     finally:
         shutil.rmtree(t, ignore_errors=True)
