@@ -12,7 +12,7 @@ type Etat = { modele: boolean; taille: number; recu: number | null }
 
 export const RACCOURCIS = { 'ctrl-espace': 'Ctrl+Espace', 'alt-espace': 'Alt+Espace', 'f9': 'F9' } as const
 export type Raccourci = keyof typeof RACCOURCIS
-const CLE = 'pop-forge-dictee-touche'
+const CLE = 'pop-roblox-dictee-touche'
 export const raccourci = (): Raccourci => { try { const v = localStorage.getItem(CLE) as Raccourci; return v in RACCOURCIS ? v : 'ctrl-espace' } catch { return 'ctrl-espace' } }
 export const choisirRaccourci = (r: Raccourci) => { try { localStorage.setItem(CLE, r) } catch { /* rien */ } }
 

@@ -1,5 +1,5 @@
 //! Galerie des modèles Blender (#954) : chaque modèle fait dans Blender (essai de Forge ou `blender_build` d'un agent)
-//! reste sur le PC, dans « POP Forge\creations\blender\<id> » : `modele.glb` (aperçu 3D), `apercu.png` (vignette),
+//! reste sur le PC, dans « POP Roblox\creations\blender\<id> » : `modele.glb` (aperçu 3D), `apercu.png` (vignette),
 //! le FBX à importer dans UEFN, ses textures `T_*.png` (#972, à côté du FBX, qui y renvoie) et `infos.json` (nom, créateur, date, chiffres). Forge relit ce dossier au démarrage.
 use crate::blender::Resultat;
 use anyhow::{anyhow, bail, Context, Result};
@@ -36,7 +36,7 @@ pub struct Infos {
     pub chemin: String,
 }
 
-/// Dossier de la galerie : à côté du dossier de Blender, dans « POP Forge\creations\blender ».
+/// Dossier de la galerie : à côté du dossier de Blender, dans « POP Roblox\creations\blender ».
 pub fn dossier() -> PathBuf {
     let b = crate::blender::dossier();
     b.parent()

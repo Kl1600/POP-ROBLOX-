@@ -142,7 +142,7 @@ export function ForgeTexte3D({ invoke, mapId, retour, allerBlender }: { invoke: 
         <Curseur nom={tr("Hauteur des lettres")} valeur={r.taille} min={0.2} max={20} pas={0.1} unite="m" change={v => maj('taille', v)} />
         <label className="stack" style={{ gap: 4 }}><span className="small">{tr("Dossier du Content Browser (facultatif)")}</span>
           <input className="field" value={dossier} placeholder="/MonProjet/POP/Textes" onChange={e => setDossier(e.target.value)} /></label>
-        {!invoke ? <p className="small muted" style={{ margin: 0 }}>{tr("L’import dans UEFN se fait depuis POP Forge.")}</p>
+        {!invoke ? <p className="small muted" style={{ margin: 0 }}>{tr("L’import dans UEFN se fait depuis POP Roblox.")}</p>
           : blender === false ? <div className="stack" style={{ gap: 6 }}>
             <span className="small muted">{tr("L’import utilise Blender (le FBX est fait aux mêmes réglages), à installer une seule fois.")}</span>
             <button className="btn" onClick={allerBlender}>{tr("Installer Blender")}</button>

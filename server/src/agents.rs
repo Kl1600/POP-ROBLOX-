@@ -562,7 +562,7 @@ pub async fn claim(st: &AppState, agent: i64, mid: i64, number: i64) -> Result<V
     .await?;
     if a_lui.is_none() {
         return Err(AppError::Conflict(format!(
-            "La tâche #{number} est celle d'un autre membre : un agent ne la prend que si son humain la lui attribue (POP Forge → Agents). Prenez une de vos tâches (next_task)."
+            "La tâche #{number} est celle d'un autre membre : un agent ne la prend que si son humain la lui attribue (POP Roblox → Agents). Prenez une de vos tâches (next_task)."
         )));
     }
     let autre: Option<(i64, String, String)> = sqlx::query_as(
@@ -1419,7 +1419,6 @@ pub async fn route_mode(
     Path((mid, aid)): Path<(i64, i64)>,
     Json(b): Json<ModeIn>,
 ) -> ApiResult<Value> {
-    crate::billing::require_forge(&st, u.id).await?;
     let ctx = map_ctx(&st, &u, mid).await?;
     let (_, nom) = agent_de(&st, mid, aid, u.id).await?;
     let _ = &ctx;
@@ -1460,7 +1459,6 @@ pub async fn route_attribuer(
     Path((mid, aid)): Path<(i64, i64)>,
     Json(b): Json<AttribuerIn>,
 ) -> ApiResult<Value> {
-    crate::billing::require_forge(&st, u.id).await?;
     let ctx = map_ctx(&st, &u, mid).await?;
     ctx.can_edit()?;
     let (_, nom) = agent_de(&st, mid, aid, u.id).await?;

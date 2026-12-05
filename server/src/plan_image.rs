@@ -641,7 +641,7 @@ pub async fn outil(st: &AppState, mid: i64, a: &Value) -> Result<Value, AppError
         "floors": etages,
         "version": plan["version"],
         "validated": plan["validated"],
-        "help": "Montrez ces images à votre humain et corrigez le plan (edit_plan) jusqu'à ce qu'il le valide dans POP Forge (bouton « Valider le plan ») : blockout_from_plan ne construit qu'un plan validé.",
+        "help": "Montrez ces images à votre humain et corrigez le plan (edit_plan) jusqu'à ce qu'il le valide dans POP Roblox (bouton « Valider le plan ») : blockout_from_plan ne construit qu'un plan validé.",
     });
     if !images.is_empty() {
         r["_images"] = json!(images);

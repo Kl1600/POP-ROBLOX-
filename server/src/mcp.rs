@@ -246,7 +246,7 @@ fn tools() -> Value {
     let task = json!({ "type": "integer", "description": "N° de la tâche POP liée (facultatif)" });
     json!([
         tool("list_maps", "Liste les maps auxquelles votre compte a accès (espace perso et studios), avec votre rôle ; current : la map de travail actuelle de cette IA.", json!({}), &[]),
-        tool("create_map", "Crée une nouvelle map (comme « Créer une map » dans POP Forge) et en fait la map de travail de cette IA : les autres outils agissent ensuite sur elle, sans reconnexion. Sans studio, la map est créée dans votre espace perso. Il faut être admin du studio.", json!({
+        tool("create_map", "Crée une nouvelle map (comme « Créer une map » dans POP Roblox) et en fait la map de travail de cette IA : les autres outils agissent ensuite sur elle, sans reconnexion. Sans studio, la map est créée dans votre espace perso. Il faut être admin du studio.", json!({
             "name": { "type": "string", "description": "Nom de la map (60 caractères au plus)" },
             "genre": { "type": "string", "description": "Genre (facultatif), par exemple « Tycoon » ou « Box fight »" },
             "release_target": { "type": "string", "description": "Sortie visée (facultatif), AAAA-MM-JJ" },
@@ -273,14 +273,14 @@ fn tools() -> Value {
         tool("set_island_settings", "Change des réglages de l'île, ex. settings {\"MaxPlayers\": \"16\"}. Chaque nom et chaque valeur sont vérifiés avant l'envoi (get_island_settings donne les valeurs permises). Journalisé et annulable (l'annulation remet les anciennes valeurs).", json!({ "settings": { "type": "object" }, "task": task }), &["settings"]),
         tool("import_asset", "Importe un fichier (FBX, OBJ, PNG, JPG, TGA, WAV, OGG, MP3 ; 200 Mo au plus) dans le projet UEFN ouvert. local_path : chemin du fichier sur le PC d'UEFN (ex. le FBX rendu par blender_build, après avoir vérifié son aperçu et ses dimensions, et seulement si l'humain le veut ; un mesh par objet du FBX, collisions UCX_ comprises ; ses textures T_*.png sont importées dans le même dossier, suivez la consigne rendue) ; ou asset_id : un asset de la bibliothèque POP (trouvé avec search_library ; un asset en dossier importe tous ses fichiers, mesh et textures) ; ou url : adresse sur le serveur POP. folder : dossier du Content Browser (facultatif, sinon /<projet>/POP). Journalisé ; l'annulation retire l'asset s'il n'est pas utilisé (demandée par une IA, elle attend un humain).", json!({ "asset_id": { "type": "integer" }, "local_path": { "type": "string" }, "url": { "type": "string" }, "filename": { "type": "string" }, "folder": { "type": "string" }, "task": task }), &[]),
         tool("duplicate_actors", "Duplique des acteurs. Passez tous les ids en UN SEUL appel : un appel par acteur est très lent dans UEFN.", json!({ "ids": ids }), &["ids"]),
-        tool("delete_actors", "Supprime des acteurs. Passez tous les ids à supprimer en UN SEUL appel (list_actors les donne) : un appel par acteur est très lent dans UEFN et demande une validation humaine à chaque fois. Si l'admin du studio a activé « Les IA peuvent supprimer seules », la suppression est faite aussitôt (journalisée, restaurable depuis le journal) ; sinon un humain doit la valider dans POP Forge.", json!({ "ids": ids }), &["ids"]),
+        tool("delete_actors", "Supprime des acteurs. Passez tous les ids à supprimer en UN SEUL appel (list_actors les donne) : un appel par acteur est très lent dans UEFN et demande une validation humaine à chaque fois. Si l'admin du studio a activé « Les IA peuvent supprimer seules », la suppression est faite aussitôt (journalisée, restaurable depuis le journal) ; sinon un humain doit la valider dans POP Roblox.", json!({ "ids": ids }), &["ids"]),
         tool("check_level", "Vérifie le niveau sur le dernier état connu : références d'appareils vers un acteur absent (bloquant), réglages non reliés, options réglées sans effet, tags Verse inutilisés. Chaque problème a sa gravité, l'acteur et une explication.", json!({}), &[]),
         tool("list_verse_files", "Liste les fichiers .verse du projet.", json!({}), &[]),
         tool("read_other_map", "Lit une AUTRE map de l'utilisateur comme contexte, en lecture seule (ex. reprendre une idée ou un module d'une map précédente) ; la map de travail ne change pas. map : identifiant (list_maps). what : pages | page | tasks | task | verse_files | verse_file | modules | module ; selon what : path (page ou fichier Verse), number (tâche), id (module), query (recherche dans les modules). Aucun outil d'écriture n'agit sur l'autre map.", json!({ "map": { "type": "integer" }, "what": { "type": "string", "enum": ["pages", "page", "tasks", "task", "verse_files", "verse_file", "modules", "module"] }, "path": { "type": "string" }, "number": { "type": "integer" }, "id": { "type": "integer" }, "query": { "type": "string" } }), &["map", "what"]),
         tool("get_thumbnail_kit", "Bibliothèque miniature de POP (#307) : inspirations (images à regarder pour le style, les couleurs et le placement du titre, JAMAIS à recopier ni à mettre dans l'image) et ingrédients (polices, cadres, effets, fonds libres de droits, utilisables dans compose_thumbnail). keywords : mots-clés (ex. « guess number »), drawer : inspiration | ingredient. Liens valables 10 min. Lisez d'abord la compétence « miniature ».", json!({ "keywords": { "type": "string" }, "drawer": { "type": "string", "enum": ["inspiration", "ingredient"] } }), &[]),
         tool("compose_thumbnail", "Fabrique la miniature de la map (1920 × 1080, moins de 5 Mo) et son logo (PNG transparent 1440 × 608), dessinés par POP. Fond obligatoire : background_png_base64, une image que vous fabriquez, inspirée du contexte de la map et des exemples de get_thumbnail_kit (par défaut, sans photos) ; ou capture, une photo de l'île (capture_island) seulement si l'humain en a demandé. title (40 car. au plus), subtitle, title_color / outline_color (#RRVVBB), position (haut, centre, bas), font : id d'une police (ingrédient), overlays : ids de cadres ou d'effets (ingrédients). Refus avec la raison si un mot est interdit par Epic (XP, AFK, V-Bucks, Fortnite…), s'il y a une commande de plateforme ou si l'image ressemble trop à une inspiration : corrigez et recommencez.", json!({ "capture": { "type": "integer" }, "background_png_base64": { "type": "string" }, "title": { "type": "string" }, "subtitle": { "type": "string" }, "title_color": { "type": "string" }, "outline_color": { "type": "string" }, "position": { "type": "string", "enum": ["haut", "centre", "bas"] }, "font": { "type": "integer" }, "overlays": { "type": "array", "items": { "type": "integer" } } }), &["title"]),
         tool("propose_lesson", "Bibliothèque qui apprend (#120) : proposez une leçon pour les maps suivantes du studio (ce qui a marché, ce qui a échoué, comment faire mieux). title : court ; content : la leçon, concrète. Elle attend la validation d'un membre ; validée, elle devient une compétence lue par les IA (get_skill).", json!({ "title": { "type": "string" }, "content": { "type": "string" } }), &["title", "content"]),
-        tool("blender_build", "3D Studio (#327) : construit un modèle 3D par un script Python pour Blender 5.2 LTS (bpy), exécuté isolé sur le PC du créateur dans POP Forge (sans Internet ni accès à ses fichiers, 120 s au plus ; dossier TRAVAIL). Lisez d'abord la compétence « studio3d » (échelle UEFN : 1 unité Blender = 1 m = 100 cm dans UEFN, méthode, budgets) et partez d'un exemple vérifié (get_skill « blender:caisse »…) ; cherchez avant dans search_library. name : nom court ; script : le code, sur une scène vide, avec pop_materiau, pop_finaliser et pop_collision déjà définis (POP exporte le FBX). Rend dimensions_cm [X, Y, Z] et min_cm (pivot au sol : z min = 0), triangles, too_heavy, objects, materiaux, collisions (UCX_), avertissements à corriger, textures (images des matériaux, gardées en T_*.png à côté du FBX), local_path (le FBX sur le PC) et une image de 4 vues (3/4, face avec un joueur de 192 cm, côté, dessus) : regardez-la et corrigez avant de proposer. Erreur Python : « script.py, ligne N : code » puis l'erreur. Importez ensuite avec import_asset si l'humain le veut.", json!({ "name": { "type": "string" }, "script": { "type": "string" } }), &["name", "script"]),
+        tool("blender_build", "3D Studio (#327) : construit un modèle 3D par un script Python pour Blender 5.2 LTS (bpy), exécuté isolé sur le PC du créateur dans POP Roblox (sans Internet ni accès à ses fichiers, 120 s au plus ; dossier TRAVAIL). Lisez d'abord la compétence « studio3d » (échelle UEFN : 1 unité Blender = 1 m = 100 cm dans UEFN, méthode, budgets) et partez d'un exemple vérifié (get_skill « blender:caisse »…) ; cherchez avant dans search_library. name : nom court ; script : le code, sur une scène vide, avec pop_materiau, pop_finaliser et pop_collision déjà définis (POP exporte le FBX). Rend dimensions_cm [X, Y, Z] et min_cm (pivot au sol : z min = 0), triangles, too_heavy, objects, materiaux, collisions (UCX_), avertissements à corriger, textures (images des matériaux, gardées en T_*.png à côté du FBX), local_path (le FBX sur le PC) et une image de 4 vues (3/4, face avec un joueur de 192 cm, côté, dessus) : regardez-la et corrigez avant de proposer. Erreur Python : « script.py, ligne N : code » puis l'erreur. Importez ensuite avec import_asset si l'humain le veut.", json!({ "name": { "type": "string" }, "script": { "type": "string" } }), &["name", "script"]),
         tool("submit_thumbnail", "Rend la miniature finie à l'humain (« Générer une miniature » dans Forge) : id rendu par compose_thumbnail, task : numéro de la tâche de miniature. Forge la lui montre avec « Utiliser », « Refaire » et « Modifier ». Ensuite, passez la tâche en done.", json!({ "id": { "type": "integer" }, "task": { "type": "integer" } }), &["id"]),
         tool("read_verse_file", "Lit un fichier .verse.", json!({ "path": { "type": "string" } }), &["path"]),
         tool("write_verse_file", "Écrit un fichier .verse dans le projet (crée ou remplace).", json!({ "path": { "type": "string" }, "content": { "type": "string" }, "task": task }), &["path", "content"]),
@@ -308,7 +308,7 @@ fn tools() -> Value {
         tool("list_pages", "Pages de la documentation de la map (identifiant, titre, page parente).", json!({}), &[]),
         tool("read_page", "Lit une page de la documentation, en Markdown.", json!({ "page": { "type": "integer" } }), &["page"]),
         tool("write_page", "Écrit une page de la documentation en Markdown (titres #, listes -, cases - [ ], citations >, code ```, tableaux |, ---). Sans page : crée une page (title, parent facultatif). Avec page : remplace son contenu ; l'ancienne version reste dans l'historique de la page.", json!({ "page": { "type": "integer" }, "title": { "type": "string" }, "markdown": { "type": "string" }, "parent": { "type": "integer" } }), &["markdown"]),
-        tool("ask_user", "Pose une question au créateur dans POP Forge, avec 2 à 5 réponses en boutons (plus « Autre » en texte libre, sauf allow_other: false). À utiliser quand une décision lui revient. Elle s'affiche dans POP Forge (page Agents : annonce et badge sur l'icône de l'agent, question et boutons en bas de sa discussion si elle est ouverte, sinon dans la bulle au-dessus de sa tête) et dans les notifications du site. Rend question_id : lisez la réponse plus tard avec get_answer.", json!({
+        tool("ask_user", "Pose une question au créateur dans POP Roblox, avec 2 à 5 réponses en boutons (plus « Autre » en texte libre, sauf allow_other: false). À utiliser quand une décision lui revient. Elle s'affiche dans POP Roblox (page Agents : annonce et badge sur l'icône de l'agent, question et boutons en bas de sa discussion si elle est ouverte, sinon dans la bulle au-dessus de sa tête) et dans les notifications du site. Rend question_id : lisez la réponse plus tard avec get_answer.", json!({
             "question": { "type": "string" },
             "choices": { "type": "array", "items": { "type": "string" }, "description": "2 à 5 réponses courtes" },
             "allow_other": { "type": "boolean", "description": "Autoriser une réponse libre (par défaut : oui)" }
@@ -327,15 +327,15 @@ fn tools() -> Value {
         }), &["items"]),
         tool("search_devices", "Cherche un appareil dans le catalogue d'UEFN (#119), en français ou en anglais (« bouton », « minuteur », « distributeur »…). Rend son nom et son chemin d'asset, à passer à place_device (asset).", json!({ "query": { "type": "string" } }), &["query"]),
         tool("device_graph", "Graphe des liens entre appareils du niveau (#119) : liens d'événements et références @editable des appareils Verse ; broken = cible absente du niveau.", json!({}), &[]),
-        tool("read_messages", "Messages que votre humain vous a écrits dans POP Forge (#381), à vous ou à toute l'équipe : à lire entre deux actions (next_task signale les non lus). Répondez avec send_message.", json!({}), &[]),
-        tool("send_message", "Répond à votre humain dans POP Forge (#381) : body, texte court en français ; canal : le fil du message auquel vous répondez (terminal par défaut, miniature pour l'outil Miniature, studio3d pour l'outil 3D Studio). Pour montrer quelque chose (#758), joignez au plus une pièce : capture, l'id d'une photo de l'île prise avec capture_island (montrer ce que vous avez construit ou un problème vu dans UEFN) ; image, un PNG ou un JPEG en base64 de 5 Mo au plus (un résultat que vous avez fabriqué) ; ou schema, un schéma en texte Mermaid de 8 000 caractères au plus (flowchart, sequenceDiagram, stateDiagram… pour expliquer un plan, une logique de devices ou un enchaînement avant de le construire). Une image ou un schéma quand c'est plus clair qu'un texte, pas à chaque message.", json!({ "body": { "type": "string" }, "canal": { "type": "string", "enum": ["terminal", "miniature", "studio3d"] }, "capture": { "type": "integer" }, "image": { "type": "string" }, "schema": { "type": "string" } }), &["body"]),
-        tool("forge_help", "Pages d'aide de POP Forge (#300) : UEFN fermé, serveur MCP arrêté, relais à mettre à jour, compilation en échec, agent qui ne répond plus, liaison, abonnement. query : la question (vide = toutes les pages).", json!({ "query": { "type": "string" } }), &[]),
+        tool("read_messages", "Messages que votre humain vous a écrits dans POP Roblox (#381), à vous ou à toute l'équipe : à lire entre deux actions (next_task signale les non lus). Répondez avec send_message.", json!({}), &[]),
+        tool("send_message", "Répond à votre humain dans POP Roblox (#381) : body, texte court en français ; canal : le fil du message auquel vous répondez (terminal par défaut, miniature pour l'outil Miniature, studio3d pour l'outil 3D Studio). Pour montrer quelque chose (#758), joignez au plus une pièce : capture, l'id d'une photo de l'île prise avec capture_island (montrer ce que vous avez construit ou un problème vu dans UEFN) ; image, un PNG ou un JPEG en base64 de 5 Mo au plus (un résultat que vous avez fabriqué) ; ou schema, un schéma en texte Mermaid de 8 000 caractères au plus (flowchart, sequenceDiagram, stateDiagram… pour expliquer un plan, une logique de devices ou un enchaînement avant de le construire). Une image ou un schéma quand c'est plus clair qu'un texte, pas à chaque message.", json!({ "body": { "type": "string" }, "canal": { "type": "string", "enum": ["terminal", "miniature", "studio3d"] }, "capture": { "type": "integer" }, "image": { "type": "string" }, "schema": { "type": "string" } }), &["body"]),
+        tool("forge_help", "Pages d'aide de POP Roblox (#300) : UEFN fermé, serveur MCP arrêté, relais à mettre à jour, compilation en échec, agent qui ne répond plus, liaison, abonnement. query : la question (vide = toutes les pages).", json!({ "query": { "type": "string" } }), &[]),
         tool("get_style_brief", "Brief de style de la map (#816), à lire AVANT de dessiner le plan ou de construire : l'expérience en entrant (une phrase), le thème, le set ou kit Fortnite principal (et au plus un secondaire), la palette, l'ambiance (heure, lumière), les interdits (ex. « pas de nains ») et les images de référence fournies par l'humain. Tout ce que vous posez doit le respecter.", json!({}), &[]),
-        tool("set_style_brief", "Écrit le brief de style avec votre humain (#816) : experience (une phrase), theme, kit_main (un set ou kit Fortnite : list_kits, search_assets set), kit_second (au plus un), palette (3 à 5 couleurs #RRGGBB), ambiance, forbidden (liste d'interdits). Seuls les champs donnés changent. Les images de référence s'ajoutent dans POP Forge, par l'humain.", json!({ "experience": { "type": "string" }, "theme": { "type": "string" }, "kit_main": { "type": "string" }, "kit_second": { "type": "string" }, "palette": { "type": "array", "items": { "type": "string" } }, "ambiance": { "type": "string" }, "forbidden": { "type": "array", "items": { "type": "string" } } }), &[]),
-        tool("render_plan", "Image du plan 2D vu de dessus, une par étage (#816) : zones colorées par usage, grille en cases de 5,12 m, noms sur étiquettes blanches, murs, portes, escaliers, apparitions, objectifs dessinés en dernier, repères bordés d'or. Regardez-la (voir, oui par défaut), montrez-la à votre humain et corrigez le plan avec edit_plan jusqu'à ce qu'il le valide dans POP Forge. floor : id d'un étage (tous par défaut).", json!({ "floor": { "type": "integer" }, "voir": { "type": "boolean" } }), &[]),
-        tool("blockout_from_plan", "Construit le blockout en couleurs (#667) d'après le plan 2D VALIDÉ par l'humain (#816) : une dalle par zone colorée selon son usage, les murs (3,84 m), les chemins, une colonne par repère, les apparitions et les objectifs ; rien en dehors du plan. Une seule action, annulable. Refusé tant que la version actuelle du plan n'est pas validée dans POP Forge (Plan 2D → « Valider le plan »).", json!({ "task": task }), &[]),
+        tool("set_style_brief", "Écrit le brief de style avec votre humain (#816) : experience (une phrase), theme, kit_main (un set ou kit Fortnite : list_kits, search_assets set), kit_second (au plus un), palette (3 à 5 couleurs #RRGGBB), ambiance, forbidden (liste d'interdits). Seuls les champs donnés changent. Les images de référence s'ajoutent dans POP Roblox, par l'humain.", json!({ "experience": { "type": "string" }, "theme": { "type": "string" }, "kit_main": { "type": "string" }, "kit_second": { "type": "string" }, "palette": { "type": "array", "items": { "type": "string" } }, "ambiance": { "type": "string" }, "forbidden": { "type": "array", "items": { "type": "string" } } }), &[]),
+        tool("render_plan", "Image du plan 2D vu de dessus, une par étage (#816) : zones colorées par usage, grille en cases de 5,12 m, noms sur étiquettes blanches, murs, portes, escaliers, apparitions, objectifs dessinés en dernier, repères bordés d'or. Regardez-la (voir, oui par défaut), montrez-la à votre humain et corrigez le plan avec edit_plan jusqu'à ce qu'il le valide dans POP Roblox. floor : id d'un étage (tous par défaut).", json!({ "floor": { "type": "integer" }, "voir": { "type": "boolean" } }), &[]),
+        tool("blockout_from_plan", "Construit le blockout en couleurs (#667) d'après le plan 2D VALIDÉ par l'humain (#816) : une dalle par zone colorée selon son usage, les murs (3,84 m), les chemins, une colonne par repère, les apparitions et les objectifs ; rien en dehors du plan. Une seule action, annulable. Refusé tant que la version actuelle du plan n'est pas validée dans POP Roblox (Plan 2D → « Valider le plan »).", json!({ "task": task }), &[]),
         tool("get_plan", "Plan 2D de la map, étage par étage (#162) : étages (z_min et z_max en cm) et objets (zone, cercle, polygone, chemin, mur, appareil) avec position x, y, taille w, h, rotation et points, en centimètres comme le panneau Détails d'UEFN (X vers l'avant, Y vers la droite). Avec level: true, ajoute les acteurs du niveau UEFN vus de dessus pour comparer.", json!({ "level": { "type": "boolean" } }), &[]),
-        tool("edit_plan", "Modifie le plan 2D : add (objets à créer : floor_id facultatif, kind, name, device, x, y, w, h, rotation, points [[x, y]…], en cm ; usage d'une zone : place, jardin, parc, rue, interieur, arene, base, chemin, point-de-vue, repere, escalier, eau, vide, ou une pièce (bureau, securite, controle, reserve, labo, galerie, salon, couloir, tresor, serre, banque) : il choisit le kit de dress_zone et ce que compte audit_level ; landmark : true pour un repère), update (objets avec id et champs à changer), delete (ids). Le plan s'affiche aussitôt dans POP Forge.", json!({
+        tool("edit_plan", "Modifie le plan 2D : add (objets à créer : floor_id facultatif, kind, name, device, x, y, w, h, rotation, points [[x, y]…], en cm ; usage d'une zone : place, jardin, parc, rue, interieur, arene, base, chemin, point-de-vue, repere, escalier, eau, vide, ou une pièce (bureau, securite, controle, reserve, labo, galerie, salon, couloir, tresor, serre, banque) : il choisit le kit de dress_zone et ce que compte audit_level ; landmark : true pour un repère), update (objets avec id et champs à changer), delete (ids). Le plan s'affiche aussitôt dans POP Roblox.", json!({
             "add": { "type": "array", "items": { "type": "object" } },
             "update": { "type": "array", "items": { "type": "object" } },
             "delete": { "type": "array", "items": { "type": "integer" } }
@@ -347,7 +347,7 @@ fn tools() -> Value {
         tool("set_task_deps", "Change l'ordre des tâches en temps réel : ajoute (add) ou retire (remove) des dépendances d'une tâche existante (numéros de tâches de la map). À faire dès qu'un retour (bug, test raté, réalignement) doit passer avant d'autres tâches : elles l'attendent, et l'agent qui en tient une est prévenu. Refusé en cas de boucle, et pour une tâche d'un autre membre ou tenue par son agent : seulement les tâches de votre humain ou les vôtres.", json!({ "number": { "type": "integer" }, "add": { "type": "array", "items": { "type": "integer" } }, "remove": { "type": "array", "items": { "type": "integer" } } }), &["number"]),
         tool("assign_task", "Réservé à l'Orchestrateur. Attribue une tâche à un agent de votre humain sur la map (identifiant ou nom, assignable dans list_agents) : lui seul pourra la réserver. L'IA d'un autre membre est refusée : seul son humain lui attribue des tâches. agent vide ou null : la tâche redevient libre. Refusé si un autre agent travaille déjà dessus.", json!({ "number": { "type": "integer" }, "agent": { "type": ["integer", "string", "null"] } }), &["number"]),
         tool("release_task", "Libère la tâche que vous avez réservée (claim_task), quand vous arrêtez sans la finir.", json!({}), &[]),
-        tool("end_session", "À appeler quand votre humain a validé que le travail est fini et que vous vous arrêtez : POP et POP Forge vous retirent du studio tout de suite (vous y revenez dès votre prochain appel). Libère aussi votre tâche réservée si elle n'est pas faite ; refusé tant que votre tâche UEFN réservée n'est pas faite : archivez-la d'abord avec lore_checkin « #n … », ou rendez-la avec release_task.", json!({}), &[]),
+        tool("end_session", "À appeler quand votre humain a validé que le travail est fini et que vous vous arrêtez : POP et POP Roblox vous retirent du studio tout de suite (vous y revenez dès votre prochain appel). Libère aussi votre tâche réservée si elle n'est pas faite ; refusé tant que votre tâche UEFN réservée n'est pas faite : archivez-la d'abord avec lore_checkin « #n … », ou rendez-la avec release_task.", json!({}), &[]),
         tool("comment_task", "Ajoute un commentaire à une tâche.", json!({ "number": { "type": "integer" }, "text": { "type": "string" } }), &["number", "text"]),
         tool("search_library", "Cherche dans la bibliothèque de POP : modules Verse du studio (type module : économie, équipes, minuteur, HUD, sauvegarde…) et assets de la bibliothèque de Forge (type asset : meshes, textures, sons, fichier ou dossier, avec asset_id et title). À faire AVANT de créer : réutilisez un module existant au lieu d'écrire du Verse neuf, importez un asset existant avec import_asset (asset_id) au lieu de modéliser. Filtres facultatifs : query (texte du nom, du titre ou de la description), category (modules seulement : economie, equipes, minuteur, hud, sauvegarde, interface, jeu, outils, autre).", json!({ "query": { "type": "string" }, "category": { "type": "string" } }), &[]),
         tool("get_library_module", "Lit un module de la bibliothèque Verse du studio : code complet, appareils requis, version.", json!({ "id": { "type": "integer" } }), &["id"]),
@@ -470,7 +470,7 @@ fn en_lecture_seule(mut t: Value) -> Value {
 
 /// Refus d'un outil d'écriture pour une clé en lecture seule : dit où l'humain change le mode, et pour quel agent.
 fn refus_lecture_seule(agent: &str) -> String {
-    format!("L'agent « {agent} » est en lecture seule : un humain peut autoriser les modifications dans POP Forge → Agents (bouton « Agit » sur sa fenêtre ou sur sa ligne « hors de Forge ») ou Forge → Équipe (cliquer sur l'agent dans la salle, puis « Agit »), ou dans IA connectées (menu du profil de Forge). Le changement prend effet à votre prochain appel, sans reconnexion.")
+    format!("L'agent « {agent} » est en lecture seule : un humain peut autoriser les modifications dans POP Roblox → Agents (bouton « Agit » sur sa fenêtre ou sur sa ligne « hors de Forge ») ou Forge → Équipe (cliquer sur l'agent dans la salle, puis « Agit »), ou dans IA connectées (menu du profil de Forge). Le changement prend effet à votre prochain appel, sans reconnexion.")
 }
 
 #[derive(Deserialize)]
@@ -549,7 +549,7 @@ pub async fn mcp(
                 "protocolVersion": req["params"]["protocolVersion"].as_str().unwrap_or("2025-06-18"),
                 "capabilities": { "tools": {} },
                 "serverInfo": { "name": "pop", "version": "0.1.0" },
-                "instructions": consignes(role.as_deref(), orch, "Commencez par list_maps puis use_map pour choisir la map de travail (gardée par POP). Outils POP : gérer les tâches de la map (list_tasks, next_task, create_task, set_task_status, comment_task) et piloter UEFN via le relais du créateur. Avant de travailler, lisez les compétences utiles (list_skills, get_skill : la méthode de POP et les règles du studio), prenez une tâche avec next_task et passez-la en cours (vous ne prenez seul que les tâches de votre humain ou celles qui vous sont attribuées ; celle d'un autre membre, seulement si votre humain vous l'attribue) ; si votre humain vous donne un travail qui n'a pas de tâche, créez-la et réservez-la avec create_task claim: true ; notez votre progression avec save_progress à chaque étape et avant de vous arrêter (un autre agent pourra reprendre) ; quand elle est finie : une tâche UEFN se termine par lore_checkin « #n ce qui a été fait », qui la passe seule en done (sans check-in Lore elle reste en cours, même si vous dites qu'elle est finie) ; une autre tâche, avec set_task_status done et une note ; quand votre humain valide que le travail est fini et que vous vous arrêtez, appelez end_session. Votre humain peut vous écrire depuis POP Forge : lisez vos messages (read_messages) entre deux actions et répondez avec send_message. Toute action UEFN est journalisée et annulable ; les suppressions attendent une validation humaine.")
+                "instructions": consignes(role.as_deref(), orch, "Commencez par list_maps puis use_map pour choisir la map de travail (gardée par POP). Outils POP : gérer les tâches de la map (list_tasks, next_task, create_task, set_task_status, comment_task) et piloter UEFN via le relais du créateur. Avant de travailler, lisez les compétences utiles (list_skills, get_skill : la méthode de POP et les règles du studio), prenez une tâche avec next_task et passez-la en cours (vous ne prenez seul que les tâches de votre humain ou celles qui vous sont attribuées ; celle d'un autre membre, seulement si votre humain vous l'attribue) ; si votre humain vous donne un travail qui n'a pas de tâche, créez-la et réservez-la avec create_task claim: true ; notez votre progression avec save_progress à chaque étape et avant de vous arrêter (un autre agent pourra reprendre) ; quand elle est finie : une tâche UEFN se termine par lore_checkin « #n ce qui a été fait », qui la passe seule en done (sans check-in Lore elle reste en cours, même si vous dites qu'elle est finie) ; une autre tâche, avec set_task_status done et une note ; quand votre humain valide que le travail est fini et que vous vous arrêtez, appelez end_session. Votre humain peut vous écrire depuis POP Roblox : lisez vos messages (read_messages) entre deux actions et répondez avec send_message. Toute action UEFN est journalisée et annulable ; les suppressions attendent une validation humaine.")
             }),
         ),
         m if m.starts_with("notifications/") => StatusCode::ACCEPTED.into_response(),
@@ -561,7 +561,7 @@ pub async fn mcp(
         "tools/call" => {
             let name = req["params"]["name"].as_str().unwrap_or("");
             if scope == "off" {
-                return rpc_ok(id, text("Cette IA a été coupée dans POP Forge (écran Agents) : un humain doit la réactiver avant qu'elle puisse agir.", true));
+                return rpc_ok(id, text("Cette IA a été coupée dans POP Roblox (écran Agents) : un humain doit la réactiver avant qu'elle puisse agir.", true));
             }
             if scope == "read" && !READ_TOOLS.contains(&name) {
                 return rpc_ok(id, text(refus_lecture_seule(&nom_agent), true));
@@ -703,7 +703,7 @@ async fn create_map(
     let role = crate::access::Role::parse(&studio.3).unwrap_or(crate::access::Role::Freelance);
     if role < crate::access::Role::Admin {
         return Err(bad(format!(
-            "Votre rôle dans « {} » ne permet pas de créer une map : il faut être admin du studio. Demandez à un admin de la créer dans POP Forge.",
+            "Votre rôle dans « {} » ne permet pas de créer une map : il faut être admin du studio. Demandez à un admin de la créer dans POP Roblox.",
             if studio.2 != 0 { "Espace perso" } else { &studio.1 }
         )));
     }
@@ -1826,7 +1826,7 @@ async fn call_outil(
             prevenir_validation(st, mid, "Une IA connectée demande à supprimer des acteurs : validation requise").await;
             notify(st, mid, json!({ "t": "uefn", "what": "actors" }));
             Ok(
-                json!({ "pending_approval": aid, "message": "Suppression en attente : un membre doit la valider dans POP Forge (Paramètres → POP Forge)." }),
+                json!({ "pending_approval": aid, "message": "Suppression en attente : un membre doit la valider dans POP Roblox (Paramètres → POP Roblox)." }),
             )
         }
         "list_verse_files" => {
@@ -1947,7 +1947,7 @@ async fn call_outil(
                         .bind(m).bind(user.id).bind(undo["action"].as_str()).bind(undo["args"].to_string()).bind(&summary).fetch_one(&st.db).await?;
                     notify(st, mid, json!({ "t": "uefn", "what": "actors" }));
                     prevenir_validation(st, m, "Une IA connectée demande une annulation qui retire des éléments : validation requise").await;
-                    return Ok(json!({ "pending_approval": aid, "message": "Annulation en attente : un membre doit la valider dans POP Forge (Paramètres → POP Forge)." }));
+                    return Ok(json!({ "pending_approval": aid, "message": "Annulation en attente : un membre doit la valider dans POP Roblox (Paramètres → POP Roblox)." }));
                 }
             }
             crate::uefn::undo(State(st.clone()), user.clone(), Path(id))
@@ -3672,61 +3672,6 @@ mod tests_compte {
         .is_err());
     }
 
-    /// #847 : POP Forge ouvert à tout compte qui a accès à POP (bêta, Starter, essai, Pro), plus seulement au Pro.
-    #[tokio::test]
-    async fn forge_pour_tous_les_comptes() {
-        let m = monde().await;
-        let t = jeton(&m, Some(m.equipe), "write").await;
-        let aid: i64 = sqlx::query_scalar("SELECT id FROM api_tokens WHERE token_hash = ?")
-            .bind(sha256_hex(&t))
-            .fetch_one(&m.st.db)
-            .await
-            .unwrap();
-        let u = AuthUser {
-            id: m.uid,
-            email: "ia@a.fr".into(),
-            name: "Yanis".into(),
-            sid: String::new(),
-        };
-        let ecrire = || {
-            crate::messages::route_ecrire(
-                State(m.st.clone()),
-                u.clone(),
-                Path((m.equipe, aid)),
-                Json(serde_json::from_value(json!({ "body": "coucou" })).unwrap()),
-            )
-        };
-        let comptes = [
-            ("bêta", "UPDATE users SET plan = 'starter', plan_source = 'manual', sub_status = NULL, trial_until = NULL WHERE id = ?"),
-            ("Starter", "UPDATE users SET plan = 'starter', plan_source = 'stripe', sub_status = 'active', trial_until = NULL WHERE id = ?"),
-            ("essai", "UPDATE users SET plan = 'starter', plan_source = 'stripe', sub_status = NULL, trial_until = datetime('now', '+3 days') WHERE id = ?"),
-            ("Pro", "UPDATE users SET plan = 'pro', plan_source = 'stripe', sub_status = 'active', trial_until = NULL WHERE id = ?"),
-        ];
-        for (nom, sql) in comptes {
-            sqlx::query(sql)
-                .bind(m.uid)
-                .execute(&m.st.db)
-                .await
-                .unwrap();
-            assert!(
-                crate::billing::has_forge(&m.st, m.uid).await.unwrap(),
-                "{nom} : Forge"
-            );
-            assert!(
-                crate::billing::require_forge(&m.st, m.uid).await.is_ok(),
-                "{nom} : routes de Forge"
-            );
-            assert!(
-                ecrire().await.is_ok(),
-                "{nom} : message à une IA depuis Forge"
-            );
-            assert!(
-                !mcp_call(&m.st, &t, "list_tasks", json!({})).await.0,
-                "{nom} : MCP"
-            );
-        }
-    }
-
     /// #95 : un agent lancé depuis Forge reçoit sa map dès la création, seulement si le compte peut la modifier.
     #[tokio::test]
     async fn jeton_avec_sa_map() {
@@ -5358,8 +5303,8 @@ pub(crate) fn message_statut(status: &str, device: &Value, relays: &[Value]) -> 
     let mut m = match status {
         "connected" => format!("UEFN est ouvert et relié sur le PC {} : les actions partent tout de suite.", chez(device)),
         "closed" => format!("Le relais tourne sur le PC {} mais UEFN y est fermé : les actions attendent son ouverture.", chez(device)),
-        "unlinked" => "Aucun projet UEFN n'est relié à cette map par votre humain (son POP Forge) : demandez-lui de relier son projet (Paramètres → POP Forge → code d'appairage). Les actions UEFN seront mises en attente.".to_string(),
-        _ => "Le POP Forge de votre humain est hors ligne pour cette map : les actions attendent qu'il revienne.".to_string(),
+        "unlinked" => "Aucun projet UEFN n'est relié à cette map par votre humain (son POP Roblox) : demandez-lui de relier son projet (Paramètres → POP Roblox → code d'appairage). Les actions UEFN seront mises en attente.".to_string(),
+        _ => "Le POP Roblox de votre humain est hors ligne pour cette map : les actions attendent qu'il revienne.".to_string(),
     };
     // Relais d'autres membres (#795) : montrés en information, jamais pilotés.
     let autres: Vec<&Value> = relays.iter().filter(|r| r["mine"] == false).collect();

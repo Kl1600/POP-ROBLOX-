@@ -3,7 +3,7 @@ import { Hammer, X } from '../icons'
 import { tr } from '../i18n/t'
 import { estForge } from '../session'
 
-// « Ouvrir dans Forge » (#297) : lien pop-forge://map/{id}[/tache/{n}], que Forge déclare à l'installation. Si la
+// « Ouvrir dans Forge » (#297) : lien pop-roblox://map/{id}[/tache/{n}], que Forge déclare à l'installation. Si la
 // page garde la main quelques secondes (aucun logiciel n'a pris le lien), une bulle propose de télécharger Forge.
 // Pour tous les comptes : Forge est gratuit en mode relais, ses écrans de construction restent Pro (#404, #416).
 export function OuvrirForge({ mapId, tache, compact }: { mapId: number; tache?: number; compact?: boolean }) {
@@ -16,7 +16,7 @@ export function OuvrirForge({ mapId, tache, compact }: { mapId: number; tache?: 
     const quitte = () => { parti = true }
     window.addEventListener('blur', quitte, { once: true })
     document.addEventListener('visibilitychange', quitte, { once: true })
-    window.location.href = `pop-forge://map/${mapId}${tache ? `/tache/${tache}` : ''}`
+    window.location.href = `pop-roblox://map/${mapId}${tache ? `/tache/${tache}` : ''}`
     window.clearTimeout(minuteur.current)
     minuteur.current = window.setTimeout(() => {
       window.removeEventListener('blur', quitte)

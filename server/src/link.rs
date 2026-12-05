@@ -1,4 +1,4 @@
-//! Liaison UEFN simplifiée : POP Forge relie tous les projets UEFN du PC avec un code de studio (#404).
+//! Liaison UEFN simplifiée : POP Roblox relie tous les projets UEFN du PC avec un code de studio (#404).
 //! Au premier lancement, le relais envoie les projets UEFN trouvés sur le PC ; POP crée une map par projet.
 use crate::{
     access::{studio_role, Role},
@@ -13,7 +13,7 @@ use axum::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-/// Code de studio valable 24 h (#404) : POP Forge l'utilise pour créer la map de chaque projet UEFN du PC et les
+/// Code de studio valable 24 h (#404) : POP Roblox l'utilise pour créer la map de chaque projet UEFN du PC et les
 /// relier d'un coup (`/api/relay/pair-studio`). Remplace le pop-link.exe « déjà configuré ».
 pub async fn code(
     State(st): State<AppState>,
@@ -112,7 +112,7 @@ pub async fn pair_studio(
 ) -> ApiResult<Value> {
     let row: Option<(i64, i64)> = sqlx::query_as("SELECT studio_id, user_id FROM studio_pairings WHERE code_hash = ? AND expires_at > datetime('now')").bind(sha256_hex(b.code.trim())).fetch_optional(&st.db).await?;
     let (sid, uid) = row.ok_or_else(|| {
-        bad("Code expiré : relancez « Créer les maps et relier » dans POP Forge.")
+        bad("Code expiré : relancez « Créer les maps et relier » dans POP Roblox.")
     })?;
     if b.projects.is_empty() {
         return Err(bad(
@@ -155,7 +155,6 @@ pub async fn pair_studio(
         }
     }
     let mut links = vec![];
-    let (mut refuses, mut refus) = (Vec::<String>::new(), None::<AppError>);
     for p in b.projects.iter().take(40) {
         let name: String = p.name.trim().chars().take(80).collect();
         if name.is_empty() {
@@ -175,17 +174,7 @@ pub async fn pair_studio(
             match map_existante(&st, uid, cible, &name, space.as_deref(), lore.as_deref()).await? {
                 Some(m) => m,
                 None => match maps_du_nom(&st, uid, &name).await?.as_slice() {
-                    // #925 : en version gratuite, seule la première map est créée ; les autres projets ne sont
-                    // pas reliés et la réponse le dit, au lieu d'une erreur au milieu de la liaison.
-                    [] => match crate::studio::insert_map(&st, cible, &name, "", None).await {
-                        Ok(m) => m,
-                        Err(e @ AppError::Guard("gratuit_une_map", _)) => {
-                            refuses.push(name);
-                            refus.get_or_insert(e);
-                            continue;
-                        }
-                        Err(e) => return Err(e),
-                    },
+                    [] => crate::studio::insert_map(&st, cible, &name, "", None).await?,
                     [(m, _, _)] => *m,
                     _ => continue,
                 },
@@ -215,12 +204,6 @@ pub async fn pair_studio(
         .await?;
         links.push(json!({ "project": name, "map_id": mid, "token": token }));
     }
-    // Rien de relié à cause de la limite : le refus habituel (code et texte gardés, le relais l'affiche).
-    if links.is_empty() {
-        if let Some(e) = refus {
-            return Err(e);
-        }
-    }
     sqlx::query("UPDATE studio_pairings SET used_at = datetime('now') WHERE code_hash = ?")
         .bind(sha256_hex(b.code.trim()))
         .execute(&st.db)
@@ -228,14 +211,8 @@ pub async fn pair_studio(
     if let Some(m) = links.first().and_then(|l| l["map_id"].as_i64()) {
         crate::access::notify(&st, m, json!({ "t": "refresh", "what": "me" }));
     }
-    let message = (!refuses.is_empty()).then(|| {
-        format!(
-            "La version gratuite comprend une map : {} projet(s) non relié(s). Passez à Forge Pro pour les relier.",
-            refuses.len()
-        )
-    });
     Ok(Json(
-        json!({ "links": links, "refuses": refuses, "message": message }),
+        json!({ "links": links, "refuses": [], "message": null }),
     ))
 }
 
@@ -434,56 +411,6 @@ mod tests {
             .0;
         assert!(r["groups"].as_array().unwrap().is_empty());
     }
-
-    #[tokio::test]
-    async fn gratuit_relie_une_map_et_le_dit() {
-        // #925 : compte gratuit, 3 projets UEFN → 1 map créée et reliée, message clair pour les 2 autres.
-        let st = crate::test_state().await;
-        let (perso, u) = user(&st, "g@a.fr").await;
-        sqlx::query("UPDATE users SET plan = 'starter', plan_source = 'trial', trial_until = NULL WHERE id = ?")
-            .bind(u.id)
-            .execute(&st.db)
-            .await
-            .unwrap();
-        let l = relier(
-            &st,
-            perso,
-            u.id,
-            json!([{ "name": "A" }, { "name": "B" }, { "name": "C" }]),
-        )
-        .await;
-        assert_eq!(l["links"].as_array().unwrap().len(), 1, "{l}");
-        assert_eq!(l["links"][0]["project"], "A");
-        assert_eq!(l["refuses"], json!(["B", "C"]));
-        assert_eq!(
-            l["message"],
-            "La version gratuite comprend une map : 2 projet(s) non relié(s). Passez à Forge Pro pour les relier."
-        );
-        let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM maps")
-            .fetch_one(&st.db)
-            .await
-            .unwrap();
-        assert_eq!(n, 1);
-        // Relier à nouveau : A est reprise, B et C toujours refusés, pas d'erreur.
-        let l = relier(&st, perso, u.id, json!([{ "name": "A" }, { "name": "B" }])).await;
-        assert_eq!(l["links"].as_array().unwrap().len(), 1, "{l}");
-        assert_eq!(l["refuses"], json!(["B"]));
-        // Que des projets refusés : le refus habituel, rien de relié.
-        let code = random_token()[..24].to_string();
-        sqlx::query("INSERT INTO studio_pairings (code_hash, studio_id, user_id, expires_at) VALUES (?, ?, ?, datetime('now', '+1 day'))")
-            .bind(sha256_hex(&code)).bind(perso).bind(u.id).execute(&st.db).await.unwrap();
-        let b: PairStudioIn = serde_json::from_value(
-            json!({ "code": code, "device": "PC", "projects": [{ "name": "B" }] }),
-        )
-        .unwrap();
-        let e = pair_studio(State(st.clone()), Json(b)).await.unwrap_err();
-        assert!(format!("{e:?}").contains("gratuit_une_map"), "{e:?}");
-        let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM relay_devices")
-            .fetch_one(&st.db)
-            .await
-            .unwrap();
-        assert_eq!(n, 1, "un seul jeton (A, remplacé)");
-    }
 }
 
 /// Maps du nom donné (sans tenir compte de la casse) dans les studios où la personne peut éditer : (id, nom, studio).
@@ -539,7 +466,7 @@ pub async fn discover(
     };
     let device: String = b
         .device
-        .unwrap_or_else(|| "POP Forge".into())
+        .unwrap_or_else(|| "POP Roblox".into())
         .chars()
         .take(60)
         .collect();

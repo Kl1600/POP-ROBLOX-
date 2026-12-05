@@ -144,14 +144,14 @@ export default function Organizer() {
     <main className="content">
       <PageHead title={tr("Organiseur")} help={tr("L’outliner d’UEFN dans le navigateur : retrouvez, modifiez et rangez les acteurs du niveau à plusieurs.")}>
         <span className={'badge ' + (st.status === 'connected' ? 'b-g' : st.status === 'closed' ? 'b-o' : st.status === 'unlinked' ? '' : 'b-r')}>{STATUS_LABEL[st.status]}</span>
-        <button className="btn" onClick={() => setShowLink(v => !v)}><Link2 size={16} />POP Forge</button>
+        <button className="btn" onClick={() => setShowLink(v => !v)}><Link2 size={16} />POP Roblox</button>
         <button className="btn" disabled={st.status !== 'connected'} onClick={() => act('refresh_actors', {}, tr("Acteurs actualisés"))}><RefreshCw size={16} />{tr("Actualiser")}</button>
         {/* Envoi complet (acteurs et Verse) dans la session de test en cours (#5). */}
         <button className="btn" disabled={readOnly} title={tr("Envoie les modifications du niveau dans la session de test en cours")} onClick={() => act('push_session', {}, tr("Envoyé en session de test"))}><Play size={16} />{tr("Envoyer en session")}</button>
       </PageHead>
       {/* Relais plus ancien que le serveur (#158) : des actions répondraient « action inconnue ». */}
-      {st.stale && <div className="warn" role="alert"><AlertTriangle size={18} /><span style={{ flex: 1 }}>{tr("Relais périmé : il est plus ancien que POP et ne connaît pas toutes les actions (session de test, poser un appareil, importer un fichier…). Installez la dernière version de POP Forge, fermez l’ancien relais et lancez Forge.")}</span><a className="btn pri" href="/forge" target="_blank" rel="noreferrer">{tr("Télécharger POP Forge")}</a></div>}
-      {/* Ancien pop-link.exe seul (#404) : il marche encore, mais POP Forge le remplace. */}
+      {st.stale && <div className="warn" role="alert"><AlertTriangle size={18} /><span style={{ flex: 1 }}>{tr("Relais périmé : il est plus ancien que POP et ne connaît pas toutes les actions (session de test, poser un appareil, importer un fichier…). Installez la dernière version de POP Roblox, fermez l’ancien relais et lancez Forge.")}</span><a className="btn pri" href="/forge" target="_blank" rel="noreferrer">{tr("Télécharger POP Roblox")}</a></div>}
+      {/* Ancien pop-link.exe seul (#404) : il marche encore, mais POP Roblox le remplace. */}
       {!st.stale && st.legacy && <LegacyBanner />}
       {!['connected', 'unlinked'].includes(st.status) && <div className="warn"><AlertTriangle size={18} /><span>{tr("{0} : lecture seule sur le dernier état connu{1}. Vos modifications seront mises en attente et envoyées à l’ouverture.", [st.status === 'offline' ? tr("Relais hors ligne") : tr("UEFN fermé"), st.updated_at ? ` (${ago(st.updated_at)})` : ''])}</span></div>}
       {st.approvals.length > 0 && <div className="warn" style={{ flexWrap: 'wrap' }}><AlertTriangle size={18} /><div style={{ flex: 1 }}>{st.approvals.map((p: any) => (
@@ -465,9 +465,9 @@ function Journal({ st, task, setTask, tasks, act, reload }: { st: any; task: num
   </div>
 }
 
-/** Relais connecté par un ancien pop-link.exe seul (#404) : il marche encore, POP Forge le remplace. */
+/** Relais connecté par un ancien pop-link.exe seul (#404) : il marche encore, POP Roblox le remplace. */
 function LegacyBanner() {
-  return <div className="warn" role="status"><AlertTriangle size={18} /><span style={{ flex: 1 }}>{tr("UEFN Link (pop-link.exe) est remplacé par POP Forge, gratuit comme relais. Installez Forge, fermez pop-link.exe puis lancez Forge : vos projets déjà reliés sont repris.")}</span><a className="btn" href="/forge" target="_blank" rel="noreferrer">{tr("Télécharger POP Forge")}</a></div>
+  return <div className="warn" role="status"><AlertTriangle size={18} /><span style={{ flex: 1 }}>{tr("UEFN Link (pop-link.exe) est remplacé par POP Roblox, gratuit comme relais. Installez Forge, fermez pop-link.exe puis lancez Forge : vos projets déjà reliés sont repris.")}</span><a className="btn" href="/forge" target="_blank" rel="noreferrer">{tr("Télécharger POP Roblox")}</a></div>
 }
 
 function Pairing({ status, tools, elsewhere, device, relays }: { status: string; tools: any; elsewhere?: boolean; device?: Appareil; relays?: Relais[] }) {
@@ -475,16 +475,16 @@ function Pairing({ status, tools, elsewhere, device, relays }: { status: string;
   const { data: devices, reload } = useLoad<any[]>(map ? `/api/maps/${map.id}/relay` : null, [map?.id])
   const roles = tools?.roles ?? {}
   return <section className="card">
-    <CardHead title={tr("Relier UEFN avec POP Forge")} sub={tr("POP Forge tourne sur le PC Windows où UEFN est ouvert. Il ne touche qu’aux projets reliés et pilote UEFN par son serveur MCP officiel. Gratuit comme relais.")} />
+    <CardHead title={tr("Relier UEFN avec POP Roblox")} sub={tr("POP Roblox tourne sur le PC Windows où UEFN est ouvert. Il ne touche qu’aux projets reliés et pilote UEFN par son serveur MCP officiel. Gratuit comme relais.")} />
     {/* Map jamais reliée (#152) : le relais n'est pas en panne, il manque le projet ; l'appairage de cette map passe en premier. */}
     {status === 'unlinked' && <div className="b-callout" style={{ marginBottom: 12 }}>
       <b style={{ fontWeight: 500 }}>{elsewhere ? tr("Votre relais est connecté, mais aucun projet n’est relié à cette map.") : tr("Aucun projet UEFN n’est relié à cette map.")}</b>{' '}
-      {tr("Créez le projet dans UEFN, puis dans POP Forge : Accueil → cette map → « Relier ».")}
+      {tr("Créez le projet dans UEFN, puis dans POP Roblox : Accueil → cette map → « Relier ».")}
     </div>}
     <ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.9 }}>
       <li>{tr("Dans UEFN, projet ouvert :")}{' '}<b style={{ fontWeight: 500 }}>{tr("Projet → Paramètres du projet → Enable Project Python Scripts")}</b>{tr(", puis")}{' '}<b style={{ fontWeight: 500 }}>{tr("Édition → Préférences de l’éditeur → Model Context Protocol → Start Server")}</b>.</li>
       {/* Dans Forge, pas d'étape de téléchargement (#874) : elle ne sert que sur le site. */}
-      {!estForge() && <li><a className="btn pri" style={{ height: 34 }} href="/forge" target="_blank" rel="noreferrer">{tr("Télécharger POP Forge")}</a> <span className="small muted">{tr("installez-le sur le PC, puis connectez-vous avec votre compte POP.")}</span></li>}
+      {!estForge() && <li><a className="btn pri" style={{ height: 34 }} href="/forge" target="_blank" rel="noreferrer">{tr("Télécharger POP Roblox")}</a> <span className="small muted">{tr("installez-le sur le PC, puis connectez-vous avec votre compte POP.")}</span></li>}
       <li>{tr("Dans Forge, Accueil : « Relier » sur chaque map, ou « Créer les maps et relier » pour les projets UEFN qui n’ont pas encore de map. Laissez Forge ouvert.")}</li>
     </ol>
     <div className="row small" style={{ flexWrap: 'wrap', marginTop: 12 }}>
@@ -502,7 +502,7 @@ function Pairing({ status, tools, elsewhere, device, relays }: { status: string;
   </section>
 }
 
-/** Paramètres → POP Forge (#210) : l'Organiseur est retiré ; restent le relais, les validations de suppression
+/** Paramètres → POP Roblox (#210) : l'Organiseur est retiré ; restent le relais, les validations de suppression
  *  demandées par une IA, et le journal des actions UEFN avec l'annulation. */
 export function UefnLinkSettings() {
   const { map, canEdit, role, toast } = useApp()
@@ -521,7 +521,7 @@ export function UefnLinkSettings() {
     } catch (e: any) { toast(e.message, true) }
   }
   return <div className="stack">
-    {st.stale && <div className="warn" role="alert"><AlertTriangle size={18} /><span>{tr("Relais périmé : installez la dernière version de POP Forge (ci-dessous).")}</span></div>}
+    {st.stale && <div className="warn" role="alert"><AlertTriangle size={18} /><span>{tr("Relais périmé : installez la dernière version de POP Roblox (ci-dessous).")}</span></div>}
     {!st.stale && st.legacy && <LegacyBanner />}
     {st.approvals.length > 0 && <section className="card">
       <CardHead title={tr("Suppressions à valider")} sub={tr("Demandées par une IA : rien n’est supprimé sans votre accord.")} />

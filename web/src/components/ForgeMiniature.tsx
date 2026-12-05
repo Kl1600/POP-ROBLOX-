@@ -86,7 +86,7 @@ export function ForgeMiniature({ mapId, versions, retour, allerAgents, invoke }:
   const choisies = data.miniatures.filter(m => m.used_at)
   if (versions) return <section className="card stack" style={{ gap: 10 }}>
     <b>{tr("Miniature")}</b>
-    {!choisies.length ? <p className="muted small" style={{ margin: 0 }}>{tr("Aucune miniature choisie. Dans POP Forge : Outils → Générer une miniature.")}</p>
+    {!choisies.length ? <p className="muted small" style={{ margin: 0 }}>{tr("Aucune miniature choisie. Dans POP Roblox : Outils → Générer une miniature.")}</p>
       : <div className="mini-grille">{choisies.map((m, i) => <div key={m.id} className="mini-carte">
         {m.url && <img src={m.url} alt={m.title} loading="lazy" />}
         <b className="small">{m.title}{i === 0 ? ' · ' + tr("utilisée") : ''}</b>
@@ -162,7 +162,7 @@ export function ForgeMiniature({ mapId, versions, retour, allerAgents, invoke }:
   </section>
 }
 
-/** Discussion avec l'IA (#468) : les messages échangés dans POP Forge, les plus récents en bas. */
+/** Discussion avec l'IA (#468) : les messages échangés dans POP Roblox, les plus récents en bas. */
 export function Discussion({ mapId, aid, nom, canal = 'miniature', vide }: { mapId: number; aid: number; nom: string; canal?: string; vide?: string }) {
   const { data, reload } = useLoad<any[]>(`/api/maps/${mapId}/agents/${aid}/messages?canal=${canal}`, [mapId, aid, canal])
   useLive(['messages'], reload)

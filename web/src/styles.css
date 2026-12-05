@@ -1358,7 +1358,7 @@ details.fold:not([open]) > summary .chead,details.fold:not([open]) > summary > *
 .app.drawer-open .side .acct > span.acct-txt{display:flex !important}
 .app.drawer-open .side .acct .acct-chev{display:inline-block !important}
 }
-/* POP Forge (#78), d'après les maquettes validées le 24/11 : sélecteur de map, menu du profil, titres sobres. */
+/* POP Roblox (#78), d'après les maquettes validées le 24/11 : sélecteur de map, menu du profil, titres sobres. */
 @layer app{
 .forge-shell{display:flex;flex-direction:column;height:calc(100vh / var(--ui-zoom));background:rgb(0,0,0);overflow:hidden}
 .forge-titlebar{flex:0 0 34px;display:flex;align-items:stretch;background:rgb(0,0,0);color:rgb(140,140,140);font-family:'Plus Jakarta Sans',Inter,system-ui,sans-serif;font-size:12.5px;user-select:none;-webkit-user-select:none}

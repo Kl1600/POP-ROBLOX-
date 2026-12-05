@@ -6,14 +6,14 @@ import { tr } from './i18n/t'
 /** Un relais connecté à la map (#603) : son PC, son propriétaire, l'état d'UEFN chez lui. */
 /** `mine` : relais de la personne connectée ; ceux des autres membres ne reçoivent jamais ses actions (#795). */
 export type Relais = { name: string; owner: string; uefn: string; project: string; app: string; mine?: boolean }
-/** Votre PC et votre relais pour la map (#603, #795), `null` si votre POP Forge n'y est pas connecté. */
+/** Votre PC et votre relais pour la map (#603, #795), `null` si votre POP Roblox n'y est pas connecté. */
 export type Appareil = { name: string; owner: string } | null
 
 /** Changements non enregistrés ou pas archivés dans Lore dans votre UEFN (#785) ; durées en secondes, comptées par le
  *  serveur au moment de la lecture (`lu` : heure locale de cette lecture). `null` sans relais ou tant qu'il ne l'a pas dit. */
 export type NonEnregistre = { count: number; pending_checkin: boolean | null; age_s: number | null; saved_s: number | null; checkin_s: number | null; threshold_min: number; lu: number } | null
 
-/** État du relais POP Forge pour la map courante, tenu à jour par le WebSocket. */
+/** État du relais POP Roblox pour la map courante, tenu à jour par le WebSocket. */
 export function useUefnStatus() {
   const { map, subscribe } = useApp()
   const [s, setS] = useState<{ status: string; pending: number; project: string; stale: boolean; device: Appareil; relays: Relais[]; unsaved: NonEnregistre }>({ status: 'offline', pending: 0, project: '', stale: false, device: null, relays: [], unsaved: null })

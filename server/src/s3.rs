@@ -1,4 +1,4 @@
-//! Accès au stockage objet compatible S3 (Cloudflare R2) pour la bibliothèque d'assets de POP Forge (#121, #91).
+//! Accès au stockage objet compatible S3 (Cloudflare R2) pour la bibliothèque d'assets de POP Roblox (#121, #91).
 //! Liens signés AWS Signature V4 (paramètres dans l'adresse) : le navigateur envoie ou lit le fichier directement dans
 //! le stockage, jamais par le serveur ; les clés restent sur le serveur.
 //!

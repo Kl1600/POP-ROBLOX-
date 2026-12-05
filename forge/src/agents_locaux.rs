@@ -141,12 +141,12 @@ const ETAPES: &str = "lis-la avec get_task, passe-la en cours, avance en notant 
 pub fn consigne(map: &str, tache: Option<i64>, titre: &str) -> String {
     match tache {
         Some(tache) => format!(
-            "Tu travailles sur POP Forge, map {}. Prends la tache #{tache} ({}) : {ETAPES}",
+            "Tu travailles sur POP Roblox, map {}. Prends la tache #{tache} ({}) : {ETAPES}",
             propre(map),
             propre(titre)
         ),
         None => format!(
-            "Tu travailles sur POP Forge, map {}. {ATTENDRE}",
+            "Tu travailles sur POP Roblox, map {}. {ATTENDRE}",
             propre(map)
         ),
     }
@@ -159,7 +159,7 @@ const ATTENDRE: &str = "L'humain va te donner ses instructions depuis Forge : li
 /// la map avec use_map.
 pub fn consigne_mon_ia(map: &str, map_id: i64, tache: Option<i64>, titre: &str) -> String {
     let debut = format!(
-        "Dans POP Forge, choisis la map {} avec use_map({map_id}) si ce n'est pas deja ta map de travail.",
+        "Dans POP Roblox, choisis la map {} avec use_map({map_id}) si ce n'est pas deja ta map de travail.",
         propre(map)
     );
     match tache {
@@ -301,7 +301,7 @@ mod tests {
     fn consigne_pour_mon_ia() {
         let c = consigne_mon_ia("VaultRush", 12, Some(3), "Ajouter le minuteur");
         assert!(
-            c.starts_with("Dans POP Forge, choisis la map VaultRush avec use_map(12)"),
+            c.starts_with("Dans POP Roblox, choisis la map VaultRush avec use_map(12)"),
             "{c}"
         );
         assert!(
@@ -326,9 +326,9 @@ mod tests {
 
     #[test]
     fn aucune_cle_dans_la_config() {
-        let c = config_claude("https://pop-uefn.com/");
-        assert!(c.contains("https://pop-uefn.com/mcp") && c.contains("${POP_TOKEN}"));
-        let a = arguments("codex", "https://pop-uefn.com", Path::new("x.json"), "go").unwrap();
+        let c = config_claude("http://127.0.0.1:8190/");
+        assert!(c.contains("http://127.0.0.1:8190/mcp") && c.contains("${POP_TOKEN}"));
+        let a = arguments("codex", "http://127.0.0.1:8190", Path::new("x.json"), "go").unwrap();
         assert!(a.contains(&"mcp_servers.pop.bearer_token_env_var=POP_TOKEN".to_string()));
         assert!(arguments("cursor", "https://x", Path::new("x"), "go").is_none());
         assert!(
@@ -342,7 +342,7 @@ mod tests {
         // #413 : après `--mcp-config`, Claude Code lisait la consigne comme un second fichier de configuration.
         let a = arguments(
             "claude_code",
-            "https://pop-uefn.com",
+            "http://127.0.0.1:8190",
             Path::new("pop.json"),
             "go",
         )

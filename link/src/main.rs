@@ -1,9 +1,9 @@
 //! UEFN Link : relais local entre UEFN (sur le PC du créateur) et POP. Ligne de commande de `pop-link.exe` ;
-//! tout le relais est dans la bibliothèque (`lib.rs`), partagée avec POP Forge.
+//! tout le relais est dans la bibliothèque (`lib.rs`), partagée avec POP Roblox.
 //!
 //!   pop-link                      (double-clic : appairage guidé la première fois, puis connexion)
 //!   pop-link pair <adresse POP> <code> <dossier du projet UEFN> [--name "PC de Yanis"]
-//!   pop-link run [--port 47800]
+//!   pop-link run [--port 47900]
 //!   pop-link diagnostic           (vérifie UEFN MCP et liste ses outils)
 use pop_link::{auto_pair, diagnostic, embedded, guided_pair, load, pair, pause, run};
 
@@ -16,7 +16,7 @@ async fn main() {
             .and_then(|i| args.get(i + 1))
             .cloned()
     };
-    let port = flag("--port").and_then(|p| p.parse().ok()).unwrap_or(47800);
+    let port = flag("--port").and_then(|p| p.parse().ok()).unwrap_or(47900);
     let r = match args.get(1).map(String::as_str) {
         Some("pair") if args.len() >= 5 => {
             pair(
@@ -51,7 +51,7 @@ async fn main() {
             run(port).await
         }
         _ => {
-            println!("UEFN Link\n  pop-link                 appairage guidé puis connexion\n  pop-link pair <adresse POP> <code> <dossier du projet UEFN> [--name \"PC de Yanis\"]\n  pop-link run [--port 47800]\n  pop-link diagnostic      vérifie UEFN MCP");
+            println!("UEFN Link\n  pop-link                 appairage guidé puis connexion\n  pop-link pair <adresse POP> <code> <dossier du projet UEFN> [--name \"PC de Yanis\"]\n  pop-link run [--port 47900]\n  pop-link diagnostic      vérifie UEFN MCP");
             Ok(())
         }
     };

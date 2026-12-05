@@ -1,8 +1,6 @@
-//! Sécurité des comptes : adresse IP du client, journal d'audit, sessions actives,
-//! mode « confirmation récente » (mot de passe) pour l'administration.
-//! La double authentification a été retirée pendant la bêta (comptes créés par l'administrateur).
+//! Sécurité du compte : adresse IP du client, journal d'audit, sessions actives.
 use crate::{
-    auth::{verify_password, AuthUser},
+    auth::AuthUser,
     error::{bad, ApiResult, AppError},
     AppState,
 };
@@ -11,7 +9,6 @@ use axum::{
     http::request::Parts,
     Json,
 };
-use serde::Deserialize;
 use serde_json::{json, Value};
 use std::net::SocketAddr;
 
@@ -117,7 +114,7 @@ pub async fn overview(State(st): State<AppState>, u: AuthUser) -> ApiResult<Valu
     .fetch_all(&st.db)
     .await?;
     Ok(Json(json!({
-        "admin": crate::admin::is_admin(&st, u.id).await?,
+        "admin": false,
         "sessions": rows.into_iter().map(|r| json!({ "id": &r.0[..16], "ip": r.1, "device": device(&r.2), "created_at": r.3, "last_seen": r.4, "current": r.0 == u.sid })).collect::<Vec<_>>(),
         "events": audit.into_iter().map(|a| json!({ "action": a.0, "detail": a.1, "ip": a.2, "at": a.3 })).collect::<Vec<_>>(),
     })))
@@ -182,93 +179,11 @@ pub async fn revoke_others(
     Ok(Json(json!({ "closed": n })))
 }
 
-// ---------- Administration : confirmation récente du mot de passe ----------
+// ---------- Garde des réglages du propriétaire ----------
 
-/// Garde des routes d'administration. Refuse avec le code `sudo` (confirmer son mot de passe, valable 30 minutes),
-/// que l'interface sait traiter.
-pub async fn require_admin(st: &AppState, u: &AuthUser) -> Result<(), AppError> {
-    require_staff(st, u, crate::admin::Staff::Admin)
-        .await
-        .map(|_| ())
-}
-
-/// Comme `require_admin`, pour un rôle minimal (modérateur ou administrateur, #65). Renvoie le rôle de l'appelant.
-pub async fn require_staff(
-    st: &AppState,
-    u: &AuthUser,
-    min: crate::admin::Staff,
-) -> Result<crate::admin::Staff, AppError> {
-    let role = crate::admin::staff(st, u.id).await?;
-    if role < min || role == crate::admin::Staff::None {
-        return Err(AppError::Forbidden);
-    }
-    let sudo: i64 = sqlx::query_scalar(
-        "SELECT COALESCE(sudo_until > datetime('now'), 0) FROM sessions WHERE token_hash = ?",
-    )
-    .bind(&u.sid)
-    .fetch_optional(&st.db)
-    .await?
-    .unwrap_or(0);
-    if sudo == 0 {
-        return Err(AppError::Guard(
-            "sudo",
-            "Confirmez votre mot de passe pour accéder à l’administration (valable 30 minutes)."
-                .into(),
-        ));
-    }
-    Ok(role)
-}
-
-#[derive(Deserialize)]
-pub struct UnlockIn {
-    password: String,
-}
-
-pub async fn unlock_admin(
-    State(st): State<AppState>,
-    u: AuthUser,
-    ClientIp(ip): ClientIp,
-    Json(b): Json<UnlockIn>,
-) -> ApiResult<Value> {
-    crate::auth::rate_limit(&st, &format!("sudo:{}", u.id))?;
-    if crate::admin::staff(&st, u.id).await? == crate::admin::Staff::None {
-        return Err(AppError::Forbidden);
-    }
-    let hash: String = sqlx::query_scalar("SELECT password_hash FROM users WHERE id = ?")
-        .bind(u.id)
-        .fetch_one(&st.db)
-        .await?;
-    if !verify_password(&b.password, &hash) {
-        audit(&st, Some(u.id), "admin_confirmation_échouée", "", &ip).await;
-        return Err(bad("Mot de passe incorrect."));
-    }
-    sqlx::query(
-        "UPDATE sessions SET sudo_until = datetime('now', '+30 minutes') WHERE token_hash = ?",
-    )
-    .bind(&u.sid)
-    .execute(&st.db)
-    .await?;
-    audit(&st, Some(u.id), "admin_déverrouillé", "30 minutes", &ip).await;
-    Ok(Json(json!({ "ok": true })))
-}
-
-pub async fn lock_admin(State(st): State<AppState>, u: AuthUser) -> ApiResult<Value> {
-    sqlx::query("UPDATE sessions SET sudo_until = NULL WHERE token_hash = ?")
-        .bind(&u.sid)
-        .execute(&st.db)
-        .await?;
-    Ok(Json(json!({ "ok": true })))
-}
-
-pub async fn admin_audit(State(st): State<AppState>, u: AuthUser) -> ApiResult<Value> {
-    require_admin(&st, &u).await?;
-    let rows: Vec<(String, String, String, String, Option<String>)> = sqlx::query_as(
-        "SELECT a.action, a.detail, a.ip, a.at, u.name FROM audit_log a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 300",
-    ).fetch_all(&st.db).await?;
-    Ok(Json(json!(rows
-        .into_iter()
-        .map(|r| json!({ "action": r.0, "detail": r.1, "ip": r.2, "at": r.3, "who": r.4 }))
-        .collect::<Vec<_>>())))
+/// Garde des routes réservées au propriétaire de POP Roblox. Il n'y a qu'un compte, local : toujours permis.
+pub async fn require_admin(_st: &AppState, _u: &AuthUser) -> Result<(), AppError> {
+    Ok(())
 }
 
 #[cfg(test)]

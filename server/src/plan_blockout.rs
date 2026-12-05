@@ -188,11 +188,11 @@ pub fn blocs(plan: &Value) -> (Vec<Value>, Vec<String>) {
 pub fn exiger_valide(plan: &Value) -> Result<(), AppError> {
     let v = &plan["validated"];
     if v.is_null() {
-        return Err(refus("Plan pas encore validé : montrez-le à votre humain (render_plan) et corrigez-le avec lui (edit_plan). Il le valide dans POP Forge (Plan 2D → « Valider le plan ») ; ensuite seulement, blockout_from_plan le construit. Dessiner coûte des minutes, reconstruire coûte des heures."));
+        return Err(refus("Plan pas encore validé : montrez-le à votre humain (render_plan) et corrigez-le avec lui (edit_plan). Il le valide dans POP Roblox (Plan 2D → « Valider le plan ») ; ensuite seulement, blockout_from_plan le construit. Dessiner coûte des minutes, reconstruire coûte des heures."));
     }
     if v["current"] != json!(true) {
         return Err(refus(format!(
-            "Le plan a changé depuis sa validation (version validée {} par {}, version actuelle {}) : faites valider la nouvelle version par votre humain dans POP Forge (Plan 2D → « Valider le plan »).",
+            "Le plan a changé depuis sa validation (version validée {} par {}, version actuelle {}) : faites valider la nouvelle version par votre humain dans POP Roblox (Plan 2D → « Valider le plan »).",
             v["version"].as_str().unwrap_or("?"),
             v["by"].as_str().unwrap_or("?"),
             plan["version"].as_str().unwrap_or("?")

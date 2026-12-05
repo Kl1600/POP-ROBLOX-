@@ -10,7 +10,6 @@ import { ChoixEquipe, versEnvoi } from './Faisabilite'
 import { ConfirmMove, isAdmin, previewMove, type Drag, type Pending } from './MoveMap'
 import { cssRect } from '../zoom'
 import { DeleteDialog, type DeleteTarget } from './DeleteDialog'
-import { PasserForgePro, refusGratuit } from './Billing'
 
 type Create = { kind: 'map' | 'studio'; studioId?: number }
 
@@ -146,7 +145,7 @@ export function CreateHost() {
 function CreateModal({ c, onClose }: { c: Create; onClose: () => void }) {
   const { me, studio, reload, setMapId, toast } = useApp()
   const nav = useNavigate()
-  // Dans POP Forge (#873), la nouvelle map s'ouvre sur l'écran en cours ; le studio, sous /forge.
+  // Dans POP Roblox (#873), la nouvelle map s'ouvre sur l'écran en cours ; le studio, sous /forge.
   const forge = useLocation().pathname.startsWith('/forge')
   const all = me?.studios ?? []
   const personal = all.find(s => s.personal)
@@ -155,8 +154,6 @@ function CreateModal({ c, onClose }: { c: Create; onClose: () => void }) {
   const [sid, setSid] = useState<number>(c.studioId ?? (studio && (studio.personal || teams.some(t => t.id === studio.id)) ? studio.id : personal?.id ?? teams[0]?.id ?? 0))
   const [f, setF] = useState({ name: '', genre: '', release_date: '', studio: '' })
   const [err, setErr] = useState('')
-  // Version gratuite (#892) : 2e map refusée, on propose Forge Pro.
-  const [gratuit, setGratuit] = useState(false)
   const [busy, setBusy] = useState(false)
   const solo = sid === personal?.id
   // Équipe de la map (#149) : membres du studio choisi, heures par semaine sur cette map, début, part de l'IA.
@@ -170,7 +167,7 @@ function CreateModal({ c, onClose }: { c: Create; onClose: () => void }) {
   }, [membres, me])
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); if (busy) return
-    setBusy(true); setErr(''); setGratuit(false)
+    setBusy(true); setErr('')
     try {
       const r = kind === 'map'
         ? await api.post(`/api/studios/${sid}/maps`, { name: f.name, genre: f.genre, release_date: f.release_date || null, team: { start_date: debut, margin_pct: 20, ai_share_pct: partIa, staff: versEnvoi(equipe) } })
@@ -180,7 +177,7 @@ function CreateModal({ c, onClose }: { c: Create; onClose: () => void }) {
       toast(kind === 'map' ? tr('Map « {0} » créée', [f.name]) : tr('Studio « {0} » créé', [f.studio]))
       for (const o of r.avis?.overloads ?? []) toast(tx(o.text), true)
       onClose()
-    } catch (er: any) { setErr(er.message); setGratuit(refusGratuit(er)); setBusy(false) }
+    } catch (er: any) { setErr(er.message); setBusy(false) }
   }
   return <Modal onClose={onClose} label={kind === 'map' ? tr('Nouvelle map') : tr('Nouveau studio')}>
     <form className="stack" onSubmit={submit}>
@@ -216,7 +213,7 @@ function CreateModal({ c, onClose }: { c: Create; onClose: () => void }) {
         <div className="label">{tr('Qui travaille dessus, et combien d’heures par semaine ?')}</div>
         <ChoixEquipe compact members={membres.members.filter((m: any) => m.role !== 'viewer').map((m: any) => ({ user_id: m.id, name: m.name, studio_hours: m.hours_per_week }))} value={equipe} onChange={setEquipe} />
       </>}
-      {err && (gratuit ? <PasserForgePro message={err} /> : <div className="err">{err}</div>)}
+      {err && <div className="err">{err}</div>}
       <div className="row" style={{ justifyContent: 'flex-end' }}>
         <button type="button" className="btn" onClick={onClose}>{tr('Annuler')}</button>
         <button className="btn pri" disabled={busy}>{busy ? tr('Création…') : kind === 'map' ? tr('Créer la map') : tr('Créer le studio')}</button>

@@ -888,7 +888,6 @@ pub async fn demander(
     Path(mid): Path<i64>,
     Json(b): Json<DemandeIn>,
 ) -> ApiResult<Value> {
-    crate::billing::require_forge(&st, u.id).await?;
     let ctx = crate::access::map_ctx(&st, &u, mid).await?;
     ctx.can_edit()?;
     let idee: String = b
@@ -1696,29 +1695,5 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(l["level_design"], json!([ld]));
-    }
-
-    /// La bibliothèque est réservée à l'équipe POP : un client reçoit un refus.
-    #[tokio::test]
-    async fn reservee_a_l_equipe_pop() {
-        let st = crate::test_state().await;
-        let id: i64 = sqlx::query_scalar("INSERT INTO users (email, name, password_hash, email_verified_at) VALUES ('client@a.fr', 'Client', 'x', datetime('now')) RETURNING id")
-            .fetch_one(&st.db)
-            .await
-            .unwrap();
-        let u = AuthUser {
-            id,
-            email: "client@a.fr".into(),
-            name: "Client".into(),
-            sid: String::new(),
-        };
-        assert!(matches!(
-            liste(State(st.clone()), u.clone()).await,
-            Err(AppError::Forbidden)
-        ));
-        assert!(matches!(
-            retirer(State(st.clone()), u, Path(1)).await,
-            Err(AppError::Forbidden)
-        ));
     }
 }

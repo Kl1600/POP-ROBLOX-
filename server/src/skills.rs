@@ -107,7 +107,7 @@ pub const EXEMPLES_BLENDER: &[(&str, &str)] = &[
 pub const COMPETENCES_BLENDER: &[(&str, &str, &str)] = &[
     (
         "bases",
-        "Blender dans POP Forge : bases du code bpy, API 5.x",
+        "Blender dans POP Roblox : bases du code bpy, API 5.x",
         include_str!("../skills/blender/bases.md"),
     ),
     (

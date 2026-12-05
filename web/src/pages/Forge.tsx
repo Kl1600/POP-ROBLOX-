@@ -1,18 +1,15 @@
-// POP Forge (#78) : interface de l'application de bureau, centrée sur la construction avec l'IA (maquettes validées
-// par Kl1600 le 24/11). Servie par POP sur /forge et affichée dans Forge ; elle parle au relais POP Forge de Forge par
+// POP Roblox (#78) : interface de l'application de bureau, centrée sur la construction avec l'IA (maquettes validées
+// par Kl1600 le 24/11). Servie par POP sur /forge et affichée dans Forge ; elle parle au relais POP Roblox de Forge par
 // ses commandes (projets, état, liaison). Tout le travail se fait dans Forge (décision du 30/11, #846) : les écrans de
 // gestion du site s'y ouvrent sous /forge/… ; seuls le compte et l'abonnement s'ouvrent dans le navigateur.
-import { deconnecter } from '../session'
 import { BandeauNonEnregistreMap } from '../components/NonEnregistre'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import NOUVEAUTES from '../../../forge/NOUVEAUTES.md?raw'
 import { Routes, useLocation, useNavigate } from 'react-router-dom'
-import { navSite } from '../components/Layout'
+import { navSite } from '../components/navSite'
 import { CreateHost, openCreate } from '../components/MapSwitcher'
-import { PasserForgePro, refusGratuit } from '../components/Billing'
 import { ForgeMapPicker } from '../components/ForgeMapPicker'
 import { siteRoutes } from '../siteRoutes'
-import { TelechargerForge } from './EspaceSite'
 import { AlertTriangle, Bell, Lock, Bot, Building2, CalendarDays, FileText, ChevronDown, ChevronsUpDown, ClipboardCheck, ExternalLink, FolderOpen, Grid3x3, GripVertical, History, Home, LayoutList, Pin, Pinned, Settings, Library, Lightbulb, ListChecks, Minus, Moon, Play, Plus, RefreshCw, Rocket, ShieldCheck, Square, Sun, Users, Wrench, X } from '../icons'
 import LangPicker from '../components/LangPicker'
 import { ForgeAgents, type Mission } from '../components/ForgeAgents'
@@ -106,7 +103,6 @@ const memeServeur = (a: string, b: string) => a.replace(/\/+$/, '').toLowerCase(
 let naviguer: ((to: string) => void) | null = null
 const ouvrirPOP = (chemin: string) => { if (naviguer) naviguer(chemin === '/' ? '/forge' : '/forge' + chemin); else window.location.href = chemin }
 /** Compte et abonnement restent sur le site : Forge renvoie ces adresses vers le navigateur (garde de navigation). */
-const ouvrirSite = (chemin: string) => { window.location.href = chemin }
 /** Adresse du site affichée dans Forge : /forge/map/12/taches → /map/12/taches ; '' pour un écran propre à Forge. */
 const cheminSite = (p: string) => p === '/forge' || p === '/forge/' ? '' : p.startsWith('/forge/') ? p.slice(6) : p
 const DISCORD = 'https://discord.gg/UVhrZKMUE'
@@ -251,8 +247,8 @@ export default function Forge() {
     window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f)
   }, [])
 
-  // Ouverte dans un navigateur : page de téléchargement de Forge (#80).
-  if (!invoke) return <TelechargerForge />
+  // Ouverte dans un navigateur : l'application n'est utilisable que dans sa fenêtre.
+  if (!invoke) return <main className="content"><p className="muted" style={{ padding: 28 }}>{tr("Ouvrez l’application POP Roblox sur votre PC.")}</p></main>
 
   const relie = !!liaison && memeServeur(liaison.serveur, location.origin) && codeEtat(etat) !== 'non_relie'
   const projetCourant = (liaison?.liens ?? []).find(l => app.map && l.map.toLowerCase() === app.map.name.toLowerCase())?.projet
@@ -320,7 +316,6 @@ export default function Forge() {
         {app.map && site.startsWith('/map/') && <BandeauNonEnregistreMap />}
         <Routes location={{ ...loc, pathname: site }}>{siteRoutes()}</Routes>
       </> : <main className={'content forge-contenu' + ((section === 'agents' || section === 'plan') ? ' plein' : '')}>
-        <MajForge invoke={invoke} />
         {(section === 'accueil' || section === 'reglages') && <AdresseRelais invoke={invoke} liaison={liaison} relire={lire} />}
         <ForgeDictee invoke={invoke} />
         {section !== 'reglages' && <Didacticiel page={'forge-' + section} />}
@@ -355,7 +350,7 @@ function TitleBar({ invoke }: { invoke: Invoke }) {
   const fen = (action: string) => { invoke('fenetre', { action }).catch(() => {}) }
   return <div className="forge-titlebar" onMouseDown={e => { if (e.button === 0 && e.detail === 1 && !(e.target as HTMLElement).closest('button')) fen('deplacer') }}
     onDoubleClick={e => { if (!(e.target as HTMLElement).closest('button')) fen('agrandir') }}>
-    <span className="forge-titlebar-nom">POP Forge</span>
+    <span className="forge-titlebar-nom">POP Roblox</span>
     <div style={{ flex: 1 }} />
     <button aria-label={tr("Réduire")} title={tr("Réduire")} onClick={() => fen('reduire')}><Minus size={16} strokeWidth={1.5} /></button>
     <button aria-label={tr("Agrandir")} title={tr("Agrandir")} onClick={() => fen('agrandir')}><Square size={13} strokeWidth={1.5} /></button>
@@ -392,7 +387,7 @@ function ProfileMenu({ invoke, onReglages, actif }: { invoke: Invoke; onReglages
   const choisir = (f: () => void) => () => { setOuvert(false); f() }
   return <div ref={ref} style={{ position: 'relative' }}>
     {ouvert && <div ref={menu} role="menu" className="forge-menu" style={place}>
-      {version && <div className="small muted" style={{ padding: '6px 12px 4px' }}>POP Forge {version}</div>}
+      {version && <div className="small muted" style={{ padding: '6px 12px 4px' }}>POP Roblox {version}</div>}
       <button role="menuitem" onClick={choisir(onReglages)}>{tr("Réglages")}</button>
       <button role="menuitem" onClick={choisir(() => ouvrirPOP('/parametres?onglet=ia'))}>{tr("IA connectées")}</button>
       <button role="menuitem" onClick={choisir(() => ouvrirPOP('/nouveautes'))}>{tr("Nouveautés")}</button>
@@ -400,18 +395,13 @@ function ProfileMenu({ invoke, onReglages, actif }: { invoke: Invoke; onReglages
       <button role="menuitem" onClick={choisir(app.toggleDark)}>{tr("Thème")}<span>{app.dark ? tr("Sombre") : tr("Clair")}</span></button>
       <hr />
       <button role="menuitem" onClick={choisir(() => invoke('action_forge', { id: 'etat' }).catch(() => {}))}>{tr("Page d'état du relais")}</button>
-      <button role="menuitem" onClick={choisir(() => invoke('action_forge', { id: 'changer' }).catch(() => {}))}>{tr("Changer l'adresse de POP")}</button>
       <button role="menuitem" onClick={choisir(() => location.reload())}>{tr("Recharger")}<span>F5</span></button>
-      <hr />
-      <button role="menuitem" title={tr("S'ouvre dans le navigateur")} onClick={choisir(() => ouvrirSite('/parametres'))}>{tr("Mon compte")}<ExternalLink size={14} /></button>
-      <button role="menuitem" title={tr("S'ouvre dans le navigateur")} onClick={choisir(() => ouvrirSite('/abonnement'))}>{tr("Mon abonnement")}<ExternalLink size={14} /></button>
-      <button role="menuitem" onClick={choisir(async () => { await deconnecter(); location.reload() })}>{tr("Se déconnecter")}</button>
     </div>}
     <button ref={bouton} className={'forge-profil' + (ouvert || actif ? ' on' : '')} aria-haspopup="menu" aria-expanded={ouvert} onClick={() => setOuvert(o => !o)}>
       <span aria-hidden="true" className="forge-avatar">{(app.me?.user.name ?? '?').slice(0, 1).toUpperCase()}</span>
       <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.25, textAlign: 'left' }}>
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{app.me?.user.name}</span>
-        <span style={{ fontSize: 12, color: 'rgb(163,163,163)' }}>{app.me?.analyse ? 'Forge Pro' : app.me?.beta ? tr("Accès bêta · maps illimitées") : tr("Version gratuite · 1 map")}</span>
+        <span style={{ fontSize: 12, color: 'rgb(163,163,163)' }}>{tr("Compte local")}</span>
       </span>
       <ChevronsUpDown size={16} color="rgb(163,163,163)" />
     </button>
@@ -464,20 +454,11 @@ function AVenir({ section, titre }: { section: Section; titre: string }) {
 function Reglages({ invoke }: { invoke: Invoke | null }) {
   const app = useApp()
   const version = useVersionForge(invoke)
-  const [verif, setVerif] = useState<'' | 'encours' | 'ajour'>('')
-  const verifier = async () => {
-    if (!invoke) return
-    setVerif('encours')
-    try {
-      const n = await invoke<{ version: string; notes?: string } | null>('maj_etat')
-      if (n) { window.dispatchEvent(new CustomEvent('pop-forge-maj', { detail: n })); setVerif('') } else setVerif('ajour')
-    } catch (e: any) { setVerif(''); app.toast(String(e), true) }
-  }
   // Journal sur le disque (#597) : un Forge plus ancien n'a pas ces commandes.
   const journalIndisponible = (e: unknown) => /not found|introuvable/i.test(String(e)) ? tr("Mettez Forge à jour pour accéder à son journal.") : String(e)
   const copierDiagnostic = async (avecJournal: boolean) => {
     const d = app.map ? await api.get(`/api/maps/${app.map.id}/diagnostic`).catch(() => null) : null
-    const lignes = [`POP Forge ${version ?? '(version inconnue)'} · ${navigator.userAgent}`, `Serveur : ${location.origin}`, `Map : ${app.map?.name ?? '—'}`, ...(d?.problems ?? []).map((p: any) => `- ${p.title}`)]
+    const lignes = [`POP Roblox ${version ?? '(version inconnue)'} · ${navigator.userAgent}`, `Serveur : ${location.origin}`, `Map : ${app.map?.name ?? '—'}`, ...(d?.problems ?? []).map((p: any) => `- ${p.title}`)]
     if (avecJournal && invoke) {
       try {
         const j = await invoke<string>('journal_dernieres_lignes', { n: 200 })
@@ -497,7 +478,7 @@ function Reglages({ invoke }: { invoke: Invoke | null }) {
       <p className="sub">{phrase}</p>
       <div className="forge-reglages-lignes">{contenu}</div>
     </section>
-  const categories: [string, string][] = [['compte', tr("Compte")], ['apparence', tr("Apparence")], ['dictee', tr("Dictée vocale")], ['maj', tr("Mises à jour")], ['aide', tr("Aide")], ['nouveautes', tr("Nouveautés")]]
+  const categories: [string, string][] = [['compte', tr("Compte")], ['apparence', tr("Apparence")], ['dictee', tr("Dictée vocale")], ['version', tr("Version")], ['aide', tr("Aide")], ['nouveautes', tr("Nouveautés")]]
   const [active, setActive] = useState('compte')
   // La catégorie lue est surlignée dans la navigation de la page : la dernière carte dont le haut a passé le haut de
   // la zone qui défile (ou la dernière tout en bas) ; une catégorie choisie dans la navigation le reste
@@ -523,15 +504,15 @@ function Reglages({ invoke }: { invoke: Invoke | null }) {
   return <div className="stack" style={{ gap: 24 }}>
     <div>
       <h1 className="forge-h1">{tr("Réglages")}</h1>
-      <p className="sub">{tr("Votre compte, l’apparence, la dictée, les mises à jour et l’aide de POP Forge.")}</p>
+      <p className="sub">{tr("Votre compte, l’apparence, la dictée et l’aide de POP Roblox.")}</p>
     </div>
     <div className="forge-reglages">
       <nav className="forge-reglages-nav" aria-label={tr("Catégories des réglages")}>
         {categories.map(([k, l]) => <button key={k} className={active === k ? 'on' : ''} aria-current={active === k ? 'true' : undefined} onClick={() => aller(k)}>{l}</button>)}
       </nav>
       <div className="forge-reglages-cartes">
-        {carte('compte', tr("Compte"), tr("Le compte POP utilisé par Forge et les IA qui y sont connectées."), <>
-          {ligne(app.me?.user.name ?? '', app.me?.user.email ?? '', <button className="linkbtn" title={tr("S'ouvre dans le navigateur")} onClick={() => ouvrirSite('/parametres')}>{tr("Gérer mon compte")}</button>)}
+        {carte('compte', tr("Compte"), tr("Le compte local de POP Roblox et les IA qui y sont connectées."), <>
+          {ligne(app.me?.user.name ?? '', tr("Compte local, sur ce PC"), null)}
           {ligne(tr("IA connectées"), tr("Clés et mode lecture seule de chaque IA"), <button className="linkbtn" onClick={() => ouvrirPOP('/parametres?onglet=ia')}>{tr("Gérer")}</button>)}
         </>)}
         {/* Réglages rangés par catégories (#768). */}
@@ -552,9 +533,8 @@ function Reglages({ invoke }: { invoke: Invoke | null }) {
             {Object.entries(RACCOURCIS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>)}
         </>)}
-        {carte('maj', tr("Mises à jour"), tr("La version installée de Forge ; les mises à jour s’installent en un clic."), <>
-          {ligne(tr("Version"), version ? `POP Forge ${version}` : tr("Version inconnue : cliquez « Vérifier les mises à jour »."), (!!version || !!invoke) && <button className="btn" disabled={verif === 'encours'} onClick={verifier}>{verif === 'encours' ? tr("Vérification…") : tr("Vérifier les mises à jour")}</button>)}
-          {verif === 'ajour' && <p className="small" role="status" style={{ margin: '0 0 6px' }}>{tr("Forge est à jour.")}</p>}
+        {carte('version', tr("Version"), tr("La version installée de POP Roblox. Une nouvelle version s’installe avec l’installateur construit par le CI."), <>
+          {ligne(tr("Version"), version ? `POP Roblox ${version}` : tr("Version inconnue"), null)}
         </>)}
         {carte('aide', tr("Aide"), tr("De quoi joindre à une demande d’aide quand quelque chose ne marche pas."), <>
           {ligne(tr("Diagnostic"), tr("État de Forge, du relais et de la map, à coller dans une demande d’aide. Le journal reste sur votre PC."), <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
@@ -722,8 +702,7 @@ function Accueil({ invoke, etat, liaison, relire, aller, prendre, retour }: { in
         })}
       </div>}
       {projets.length === 0 && <p className="small muted" style={{ margin: 0 }}>{tr("Aucun projet UEFN trouvé sur ce PC. Ouvrez votre projet dans UEFN, puis « Actualiser », ou reliez une map avec « Parcourir… ».")}</p>}
-      {msg && (refusGratuit({ message: msg.texte }) ? <PasserForgePro message={msg.texte} />
-        : <p className="small" style={{ margin: 0, color: msg.ok ? 'var(--text)' : 'var(--red)' }}>{msg.texte}</p>)}
+      {msg && <p className="small" style={{ margin: 0, color: msg.ok ? 'var(--text)' : 'var(--red)' }}>{msg.texte}</p>}
     </section>
 
     {app.map && <EnCeMoment mapId={app.map.id} />}
@@ -825,7 +804,6 @@ function Ouverture({ invoke, liaison, choisir, gerer }: {
   const [studio, setStudio] = useState<number | null>(null)
   const [cree, setCree] = useState<{ id: number; nom: string } | null>(null)
   const [erreur, setErreur] = useState('')
-  const [gratuit, setGratuit] = useState(false)
   const liens = liaison && memeServeur(liaison.serveur, location.origin) ? liaison.liens ?? [] : []
   const relie = (n: string) => liens.some(l => l.map.toLowerCase() === n.toLowerCase())
   // La dernière map travaillée en premier, puis les maps reliées, puis les autres.
@@ -834,13 +812,13 @@ function Ouverture({ invoke, liaison, choisir, gerer }: {
     .sort((a, b) => Number(b.id === app.map?.id) - Number(a.id === app.map?.id) || Number(relie(b.nom)) - Number(relie(a.nom)) || a.nom.localeCompare(b.nom))
   const prenom = (app.me?.user.name ?? '').split(' ')[0]
   const creer = async (e: React.FormEvent) => {
-    e.preventDefault(); setErreur(''); setGratuit(false)
+    e.preventDefault(); setErreur('')
     const sid = studio ?? admins[0]?.id
     if (!sid || !nom.trim()) return
     try {
       const r = await api.post<{ map_id: number }>(`/api/studios/${sid}/maps`, { name: nom.trim() })
       await app.reload(); setCree({ id: r.map_id, nom: nom.trim() })
-    } catch (er: any) { setErreur(er.message); setGratuit(refusGratuit(er)) }
+    } catch (er: any) { setErreur(er.message) }
   }
   const carte = (titre: string, texte: string, Icon: any, faire: () => void, premier?: boolean) =>
     <button className={'forge-cta-carte' + (premier ? '' : ' secondaire')} onClick={faire}>
@@ -857,7 +835,6 @@ function Ouverture({ invoke, liaison, choisir, gerer }: {
         {carte(tr("Créer un nouveau projet"), tr("Une nouvelle map, reliée à UEFN."), Plus, () => setEtape('creer'))}
         {carte(tr("Gérer mes maps et mon studio"), tr("Le tableau de bord complet de Forge."), Building2, gerer)}
       </div>
-      <MajForge invoke={invoke} />
     </>}
     {etape === 'projets' && <section className="forge-ouverture-liste stack" style={{ gap: 8 }}>
       <h1 className="forge-h1" style={{ margin: 0 }}>{tr("Choisir un projet")}</h1>
@@ -881,7 +858,7 @@ function Ouverture({ invoke, liaison, choisir, gerer }: {
           <input className="field" autoFocus value={nom} onChange={e => setNom(e.target.value)} maxLength={60} placeholder="GrassCutter" /></label>
         {admins.length > 1 && <label className="stack" style={{ gap: 4 }}><span className="small muted">{tr("Studio")}</span>
           <select className="field" value={studio ?? admins[0].id} onChange={e => setStudio(Number(e.target.value))}>{admins.map(s => <option key={s.id} value={s.id}>{studioName(s)}</option>)}</select></label>}
-        {erreur && (gratuit ? <PasserForgePro message={erreur} /> : <p className="small" style={{ color: 'var(--red)', margin: 0 }}>{erreur}</p>)}
+        {erreur && <p className="small" style={{ color: 'var(--red)', margin: 0 }}>{erreur}</p>}
         <button className="btn pri" style={{ alignSelf: 'flex-start' }} disabled={!nom.trim()}>{tr("Créer la map")}</button>
       </form>}
       <button className="linkbtn" style={{ alignSelf: 'flex-start' }} onClick={() => { setEtape('choix'); setCree(null) }}>← {tr("Retour")}</button>
@@ -1029,34 +1006,6 @@ function AdresseRelais({ invoke, liaison, relire }: { invoke: Invoke; liaison: L
     <AlertTriangle size={18} strokeWidth={1.5} />
     <span style={{ flex: 1 }}>{tr("Le relais utilise une ancienne adresse de POP ({0}) : vos projets reliés ne joignent pas POP.", [liaison.serveur])}{erreur && <span className="err small" style={{ display: 'block' }}>{erreur}</span>}</span>
     <button className="btn pri" disabled={occupe} onClick={corriger}>{occupe ? tr("Correction…") : tr("Utiliser {0}", [location.origin])}</button>
-  </div>
-}
-
-/** Mise à jour de Forge (#79) : vérifiée au lancement puis toutes les 6 h ; installée en un clic, signature vérifiée
- * par Forge. Une Forge d'avant #79 n'a pas la commande : rien ne s'affiche. */
-function MajForge({ invoke }: { invoke: Invoke }) {
-  const [maj, setMaj] = useState<{ version: string; notes?: string } | null>(null)
-  const [plusTard, setPlusTard] = useState(false)
-  const [occupe, setOccupe] = useState(false)
-  const [erreur, setErreur] = useState('')
-  useEffect(() => {
-    const verifier = () => invoke<{ version: string; notes?: string } | null>('maj_verifier').then(setMaj).catch(() => {})
-    verifier(); const t = setInterval(verifier, 6 * 3600 * 1000)
-    // « Vérifier les mises à jour » des Réglages (#437).
-    const f = (e: Event) => { setMaj((e as CustomEvent).detail); setPlusTard(false) }
-    window.addEventListener('pop-forge-maj', f)
-    return () => { clearInterval(t); window.removeEventListener('pop-forge-maj', f) }
-  }, [invoke])
-  if (!maj || plusTard) return null
-  const installer = async () => {
-    setOccupe(true); setErreur('')
-    try { await invoke('maj_installer') } catch (e: any) { setErreur(String(e)); setOccupe(false) }
-  }
-  return <div className="warn" role="status" style={{ marginBottom: 18, flexWrap: 'wrap' }}>
-    <RefreshCw size={18} strokeWidth={1.5} />
-    <span style={{ flex: 1 }}>{tr("Nouvelle version de Forge : {0}. Elle s’installe en un clic, puis Forge redémarre.", [maj.version])}{maj.notes && maj.notes !== 'Nouvelle version de POP Forge.' && <span className="small" style={{ display: 'block', whiteSpace: 'pre-line', marginTop: 4 }}>{maj.notes}</span>}{erreur && <span className="err small" style={{ display: 'block' }}>{erreur}</span>}</span>
-    <button className="btn pri" disabled={occupe} onClick={installer}>{occupe ? tr("Mise à jour…") : tr("Mettre à jour")}</button>
-    {!occupe && <button className="btn" onClick={() => setPlusTard(true)}>{tr("Plus tard")}</button>}
   </div>
 }
 

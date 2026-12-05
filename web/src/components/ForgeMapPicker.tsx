@@ -1,4 +1,4 @@
-// Sélecteur de map de POP Forge (#873) : tout ce que faisait celui du site (#269, #539, #549) dans Forge. Changer
+// Sélecteur de map de POP Roblox (#873) : tout ce que faisait celui du site (#269, #539, #549) dans Forge. Changer
 // de map (une seule ouverte, décision du 28/11), créer une map ou un studio, renommer, déplacer, archiver ou supprimer
 // une map, et la poignée ⋮⋮ de la barre latérale (#503, #506) : tenue, la map suit la souris dans son groupe et les
 // autres s'écartent ; lâchée sur un autre groupe, elle y est déplacée après confirmation. Ordre gardé sur le compte

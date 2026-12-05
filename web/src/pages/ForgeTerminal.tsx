@@ -16,7 +16,7 @@ export default function ForgeTerminal() {
   useLive(['ai', 'agents', 'tasks'], () => { reload(); relireTaches() })
   useEffect(() => app.subscribe(m => { if (m?.t === 'agent') reload() }), [mapId])
   const a = data?.find(x => x.id === agent)
-  useEffect(() => { if (a) document.title = `${a.name} · POP Forge` }, [a?.name])
+  useEffect(() => { if (a) document.title = `${a.name} · POP Roblox` }, [a?.name])
   if (!data) return null
   if (!a) return <p className="muted" style={{ padding: 24 }}>{tr("Cet agent n’est plus connecté à la map.")}</p>
   const liste: any[] = Array.isArray(taches) ? taches : taches?.tasks ?? []

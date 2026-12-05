@@ -83,7 +83,7 @@ export function ForgeTexte({ invoke, mapId, retour }: { invoke: Invoke | null; m
       <button className="btn" onClick={retour}>{tr("← Outils")}</button>
       <h1 className="forge-h1" style={{ margin: 0 }}>{tr("Texte 2D")}</h1>
     </div>
-    {!invoke ? <p className="muted">{tr("Cet outil tourne dans POP Forge, sur votre PC.")}</p>
+    {!invoke ? <p className="muted">{tr("Cet outil tourne dans POP Roblox, sur votre PC.")}</p>
       : <div className="row" style={{ gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
         <div className="card stack" style={{ gap: 10, flex: '1 1 340px' }}>
           <label className="stack" style={{ gap: 4 }}><span className="small">{tr("Texte")}</span>

@@ -47,7 +47,7 @@ export function ForgeLowMesh({ invoke, mapId, retour, allerBlender }: { invoke: 
       <button className="btn" onClick={retour}>{tr("← Outils")}</button>
       <h1 className="forge-h1" style={{ margin: 0 }}>{tr("Low Mesh")}</h1>
     </div>
-    {!invoke ? <p className="muted">{tr("Cet outil tourne dans POP Forge, sur votre PC.")}</p>
+    {!invoke ? <p className="muted">{tr("Cet outil tourne dans POP Roblox, sur votre PC.")}</p>
       : installe === false ? <section className="card stack" style={{ gap: 10 }}>
         <p style={{ margin: 0 }}>{tr("Cet outil utilise Blender, à installer une seule fois.")}</p>
         <div className="row"><button className="btn pri" onClick={allerBlender}>{tr("Installer Blender")}</button></div>

@@ -113,15 +113,6 @@ pub fn check_nom(field: &str, v: &str, min: usize, max: usize) -> Result<(), App
     Ok(())
 }
 
-/// Nom venu d'un service extérieur (Google, Discord, #977) : on retire les caractères refusés au lieu de refuser.
-pub fn nettoyer_nom(v: &str) -> String {
-    v.chars()
-        .filter(|c| !caractere_interdit_nom(*c))
-        .collect::<String>()
-        .trim()
-        .to_string()
-}
-
 impl std::fmt::Display for AppError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         // Le message lisible (affiché dans le suivi d'envoi Verse, #5) ; le détail technique reste dans `{:?}`.

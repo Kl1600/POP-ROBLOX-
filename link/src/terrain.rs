@@ -10,13 +10,13 @@ use base64::Engine;
 use serde_json::{json, Value};
 use std::path::PathBuf;
 
-/// Dossier des images et des sauvegardes du terrain (%LOCALAPPDATA%\POP Forge\terrain).
+/// Dossier des images et des sauvegardes du terrain (%LOCALAPPDATA%\POP Roblox\terrain).
 fn dossier() -> PathBuf {
     std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
         .unwrap_or_else(std::env::temp_dir)
-        .join("POP Forge")
+        .join("POP Roblox")
         .join("terrain")
 }
 
@@ -116,7 +116,7 @@ fn script(entete: &str, args: &Value, corps: &str) -> Result<String> {
 fn lire_info(out: &str) -> Result<Value> {
     match ligne(out, "TERRAIN=") {
         Some(Value::Null) => bail!(
-            "Aucun terrain (Landscape) dans le niveau : POP ne peut pas en créer un par script. Demandez à votre humain d'en créer un dans UEFN, comme l'explique l'aide de POP Forge « Créer un terrain » (mode Landscape, puis les fiches de ses couches et Save All)."
+            "Aucun terrain (Landscape) dans le niveau : POP ne peut pas en créer un par script. Demandez à votre humain d'en créer un dans UEFN, comme l'explique l'aide de POP Roblox « Créer un terrain » (mode Landscape, puis les fiches de ses couches et Save All)."
         ),
         Some(v) => Ok(v),
         None => Err(anyhow!("UEFN n'a pas décrit le terrain : {}", out.trim())),

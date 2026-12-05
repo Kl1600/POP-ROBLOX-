@@ -31,18 +31,6 @@ pub async fn mark_verified(st: &AppState, uid: i64) -> Result<(), AppError> {
     Ok(())
 }
 
-/// Après une inscription : envoie le lien de vérification. Renvoie `true` si un e-mail est parti.
-/// Sans SMTP, vérifie le compte d'office (comportement d'avant #11) et le signale dans les journaux.
-pub async fn start(st: &AppState, uid: i64, email: &str) -> Result<bool, AppError> {
-    if !mail::configured() {
-        tracing::warn!("SMTP non configuré : l'adresse {email} est considérée comme vérifiée sans e-mail. En production, configurez POP_SMTP_* pour vérifier les adresses (et protéger le rôle d'administrateur).");
-        mark_verified(st, uid).await?;
-        return Ok(false);
-    }
-    send_link(st, uid, email).await?;
-    Ok(true)
-}
-
 async fn send_link(st: &AppState, uid: i64, email: &str) -> Result<(), AppError> {
     let token = random_token();
     sqlx::query("INSERT INTO email_verifications (token_hash, user_id, expires_at) VALUES (?, ?, datetime('now', ?))")
