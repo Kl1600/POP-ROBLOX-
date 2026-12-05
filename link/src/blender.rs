@@ -37,13 +37,9 @@ fn url_empreintes() -> String {
     format!("https://download.blender.org/release/Blender{SERIE}/blender-{VERSION}.sha256")
 }
 
-/// Dossier de Blender dans les données de Forge (%LOCALAPPDATA%\POP Roblox\blender).
+/// Dossier de Blender dans les données de POP Roblox (`crate::dossier_donnees()`, puis `blender`).
 pub fn dossier() -> PathBuf {
-    let base = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
-        .unwrap_or_else(std::env::temp_dir);
-    base.join("POP Roblox").join("blender")
+    crate::dossier_donnees().join("blender")
 }
 
 /// Fichier qui garde le dossier d'installation choisi (#770), dans le dossier de Forge : absent = `dossier()`.
@@ -206,8 +202,10 @@ pub struct Etat {
     /// Téléchargement en cours : octets reçus, puis `decompression`.
     pub recu: Option<u64>,
     pub decompression: bool,
-    /// L'isolation n'existe que sous Windows : ailleurs, Blender n'est pas proposé.
+    /// L'isolation n'existe que sous Windows : ailleurs, Blender n'est pas proposé (`raison` dit pourquoi).
     pub disponible: bool,
+    /// Pourquoi Blender n'est pas proposé sur ce système (None sous Windows).
+    pub raison: Option<&'static str>,
     /// Dossier où Blender est (ou sera, par défaut) installé (#770).
     pub dossier: String,
     /// Disques proposés pour l'installation, avec leur place libre (#770).
@@ -232,11 +230,16 @@ pub async fn taille() -> u64 {
 
 pub static DECOMPRESSION: AtomicBool = AtomicBool::new(false);
 
+/// Hors Windows, Blender n'est pas proposé : POP Roblox ne sait l'isoler (ni réseau, ni fichiers de l'utilisateur)
+/// qu'avec un AppContainer et un Job Object de Windows. Lancé sans isolation, un script d'IA pourrait lire les fichiers
+/// de l'utilisateur ou appeler Internet : on préfère ne pas le lancer.
+pub const INDISPONIBLE: &str = "Blender n'est proposé que sous Windows : sous macOS et Linux, POP Roblox ne sait pas encore l'isoler (sans réseau, limité à son dossier de travail), et ne lance pas sans isolation un script écrit par une IA.";
+
 pub async fn etat() -> Etat {
     let installe = executable().is_some();
     let en_cours = EN_COURS.load(Ordering::Relaxed);
     let t = TOTAL.load(Ordering::Relaxed);
-    let taille = if installe {
+    let taille = if installe || !cfg!(windows) {
         0
     } else if t > 0 {
         t
@@ -258,6 +261,7 @@ pub async fn etat() -> Etat {
         recu: en_cours.then(|| RECU.load(Ordering::Relaxed)),
         decompression: en_cours && DECOMPRESSION.load(Ordering::Relaxed),
         disponible: cfg!(windows),
+        raison: (!cfg!(windows)).then_some(INDISPONIBLE),
     }
 }
 
@@ -340,7 +344,7 @@ fn besoin_estime(zip: u64) -> u64 {
 /// choisi (« D: », #770) ; None = emplacement actuel.
 pub async fn installer(lettre: Option<String>) -> Result<()> {
     if !cfg!(windows) {
-        bail!("Blender isolé n'est disponible que sous Windows.");
+        bail!(INDISPONIBLE);
     }
     let d = match lettre.as_deref().filter(|l| !l.trim().is_empty()) {
         Some(l) => dossier_sur(l).ok_or_else(|| anyhow!("Disque « {l} » invalide."))?,
@@ -917,7 +921,7 @@ enum Fin {
 
 #[cfg(not(windows))]
 fn executer(_exe: &Path, _args: &[String], _travail: &Path, _delai: Duration) -> Result<Fin> {
-    bail!("Blender isolé n'est disponible que sous Windows.")
+    bail!(INDISPONIBLE)
 }
 
 #[cfg(windows)]

@@ -12,7 +12,7 @@ const Apercu3D = lazy(() => import('./ForgeBlenderApercu3D'))
 
 type Invoke = <T = any>(cmd: string, args?: Record<string, unknown>) => Promise<T>
 type Disque = { lettre: string; dossier: string; libre: number | null; actuel: boolean }
-type Etat = { installe: boolean; version: string; ancienne?: string | null; taille: number; recu: number | null; decompression: boolean; disponible: boolean; dossier?: string; disques?: Disque[]; besoin?: number }
+type Etat = { installe: boolean; version: string; ancienne?: string | null; taille: number; recu: number | null; decompression: boolean; disponible: boolean; raison?: string | null; dossier?: string; disques?: Disque[]; besoin?: number }
 
 const mo = (o: number) => Math.round(o / 1_000_000)
 const go = (o: number) => (o / 1e9).toFixed(1).replace('.', ',')
@@ -63,7 +63,7 @@ export function ForgeBlender({ invoke, mapId, retour, allerBibliotheque }: { inv
     </div>
     {!invoke ? <p className="muted">{tr("Blender se lance depuis POP Roblox, sur votre PC.")}</p>
       : !etat ? (erreur ? <p className="small" role="alert">{erreur}</p> : <p className="muted">{tr("Chargement…")}</p>)
-      : !etat.disponible ? <p className="muted">{tr("Blender n’est proposé que sous Windows.")}</p>
+      : !etat.disponible ? <p className="muted">{etat.raison ?? tr("Blender n’est proposé que sous Windows.")}</p>
       : !etat.installe ? <section className="card stack" style={{ gap: 10 }}>
         {maj ? <p style={{ margin: 0 }}>{tr("Blender {0} est installé, mais Forge utilise maintenant Blender {1} LTS. Mettez-le à jour : il s’installe sur le même disque ({2}). L’ancienne version n’est pas effacée : vous pouvez supprimer son dossier ensuite si vous ne vous en servez plus.", [etat.ancienne!, etat.version, etat.dossier ?? ''])}</p>
           : <p style={{ margin: 0 }}>{tr("Les outils 3D de Forge (texte 3D, Low Mesh, 3D Studio) utilisent Blender, logiciel libre de la Blender Foundation (licence GPL). Il n’est pas inclus dans Forge : il s’installe une seule fois, si vous le voulez.")}</p>}

@@ -10,14 +10,9 @@ use base64::Engine;
 use serde_json::{json, Value};
 use std::path::PathBuf;
 
-/// Dossier des images et des sauvegardes du terrain (%LOCALAPPDATA%\POP Roblox\terrain).
+/// Dossier des images et des sauvegardes du terrain (`crate::dossier_donnees()`, puis `terrain`).
 fn dossier() -> PathBuf {
-    std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
-        .unwrap_or_else(std::env::temp_dir)
-        .join("POP Roblox")
-        .join("terrain")
+    crate::dossier_donnees().join("terrain")
 }
 
 /// Le terrain du niveau : origine (coin, cm), pas (cm par point), nombre de points par côté, couches peignables.
