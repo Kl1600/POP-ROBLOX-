@@ -68,7 +68,7 @@ async fn creer_deplacer_annuler_par_le_relais() {
         .unwrap();
     let mut ws = tokio_tungstenite::accept_async(tcp).await.unwrap();
 
-    // Présentation : outils de Studio découverts (deux pages de tools/list), protocole 4, place ouverte.
+    // Présentation : outils de Studio découverts (deux pages de tools/list), protocole 5, place ouverte.
     let outils = attendre(&mut ws, "tools").await;
     let noms: Vec<&str> = outils["tools"]
         .as_array()
@@ -82,7 +82,7 @@ async fn creer_deplacer_annuler_par_le_relais() {
     );
     assert_eq!(outils["roles"]["session_start"], "start_stop_play");
     let hello = attendre(&mut ws, "hello").await;
-    assert_eq!(hello["proto"], 4);
+    assert_eq!(hello["proto"], 5);
     assert_eq!(hello["uefn"], "connected");
     assert_eq!(hello["project"], "Place de test");
     let etat = attendre(&mut ws, "actors").await;
@@ -205,6 +205,133 @@ async fn creer_deplacer_annuler_par_le_relais() {
             .any(|(_, a, r)| a == "actor_spawn" && r == "ok"),
         "journal"
     );
+    h.stop();
+}
+
+/// Étape 3 : écrire un script, le relire, le remplacer, remettre l'ancienne source (comme l'annulation de POP), lister
+/// les scripts, exécuter un extrait Luau. Le Luau lui-même n'est pas exécuté par le faux Studio.
+#[tokio::test]
+async fn ecrire_relire_annuler_un_script() {
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = l.local_addr().unwrap().port();
+    let h = pop_link::start(config(port, "Place de test")).unwrap();
+    let (tcp, _) = tokio::time::timeout(Duration::from_secs(10), l.accept())
+        .await
+        .unwrap()
+        .unwrap();
+    let mut ws = tokio_tungstenite::accept_async(tcp).await.unwrap();
+    let hello = attendre(&mut ws, "hello").await;
+    assert_eq!(hello["uefn"], "connected");
+    let mut n = 0;
+
+    // 1. Créer un Script dans ServerScriptService ; la source contient la fin de chaîne longue habituelle.
+    let v1 = "print(\"Bonjour\")\nlocal s = [[a]=====]b]]\n";
+    let r = commande(&mut ws, &mut n, "script_write", json!({ "class": "Script", "parent": "ServerScriptService", "name": "Jeu", "source": v1, "run_context": "Server" })).await;
+    assert_eq!(r["ok"], true, "{r}");
+    let d = &r["data"];
+    assert_eq!(d["created"], true);
+    let id = d["id"].as_str().unwrap().to_string();
+    assert!(id.starts_with("pop:"), "{id}");
+    assert_eq!(d["created_ids"], json!([id]));
+    assert_eq!(d["path"], "ServerScriptService.Jeu");
+    assert_eq!(d["run_context"], "Server");
+    assert_eq!(d["lines"], 2);
+    assert_eq!(d["changed"][0]["type"], "script");
+
+    // 2. Le relire.
+    let r = commande(&mut ws, &mut n, "script_read", json!({ "id": id })).await;
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(r["data"]["source"], v1);
+
+    // 3. Le remplacer par son chemin : l'ancienne source revient pour l'annulation.
+    let r = commande(&mut ws, &mut n, "script_write", json!({ "class": "Script", "parent": "ServerScriptService", "name": "Jeu", "source": "print(2)" })).await;
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(r["data"]["created"], false);
+    assert_eq!(r["data"]["id"], id.as_str());
+    assert_eq!(r["data"]["old_source"], v1);
+
+    // 4. Annuler comme POP : réécrire l'ancienne source par l'identifiant.
+    let r = commande(
+        &mut ws,
+        &mut n,
+        "script_write",
+        json!({ "id": id, "source": v1 }),
+    )
+    .await;
+    assert_eq!(r["ok"], true, "{r}");
+    let r = commande(&mut ws, &mut n, "script_read", json!({ "id": id })).await;
+    assert_eq!(r["data"]["source"], v1, "ancienne source remise");
+
+    // Liste des scripts, avec filtre.
+    let r = commande(&mut ws, &mut n, "script_list", json!({ "query": "jeu" })).await;
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(r["data"]["scripts"][0]["path"], "ServerScriptService.Jeu");
+    assert_eq!(r["data"]["scripts"][0]["class"], "Script");
+    let r = commande(&mut ws, &mut n, "script_list", json!({ "query": "absent" })).await;
+    assert_eq!(r["data"]["scripts"], json!([]));
+
+    // Refus avant Studio : classe, taille, RunContext ; lecture d'une Part.
+    let r = commande(
+        &mut ws,
+        &mut n,
+        "script_write",
+        json!({ "class": "Part", "parent": "Workspace", "name": "X", "source": "" }),
+    )
+    .await;
+    assert!(
+        r["error"].as_str().unwrap().contains("Classe de script"),
+        "{r}"
+    );
+    let gros = "-".repeat(200_001);
+    let r = commande(
+        &mut ws,
+        &mut n,
+        "script_write",
+        json!({ "id": id, "source": gros }),
+    )
+    .await;
+    assert!(r["error"].as_str().unwrap().contains("trop longue"), "{r}");
+    let r = commande(
+        &mut ws,
+        &mut n,
+        "script_write",
+        json!({ "id": id, "source": "", "run_context": "Plugin" }),
+    )
+    .await;
+    assert_eq!(r["ok"], false, "{r}");
+    let r = commande(
+        &mut ws,
+        &mut n,
+        "script_read",
+        json!({ "id": "Workspace.Baseplate" }),
+    )
+    .await;
+    assert!(
+        r["error"].as_str().unwrap().contains("pas un script"),
+        "{r}"
+    );
+
+    // Extrait Luau : texte de Studio, ou son erreur.
+    let r = commande(
+        &mut ws,
+        &mut n,
+        "luau_run",
+        json!({ "code": "return 1 + 1" }),
+    )
+    .await;
+    assert_eq!(r["ok"], true, "{r}");
+    assert!(r["data"]["output"]
+        .as_str()
+        .unwrap()
+        .contains("Luau simulé"));
+    let r = commande(
+        &mut ws,
+        &mut n,
+        "luau_run",
+        json!({ "code": "error('non')" }),
+    )
+    .await;
+    assert_eq!(r["ok"], false, "{r}");
     h.stop();
 }
 

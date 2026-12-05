@@ -58,7 +58,7 @@ impl RelayConn {
 }
 
 /// Protocole attendu du relais (#158), égal à `PROTO` dans `link/src/lib.rs` (vérifié par un test).
-pub const RELAY_PROTO: u32 = 4;
+pub const RELAY_PROTO: u32 = 5;
 
 /// Message montré quand le relais ne connaît pas une action ou annonce un protocole plus ancien.
 pub const STALE_MSG: &str = "Relais périmé : il ne connaît pas cette action. Installez la dernière version de POP Roblox (POP → Télécharger POP Roblox), fermez l’ancien relais (pop-link.exe) s’il est ouvert, puis lancez Forge.";

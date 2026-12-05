@@ -319,6 +319,48 @@ fn args_poser(a: &Value) -> Result<Value> {
     Ok(out)
 }
 
+/// Arguments d'une écriture de script, vérifiés avant d'aller dans Studio : classe, taille, RunContext.
+fn args_script(a: &Value) -> Result<Value> {
+    let source = a["source"]
+        .as_str()
+        .ok_or_else(|| anyhow!("source manquante"))?;
+    if source.len() > studio::SOURCE_MAX {
+        bail!(
+            "Source trop longue : {} octets, {} au plus (limite de Roblox).",
+            source.len(),
+            studio::SOURCE_MAX
+        );
+    }
+    let id = a["id"].as_str().unwrap_or("").trim();
+    let mut out = json!({ "source": source });
+    if id.is_empty() {
+        let class = a["class"].as_str().unwrap_or("").trim();
+        if !studio::CLASSES_SCRIPTS.contains(&class) {
+            bail!(
+                "Classe de script inconnue : « {class} ». Classes permises : {}.",
+                studio::CLASSES_SCRIPTS.join(", ")
+            );
+        }
+        let name = a["name"].as_str().unwrap_or("").trim();
+        let parent = a["parent"].as_str().unwrap_or("").trim();
+        if name.is_empty() || parent.is_empty() {
+            bail!("name et parent requis pour créer un script.");
+        }
+        out["class"] = json!(class);
+        out["name"] = json!(name);
+        out["parent"] = json!(parent);
+    } else {
+        out["id"] = json!(id);
+    }
+    if let Some(rc) = a["run_context"].as_str().filter(|r| !r.is_empty()) {
+        if !["Legacy", "Server", "Client"].contains(&rc) {
+            bail!("run_context : Legacy, Server ou Client.");
+        }
+        out["run_context"] = json!(rc);
+    }
+    Ok(out)
+}
+
 impl Link {
     /// Studio est « connecté » pour cette liaison si sa place est ouverte dans un Studio relié au MCP.
     async fn studio_ici(&mut self) -> bool {
@@ -381,6 +423,40 @@ impl Link {
                 out["changed"] = json!(fiches);
                 out["removed"] = json!([]);
             }
+            // Scripts (étape 3).
+            "script_list" => {
+                self.need_studio()?;
+                out = self
+                    .studio
+                    .scripts(a["query"].as_str().unwrap_or(""))
+                    .await?;
+            }
+            "script_read" => {
+                self.need_studio()?;
+                out = self
+                    .studio
+                    .lire_script(a["id"].as_str().unwrap_or(""))
+                    .await?;
+            }
+            "script_write" => {
+                self.need_studio()?;
+                out = self.studio.ecrire_script(&args_script(a)?).await?;
+                out["changed"] = out["actors"].take();
+                if out["created"] == true {
+                    out["created_ids"] = json!([out["id"]]);
+                }
+                if out["removed"].as_array().is_none() {
+                    out["removed"] = json!([]);
+                }
+            }
+            "luau_run" => {
+                self.need_studio()?;
+                let code = a["code"].as_str().unwrap_or("");
+                if code.trim().is_empty() {
+                    bail!("code vide");
+                }
+                out["output"] = json!(self.studio.executer(code).await?);
+            }
             "actor_select" => {
                 self.need_studio()?;
                 out["selected"] = json!(self.studio.selectionner(&ids).await?);
@@ -434,8 +510,9 @@ impl Link {
 
 /// Version du protocole entre le relais et le serveur (#158). À augmenter, avec `RELAY_PROTO` dans
 /// `server/src/uefn.rs`, chaque fois que le relais apprend une action : un relais plus ancien est alors signalé
-/// « périmé » dans POP. 1 = relais d'avant #158, qui n'annonce rien. 4 : relais de Roblox Studio (étape 2).
-pub const PROTO: u32 = 4;
+/// « périmé » dans POP. 1 = relais d'avant #158, qui n'annonce rien. 4 : relais de Roblox Studio (étape 2). 5 : scripts
+/// (`script_list`, `script_read`, `script_write`, `luau_run`).
+pub const PROTO: u32 = 5;
 
 /// Commande externe lancée sans fenêtre (#410) : depuis POP Roblox (application fenêtrée), Windows ouvrirait sinon une
 /// console noire à chaque appel, ce qui ressemble à un virus.

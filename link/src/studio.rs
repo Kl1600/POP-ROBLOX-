@@ -25,7 +25,8 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 const DELAI: Duration = Duration::from_secs(60);
 const DELAI_LANCEMENT: Duration = Duration::from_secs(180);
 
-/// Classes qu'un agent peut créer (`place_instance`) : pièces, conteneurs et effets simples. Pas de scripts (étape 3).
+/// Classes qu'un agent peut créer (`place_instance`) : pièces, conteneurs et effets simples. Les scripts passent par
+/// `write_script` ([`CLASSES_SCRIPTS`]).
 pub const CLASSES_POSABLES: &[&str] = &[
     "Part",
     "WedgePart",
@@ -48,6 +49,14 @@ pub const CLASSES_POSABLES: &[&str] = &[
     "Decal",
     "Texture",
 ];
+
+/// Classes de scripts qu'un agent crée avec `write_script`.
+pub const CLASSES_SCRIPTS: &[&str] = &["Script", "LocalScript", "ModuleScript"];
+
+/// Taille maximale d'une source de script : 200 000 caractères, limite de la propriété `Source` citée sur le forum
+/// des développeurs de Roblox (« the current 200,000 character limit on the Script.Source property ») ; comptée en
+/// octets UTF-8 par prudence (un caractère accentué compte double).
+pub const SOURCE_MAX: usize = 200_000;
 
 /// Commande qui lance le serveur MCP de Studio sur ce système, ou la raison pour laquelle il n'y en a pas.
 pub fn commande_par_defaut() -> Result<Vec<String>> {
@@ -556,6 +565,31 @@ impl Studio {
         Ok(r["n"].as_u64().unwrap_or(0) as usize)
     }
 
+    /// Scripts de la place (Script, LocalScript, ModuleScript) : identifiant, chemin, classe, RunContext, lignes.
+    pub async fn scripts(&mut self, query: &str) -> Result<Value> {
+        let r = self.op("scripts", &json!({ "query": query })).await?;
+        Ok(
+            json!({ "scripts": tableau(&r["scripts"]), "tronque": r["tronque"].as_bool().unwrap_or(false) }),
+        )
+    }
+
+    /// Source complète d'un script (identifiant POP ou chemin).
+    pub async fn lire_script(&mut self, id: &str) -> Result<Value> {
+        self.op("lire_script", &json!({ "id": id })).await
+    }
+
+    /// Crée ou remplace la source d'un script ; rend aussi l'ancienne source (`old_source`) pour l'annulation.
+    pub async fn ecrire_script(&mut self, a: &Value) -> Result<Value> {
+        self.op("ecrire_script", a).await
+    }
+
+    /// Extrait Luau de l'agent, exécuté tel quel en mode édition ; rend le texte de Studio (sortie, valeur ou
+    /// erreur), coupé à 50 000 caractères.
+    pub async fn executer(&mut self, code: &str) -> Result<String> {
+        let txt = self.luau(code).await?;
+        Ok(txt.chars().take(50_000).collect())
+    }
+
     /// Démarre (`true`) ou arrête un test de jeu (Play) par `start_stop_play`.
     pub async fn jouer(&mut self, demarrer: bool) -> Result<Value> {
         let t = self.outil("start_stop_play")?;
@@ -781,14 +815,20 @@ pub fn script(op: &str, args: &Value) -> Result<String> {
         "supprimer" => LUA_SUPPRIMER,
         "restaurer" => LUA_RESTAURER,
         "selectionner" => LUA_SELECTIONNER,
+        "scripts" => LUA_SCRIPTS,
+        "lire_script" => LUA_LIRE_SCRIPT,
+        "ecrire_script" => LUA_ECRIRE_SCRIPT,
         _ => bail!("opération inconnue : {op}"),
     };
     let j = args.to_string();
-    if j.contains("]=====]") {
-        bail!("paramètres refusés (séquence réservée)");
-    }
+    // Chaîne longue de Luau `[==…==[ … ]==…==]` : un niveau (nombre de `=`) que le JSON ne contient pas, pour qu'une
+    // source de script (qui peut contenir n'importe quoi) passe telle quelle.
+    let niveau = (5..200)
+        .map(|n| "=".repeat(n))
+        .find(|e| !j.contains(&format!("]{e}]")))
+        .ok_or_else(|| anyhow!("paramètres refusés (chaîne longue impossible)"))?;
     Ok(format!(
-        "-- POP:op={op}\nlocal ARGS = game:GetService(\"HttpService\"):JSONDecode([=====[{j}]=====])\n{LUA_COMMUN}\n{corps}"
+        "-- POP:op={op}\nlocal ARGS = game:GetService(\"HttpService\"):JSONDecode([{niveau}[{j}]{niveau}])\n{LUA_COMMUN}\n{LUA_SOURCES}\n{corps}"
     ))
 }
 
@@ -976,6 +1016,123 @@ local function enregistrer(nom, f)
 	end
 	if not ok then error(err, 0) end
 end
+"##;
+
+/// Scripts (étape 3) : lecture et écriture de la source. D'après la doc de Roblox (classe ScriptEditorService, lue le
+/// 05/12/2026) : `GetEditorSource` rend le texte que l'éditeur montre (même script fermé) et `UpdateSourceAsync`
+/// (PluginSecurity, attend la fin de l'écriture) écrit la source en passant par l'éditeur si le script y est ouvert ;
+/// `Source` reste le repli (« protected and discouraged for editing directly »). Que le contexte d'`execute_luau`
+/// permette ces appels n'est pas documenté : chaque appel est essayé, puis le repli. À tester avec le vrai Studio.
+const LUA_SOURCES: &str = r##"
+local SES = service("ScriptEditorService")
+
+local function lireSource(s)
+	if SES then
+		local ok, t = pcall(function() return SES:GetEditorSource(s) end)
+		if ok and type(t) == "string" then return t end
+	end
+	local ok, t = pcall(function() return s.Source end)
+	if ok and type(t) == "string" then return t end
+	return ""
+end
+
+local function ecrireSource(s, src)
+	if SES then
+		local ok = pcall(function()
+			SES:UpdateSourceAsync(s, function() return src end)
+		end)
+		if ok and lireSource(s) == src then return "UpdateSourceAsync" end
+	end
+	s.Source = src
+	return "Source"
+end
+
+local function nbLignes(src)
+	if src == "" then return 0 end
+	local _, n = string.gsub(src, "\n", "")
+	if string.sub(src, -1) ~= "\n" then n = n + 1 end
+	return n
+end
+
+local function contexte(s)
+	if s.ClassName ~= "Script" then return nil end
+	local ok, rc = pcall(function() return s.RunContext.Name end)
+	if ok then return rc end
+	return nil
+end
+
+local function infoScript(s, src)
+	return { id = ident(s), path = chemin(s), class = s.ClassName, run_context = contexte(s), lines = nbLignes(src), chars = #src }
+end
+"##;
+
+const LUA_SCRIPTS: &str = r##"
+local liste, c, q = {}, corbeille(false), string.lower(ARGS.query or "")
+for _, nom in ipairs(SERVICES) do
+	local s = service(nom)
+	if s then
+		for _, d in ipairs(s:GetDescendants()) do
+			if #liste >= 1000 then R.tronque = true break end
+			if d:IsA("LuaSourceContainer") and not (c and d:IsDescendantOf(c)) then
+				local ok, info = pcall(function() return infoScript(d, lireSource(d)) end)
+				if ok and (q == "" or string.find(string.lower(info.path .. " " .. info.class), q, 1, true)) then
+					table.insert(liste, info)
+				end
+			end
+		end
+	end
+end
+R.scripts = liste
+return "POPJSON:" .. HttpService:JSONEncode(R)
+"##;
+
+const LUA_LIRE_SCRIPT: &str = r##"
+local x = trouver(ARGS.id)
+if not x then error("script introuvable : " .. tostring(ARGS.id), 0) end
+if not x:IsA("LuaSourceContainer") then error(chemin(x) .. " n'est pas un script (" .. x.ClassName .. ")", 0) end
+local src = lireSource(x)
+R = infoScript(x, src)
+R.source = src
+return "POPJSON:" .. HttpService:JSONEncode(R)
+"##;
+
+const LUA_ECRIRE_SCRIPT: &str = r##"
+local x, parent = nil, nil
+if ARGS.id and ARGS.id ~= "" then
+	x = trouver(ARGS.id)
+	if not x then error("script introuvable : " .. ARGS.id, 0) end
+else
+	parent = trouver(ARGS.parent)
+	if not parent then error("parent introuvable : " .. tostring(ARGS.parent), 0) end
+	local e = parent:FindFirstChild(ARGS.name)
+	if e then
+		if not e:IsA("LuaSourceContainer") then error(chemin(e) .. " existe déjà et n'est pas un script (" .. e.ClassName .. ")", 0) end
+		if e.ClassName ~= ARGS.class then error(chemin(e) .. " existe déjà, en " .. e.ClassName .. " (pas " .. ARGS.class .. ")", 0) end
+		x = e
+	end
+end
+if x and not x:IsA("LuaSourceContainer") then error(chemin(x) .. " n'est pas un script (" .. x.ClassName .. ")", 0) end
+R.created = (x == nil)
+R.removed = {}
+enregistrer("POP : script", function()
+	if x then
+		R.old_source = lireSource(x)
+		R.old_run_context = contexte(x)
+		local ancien = marquer(x)
+		if ancien then table.insert(R.removed, ancien) end
+	else
+		x = Instance.new(ARGS.class)
+		nouvelId(x)
+		x.Name = ARGS.name
+		x.Parent = parent
+	end
+	if ARGS.run_context and x.ClassName == "Script" then x.RunContext = Enum.RunContext[ARGS.run_context] end
+	R.methode = ecrireSource(x, ARGS.source)
+end)
+local info = infoScript(x, lireSource(x))
+R.id, R.path, R.class, R.run_context, R.lines = info.id, info.path, info.class, info.run_context, info.lines
+R.actors = { fiche(x) }
+return "POPJSON:" .. HttpService:JSONEncode(R)
 "##;
 
 const LUA_LISTER: &str = r##"
@@ -1301,7 +1458,10 @@ mod tests {
         assert!(s.starts_with("-- POP:op=poser\n"));
         assert!(s.contains("[=====[{\"class\":\"Part\"}]=====]"));
         assert!(s.contains("local function trouver") && s.contains("POPJSON:"));
-        assert!(script("poser", &json!({ "name": "]=====]" })).is_err());
+        // Une source qui contient la fin de chaîne habituelle passe avec un niveau de plus.
+        let s = script("ecrire_script", &json!({ "source": "x = [[a]=====]b]]" })).unwrap();
+        assert!(s.contains("JSONDecode([======[{"), "{}", &s[..120]);
+        assert!(s.contains("]======])"));
         assert!(script("inconnue", &json!({})).is_err());
     }
 

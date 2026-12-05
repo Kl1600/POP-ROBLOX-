@@ -25,6 +25,17 @@ struct Inst {
     rot: [f64; 3],
     taille: [f64; 3],
     props: serde_json::Map<String, Value>,
+    /// Source d'un script (Script, LocalScript, ModuleScript).
+    source: String,
+    run_context: Option<String>,
+}
+
+fn est_script(classe: &str) -> bool {
+    matches!(classe, "Script" | "LocalScript" | "ModuleScript")
+}
+
+fn lignes(src: &str) -> usize {
+    src.lines().count()
 }
 
 struct Place {
@@ -62,13 +73,24 @@ impl Place {
         format!("g{}", self.guid)
     }
     fn fiche(&self, i: &Inst) -> Value {
-        let part = i.classe != "Model" && i.classe != "Folder";
-        let mut f = json!({ "id": self.ident(i), "name": i.nom, "type": if part { "part" } else { "model" }, "class": i.classe,
+        let part = i.classe != "Model" && i.classe != "Folder" && !est_script(&i.classe);
+        let genre = if est_script(&i.classe) {
+            "script"
+        } else if part {
+            "part"
+        } else {
+            "model"
+        };
+        let mut f = json!({ "id": self.ident(i), "name": i.nom, "type": genre, "class": i.classe,
             "folder": i.parent, "hidden": false, "tags": [], "options": [], "props": i.props, "events": [] });
         if part {
             f["transform"] = json!({ "location": i.pos, "rotation": i.rot, "scale": i.taille });
         }
         f
+    }
+    fn info_script(&self, i: &Inst) -> Value {
+        json!({ "id": self.ident(i), "path": self.chemin(i), "class": i.classe, "run_context": i.run_context,
+            "lines": lignes(&i.source), "chars": i.source.len() })
     }
     fn ajouter(&mut self, i: Inst) -> u64 {
         self.n += 1;
@@ -176,6 +198,8 @@ fn op(place: &mut Place, op: &str, a: &Value) -> Result<Value, String> {
                     rot: [0.0; 3],
                     taille: [4.0, 1.0, 2.0],
                     props: serde_json::Map::from_iter([("Anchored".to_string(), json!(true))]),
+                    source: String::new(),
+                    run_context: None,
                 }
             };
             i.pop = Some(place.nouveau_guid());
@@ -258,6 +282,111 @@ fn op(place: &mut Place, op: &str, a: &Value) -> Result<Value, String> {
         }
         "selectionner" => {
             r["n"] = json!(ids.iter().filter(|i| place.trouver(i).is_some()).count());
+        }
+        "scripts" => {
+            let q = a["query"].as_str().unwrap_or("").to_lowercase();
+            r["scripts"] = json!(place
+                .inst
+                .values()
+                .filter(|i| !Place::dans_corbeille(i) && est_script(&i.classe))
+                .map(|i| place.info_script(i))
+                .filter(|s| q.is_empty()
+                    || format!("{} {}", s["path"], s["class"])
+                        .to_lowercase()
+                        .contains(&q))
+                .collect::<Vec<_>>());
+        }
+        "lire_script" => {
+            let id = a["id"].as_str().unwrap_or("");
+            let k = place
+                .trouver(id)
+                .ok_or_else(|| format!("script introuvable : {id}"))?;
+            let i = &place.inst[&k];
+            if !est_script(&i.classe) {
+                return Err(format!("{} n'est pas un script", place.chemin(i)));
+            }
+            r = place.info_script(i);
+            r["source"] = json!(i.source);
+        }
+        "ecrire_script" => {
+            let src = a["source"].as_str().unwrap_or("").to_string();
+            let k = if let Some(id) = a["id"].as_str().filter(|x| !x.is_empty()) {
+                Some(
+                    place
+                        .trouver(id)
+                        .ok_or_else(|| format!("script introuvable : {id}"))?,
+                )
+            } else {
+                // Parent : identifiant d'une instance, sinon un chemin (service).
+                let p = a["parent"].as_str().unwrap_or("");
+                let parent = place
+                    .trouver(p)
+                    .map(|k| place.chemin(&place.inst[&k]))
+                    .unwrap_or_else(|| p.to_string());
+                let nom = a["name"].as_str().unwrap_or("");
+                let k = place.trouver(&format!("{parent}.{nom}"));
+                if let Some(k) = k {
+                    if place.inst[&k].classe != a["class"].as_str().unwrap_or("") {
+                        return Err(format!(
+                            "{parent}.{nom} existe déjà, en {}",
+                            place.inst[&k].classe
+                        ));
+                    }
+                }
+                k.or_else(|| {
+                    let mut i = Inst {
+                        nom: nom.into(),
+                        classe: a["class"].as_str().unwrap_or("Script").into(),
+                        parent,
+                        pop: None,
+                        pos: [0.0; 3],
+                        rot: [0.0; 3],
+                        taille: [0.0; 3],
+                        props: Default::default(),
+                        source: String::new(),
+                        run_context: None,
+                    };
+                    if i.classe == "Script" {
+                        i.run_context = Some("Legacy".into());
+                    }
+                    i.pop = Some(place.nouveau_guid());
+                    r["created"] = json!(true);
+                    Some(place.ajouter(i))
+                })
+            };
+            let k = k.unwrap();
+            if !est_script(&place.inst[&k].classe) {
+                return Err(format!(
+                    "{} n'est pas un script",
+                    place.chemin(&place.inst[&k])
+                ));
+            }
+            let mut removed = vec![];
+            if r["created"] != true {
+                r["created"] = json!(false);
+                r["old_source"] = json!(place.inst[&k].source);
+                r["old_run_context"] = json!(place.inst[&k].run_context);
+                if place.inst[&k].pop.is_none() {
+                    removed.push(place.chemin(&place.inst[&k]));
+                    let g = place.nouveau_guid();
+                    place.inst.get_mut(&k).unwrap().pop = Some(g);
+                }
+            }
+            let i = place.inst.get_mut(&k).unwrap();
+            i.source = src;
+            if let Some(rc) = a["run_context"].as_str() {
+                if i.classe == "Script" {
+                    i.run_context = Some(rc.into());
+                }
+            }
+            let i = place.inst[&k].clone();
+            let info = place.info_script(&i);
+            for c in ["id", "path", "class", "run_context", "lines"] {
+                r[c] = info[c].clone();
+            }
+            r["removed"] = json!(removed);
+            r["methode"] = json!("UpdateSourceAsync");
+            r["actors"] = json!([place.fiche(&i)]);
         }
         _ => return Err(format!("script inconnu : {op}")),
     }
@@ -343,12 +472,26 @@ fn appel(place: &mut Place, nom: &str, a: &Value) -> Value {
                 .next()
                 .and_then(|l| l.strip_prefix("-- POP:op="))
             else {
-                return texte("Luau non simulé par le faux serveur", true);
+                // Luau de l'agent (`run_luau`) : pas exécuté ; `error(` simule une erreur, le reste un succès.
+                if code.contains("error(") {
+                    return texte("Erreur Luau simulée", true);
+                }
+                place
+                    .sortie
+                    .push(format!("Luau exécuté ({} caractères)", code.len()));
+                return texte(format!("Luau simulé : {} caractères", code.len()), false);
             };
+            // Paramètres dans une chaîne longue `[==…==[ … ]==…==]`, de niveau variable.
             let args = code
-                .split_once("[=====[")
-                .and_then(|(_, r)| r.split_once("]=====]"))
-                .and_then(|(j, _)| serde_json::from_str::<Value>(j).ok())
+                .split_once("JSONDecode([")
+                .and_then(|(_, r)| {
+                    let n = r.chars().take_while(|c| *c == '=').count();
+                    let e = "=".repeat(n);
+                    r.strip_prefix(&format!("{e}["))?
+                        .split_once(&format!("]{e}]"))
+                        .map(|(j, _)| j.to_string())
+                })
+                .and_then(|j| serde_json::from_str::<Value>(&j).ok())
                 .unwrap_or(Value::Null);
             match op(place, o, &args) {
                 Ok(r) => texte(format!("POPJSON:{r}"), false),
@@ -399,6 +542,8 @@ fn main() {
         rot: [0.0; 3],
         taille: [512.0, 20.0, 512.0],
         props: serde_json::Map::from_iter([("Anchored".to_string(), json!(true))]),
+        source: String::new(),
+        run_context: None,
     });
     let stdin = std::io::stdin();
     let mut out = std::io::stdout();
