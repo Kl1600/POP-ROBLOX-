@@ -389,7 +389,10 @@ async fn diagnostic_avec_le_faux_studio() {
     assert_eq!(d["mcp"], true, "{d}");
     assert_eq!(d["place_ouverte"], true, "{d}");
     assert_eq!(d["places"], json!(["Place de test"]));
-    assert!(d["etat"].as_str().unwrap().contains("edit"));
+    assert!(d["etat"]
+        .as_str()
+        .unwrap()
+        .contains("Current Studio Mode: Edit"));
     let d = pop_link::studio::diagnostic(cmd.clone(), "Absente").await;
     assert_eq!(d["place_ouverte"], false);
     assert_eq!(
@@ -403,4 +406,180 @@ async fn diagnostic_avec_le_faux_studio() {
         .as_str()
         .unwrap()
         .contains("lancement du serveur MCP"));
+}
+
+/// Retours de l'agent de Kl1600 (Escape Bomb) : syntaxe vérifiée avant d'écrire ou d'exécuter (ligne, message, extrait),
+/// refus de toute modification pendant un test de jeu, sortie du dernier test seulement, corbeille (taille, vidage).
+#[tokio::test]
+async fn garde_fous_des_agents() {
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = l.local_addr().unwrap().port();
+    let h = pop_link::start(config(port, "Place de test")).unwrap();
+    let (tcp, _) = tokio::time::timeout(Duration::from_secs(10), l.accept())
+        .await
+        .unwrap()
+        .unwrap();
+    let mut ws = tokio_tungstenite::accept_async(tcp).await.unwrap();
+    let hello = attendre(&mut ws, "hello").await;
+    assert_eq!(hello["proto"], 7);
+    let mut n = 0;
+
+    // Syntaxe : refus avant Studio, avec la ligne et son extrait ; rien n'est écrit ni exécuté.
+    let r = commande(&mut ws, &mut n, "script_write", json!({ "class": "Script", "parent": "ServerScriptService", "name": "Jeu", "source": "local a = 1\nlocal b = @@\n" })).await;
+    assert_eq!(r["ok"], false, "{r}");
+    let e = r["error"].as_str().unwrap();
+    assert!(
+        e.contains("ligne 2") && e.contains("2 | local b = @@") && e.contains("rien n'est écrit"),
+        "{e}"
+    );
+    let r = commande(&mut ws, &mut n, "script_list", json!({})).await;
+    assert_eq!(r["data"]["scripts"], json!([]), "aucun script créé");
+    let r = commande(&mut ws, &mut n, "script_write", json!({ "class": "Script", "parent": "ServerScriptService", "name": "Jeu", "source": "print(1)" })).await;
+    assert_eq!(r["ok"], true, "{r}");
+    assert!(r["data"]["syntaxe"]
+        .as_str()
+        .unwrap()
+        .starts_with("vérifiée"));
+    let script = r["data"]["id"].as_str().unwrap().to_string();
+    let r = commande(&mut ws, &mut n, "luau_run", json!({ "code": "@@" })).await;
+    assert!(
+        r["error"].as_str().unwrap().contains("ligne 1 : Expected"),
+        "{r}"
+    );
+    let r = commande(
+        &mut ws,
+        &mut n,
+        "luau_run",
+        json!({ "code": "print('avant')" }),
+    )
+    .await;
+    assert_eq!(r["ok"], true, "{r}");
+    assert!(r["data"]["syntaxe"]
+        .as_str()
+        .unwrap()
+        .starts_with("vérifiée"));
+
+    // Corbeille : une Part supprimée y est comptée, puis vidée.
+    let r = commande(
+        &mut ws,
+        &mut n,
+        "actor_spawn",
+        json!({ "class": "Part", "name": "Vieux" }),
+    )
+    .await;
+    let vieux = r["data"]["created_ids"][0].clone();
+    commande(&mut ws, &mut n, "actor_delete", json!({ "ids": [vieux] })).await;
+    let r = commande(&mut ws, &mut n, "studio_info", json!({})).await;
+    assert_eq!(r["data"]["test_en_cours"], false, "{r}");
+    assert_eq!(r["data"]["corbeille"]["elements"], 1, "{r}");
+
+    // Test de jeu : toute modification est refusée tout de suite, la lecture de l'état marche.
+    let r = commande(&mut ws, &mut n, "start_session", json!({})).await;
+    assert_eq!(r["ok"], true, "{r}");
+    for (action, args) in [
+        ("actor_spawn", json!({ "class": "Part" })),
+        (
+            "script_write",
+            json!({ "id": script, "source": "print(2)" }),
+        ),
+        ("luau_run", json!({ "code": "return 1" })),
+        ("trash_empty", json!({})),
+    ] {
+        let r = commande(&mut ws, &mut n, action, args).await;
+        assert_eq!(r["ok"], false, "{action} : {r}");
+        assert!(
+            r["error"]
+                .as_str()
+                .unwrap()
+                .contains("arrêtez-le avec stop_playtest"),
+            "{action} : {r}"
+        );
+    }
+    let r = commande(&mut ws, &mut n, "studio_info", json!({})).await;
+    assert_eq!(r["data"]["test_en_cours"], true, "{r}");
+    // Sortie : seulement ce test (pas la ligne de run_luau d'avant) ; `tout` rend tout.
+    let r = commande(&mut ws, &mut n, "session_output", json!({})).await;
+    assert_eq!(
+        r["data"]["output"]["lines"],
+        json!(["Partie lancée"]),
+        "{r}"
+    );
+    assert_eq!(
+        r["data"]["output"]["portee"],
+        "depuis le dernier start_playtest"
+    );
+    let r = commande(&mut ws, &mut n, "session_output", json!({ "tout": true })).await;
+    assert_eq!(
+        r["data"]["output"]["lines"].as_array().unwrap().len(),
+        2,
+        "{r}"
+    );
+    let r = commande(&mut ws, &mut n, "stop_session", json!({})).await;
+    assert_eq!(r["ok"], true, "{r}");
+
+    // Après l'arrêt, on modifie de nouveau ; un second test ne montre que sa propre sortie.
+    let r = commande(&mut ws, &mut n, "trash_empty", json!({})).await;
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(r["data"]["elements"], 1);
+    let r = commande(&mut ws, &mut n, "studio_info", json!({})).await;
+    assert_eq!(r["data"]["corbeille"]["elements"], 0, "{r}");
+    commande(&mut ws, &mut n, "start_session", json!({})).await;
+    let r = commande(&mut ws, &mut n, "session_output", json!({})).await;
+    assert_eq!(
+        r["data"]["output"]["lines"],
+        json!(["Partie lancée"]),
+        "{r}"
+    );
+    commande(&mut ws, &mut n, "stop_session", json!({})).await;
+    h.stop();
+}
+
+/// Sans loadstring ni get_studio_state : l'extrait part quand même, la réponse dit que la syntaxe n'est pas vérifiée,
+/// et « Failed to parse » est expliqué ; le refus pendant un test repose sur le suivi interne de POP.
+#[tokio::test]
+async fn sans_verification_possible() {
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = l.local_addr().unwrap().port();
+    let mut c = config(port, "Place de test");
+    // Le faux Studio lit ces variables par un petit lanceur : on passe par `env`.
+    c.studio_mcp = vec![
+        "env".into(),
+        "FAUX_STUDIO_SANS_LOADSTRING=1".into(),
+        "FAUX_STUDIO_SANS_ETAT=1".into(),
+        env!("CARGO_BIN_EXE_faux-studio-mcp").into(),
+    ];
+    let h = pop_link::start(c).unwrap();
+    let (tcp, _) = tokio::time::timeout(Duration::from_secs(10), l.accept())
+        .await
+        .unwrap()
+        .unwrap();
+    let mut ws = tokio_tungstenite::accept_async(tcp).await.unwrap();
+    let hello = attendre(&mut ws, "hello").await;
+    assert_eq!(hello["uefn"], "connected");
+    let mut n = 0;
+    let r = commande(&mut ws, &mut n, "luau_run", json!({ "code": "return 1" })).await;
+    assert_eq!(r["ok"], true, "{r}");
+    assert!(
+        r["data"]["syntaxe"]
+            .as_str()
+            .unwrap()
+            .contains("non vérifiée"),
+        "{r}"
+    );
+    let r = commande(&mut ws, &mut n, "luau_run", json!({ "code": "@@" })).await;
+    let e = r["error"].as_str().unwrap();
+    assert!(
+        e.contains("Failed to parse") && e.contains("vérification de syntaxe par POP impossible"),
+        "{e}"
+    );
+    commande(&mut ws, &mut n, "start_session", json!({})).await;
+    let r = commande(&mut ws, &mut n, "actor_spawn", json!({ "class": "Part" })).await;
+    assert!(
+        r["error"].as_str().unwrap().contains("stop_playtest"),
+        "{r}"
+    );
+    commande(&mut ws, &mut n, "stop_session", json!({})).await;
+    let r = commande(&mut ws, &mut n, "actor_spawn", json!({ "class": "Part" })).await;
+    assert_eq!(r["ok"], true, "{r}");
+    h.stop();
 }

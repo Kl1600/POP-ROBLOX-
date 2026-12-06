@@ -383,6 +383,11 @@ impl Link {
         if SANS_EQUIVALENT.contains(&action) {
             bail!("« {action} » est un outil d'UEFN sans équivalent dans Roblox Studio : indisponible dans POP Roblox.");
         }
+        // Pendant un test de jeu, Studio refuse toute modification (« Edit datamodel is not available in Play
+        // mode ») : POP refuse tout de suite, avec la marche à suivre.
+        if MODIFICATIONS.contains(&action) && self.uefn {
+            self.studio.verifier_edition().await?;
+        }
         match action {
             // Après une action, seulement les instances créées ou modifiées (`changed`) et les identifiants qui ne
             // sont plus valables (`removed`) : POP met son dernier état connu à jour sans relire toute la place.
@@ -476,7 +481,24 @@ impl Link {
                 if code.trim().is_empty() {
                     bail!("code vide");
                 }
-                out["output"] = json!(self.studio.executer(code).await?);
+                let (txt, verif) = self.studio.executer(code).await?;
+                out["output"] = json!(txt);
+                out["syntaxe"] = verif.note();
+            }
+            // Corbeille de POP (`ServerStorage.POP_Corbeille`) : taille, et vidage (validé par un humain côté POP).
+            "studio_info" => {
+                self.need_studio()?;
+                let jeu = self.studio.test_en_cours().await;
+                out["test_en_cours"] = json!(jeu);
+                out["corbeille"] = if jeu {
+                    Value::Null
+                } else {
+                    self.studio.corbeille().await.unwrap_or(Value::Null)
+                };
+            }
+            "trash_empty" => {
+                self.need_studio()?;
+                out = self.studio.vider_corbeille().await?;
             }
             "actor_select" => {
                 self.need_studio()?;
@@ -529,11 +551,27 @@ impl Link {
     }
 }
 
+/// Actions qui modifient la place : refusées pendant un test de jeu.
+const MODIFICATIONS: &[&str] = &[
+    "actor_update",
+    "actor_update_raw",
+    "actor_organize",
+    "actor_spawn",
+    "asset_insert",
+    "actor_duplicate",
+    "actor_delete",
+    "actor_restore",
+    "script_write",
+    "luau_run",
+    "trash_empty",
+];
+
 /// Version du protocole entre le relais et le serveur (#158). À augmenter, avec `RELAY_PROTO` dans
 /// `server/src/uefn.rs`, chaque fois que le relais apprend une action : un relais plus ancien est alors signalé
 /// « périmé » dans POP. 1 = relais d'avant #158, qui n'annonce rien. 4 : relais de Roblox Studio (étape 2). 5 : scripts
-/// (`script_list`, `script_read`, `script_write`, `luau_run`). 6 : `asset_insert` (Blender → Roblox).
-pub const PROTO: u32 = 6;
+/// (`script_list`, `script_read`, `script_write`, `luau_run`). 6 : `asset_insert` (Blender → Roblox). 7 : vérification de
+/// syntaxe, refus pendant un test de jeu, sortie par test (`tout`), `studio_info` et `trash_empty` (corbeille).
+pub const PROTO: u32 = 7;
 
 /// Commande externe lancée sans fenêtre (#410) : depuis POP Roblox (application fenêtrée), Windows ouvrirait sinon une
 /// console noire à chaque appel, ce qui ressemble à un virus.
