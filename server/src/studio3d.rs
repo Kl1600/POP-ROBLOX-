@@ -41,6 +41,20 @@ fn nom_propre(n: &str) -> String {
         .to_string()
 }
 
+/// Blender sur le PC du membre `uid` (lu par son POP Roblox, sans réseau) : installe, version, message (ce qu'il
+/// faut cliquer s'il manque). `installe` vaut null si l'état est inconnu (POP Roblox fermé ou trop ancien).
+pub async fn etat_blender(st: &AppState, mid: i64, uid: i64) -> Value {
+    if st.relays.status(mid, uid) == "offline" {
+        return json!({ "installe": null, "message": "POP Roblox n'est pas ouvert sur le PC : état de Blender inconnu." });
+    }
+    match relay_call(st, mid, uid, "blender_etat", &json!({}), 10).await {
+        Ok(v) => v,
+        Err(e) => {
+            json!({ "installe": null, "message": format!("État de Blender inconnu ({e}) : mettez POP Roblox à jour (Réglages → Mises à jour).") })
+        }
+    }
+}
+
 /// Outil MCP `blender_build` : exécute le script sur le PC du membre `uid` (son Forge, isolé ; jamais celui d'un
 /// autre membre, #795) et propose le modèle.
 pub async fn construire(
@@ -62,6 +76,15 @@ pub async fn construire(
     }
     if st.relays.status(mid, uid) == "offline" {
         return Err(bad("POP Roblox n'est pas ouvert sur le PC de votre humain : Blender tourne dans son Forge (jamais sur le PC d'un autre membre). Demandez-lui d'ouvrir Forge."));
+    }
+    // Blender prévenu : rien n'est lancé s'il n'est pas installé ; l'installation (environ 400 Mo) attend l'accord de
+    // l'humain, POP ne la lance jamais seul. Relais trop ancien (état inconnu) : on essaie, son erreur dira quoi faire.
+    let etat = etat_blender(st, mid, uid).await;
+    if etat["installe"] == false {
+        let m = etat["message"].as_str().unwrap_or(
+            "Blender n'est pas installé : POP Roblox → Outils → Blender, « Installer Blender ».",
+        );
+        return Err(bad(format!("{m} Rien n'a été construit. Demandez-le à votre humain (send_message ou ask_user) : POP Roblox n'installe jamais Blender sans son accord (téléchargement d'environ 400 Mo depuis download.blender.org). Puis relancez blender_build.")));
     }
     // Galerie Blender de Forge (#954) : le modèle y est montré avec le nom de l'agent qui l'a fait.
     let createur: Option<String> = match agent {
@@ -349,6 +372,10 @@ mod tests {
             "{sans_forge:?}"
         );
         let recues = crate::uefn::relais_de_test(&st, 7, 1, |action, a| {
+            // Blender installé (vérifié avant chaque construction).
+            if action == "blender_etat" {
+                return Ok(json!({ "installe": true, "version": "5.2.5" }));
+            }
             assert_eq!(action, "blender_run");
             // Sans agent connu, la galerie de Forge montre « Agent » (#954).
             assert_eq!(a["creator"], "Agent");
@@ -375,7 +402,13 @@ mod tests {
         assert_eq!(r["materiaux"], json!(["Ecorce"]));
         assert_eq!(r["_images"][0]["mimeType"], "image/png");
         assert!(r["message"].as_str().unwrap().contains("regardez l'aperçu"));
-        let envoye = recues.lock().unwrap()[0].clone();
+        let envoye = recues
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|v| v["action"] == "blender_run")
+            .cloned()
+            .unwrap();
         assert_eq!(envoye["args"]["keep"], true);
         assert!(envoye["args"]["script"]
             .as_str()
