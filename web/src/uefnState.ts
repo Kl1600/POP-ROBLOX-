@@ -13,13 +13,16 @@ export type Appareil = { name: string; owner: string } | null
  *  serveur au moment de la lecture (`lu` : heure locale de cette lecture). `null` sans relais ou tant qu'il ne l'a pas dit. */
 export type NonEnregistre = { count: number; pending_checkin: boolean | null; age_s: number | null; saved_s: number | null; checkin_s: number | null; threshold_min: number; lu: number } | null
 
+/** Dernière modification de la place par un agent IA : secondes au moment de la lecture (`lu` : heure locale). */
+export type ModifAgent = { age_s: number; lu: number } | null
+
 /** État du relais POP Roblox pour la map courante, tenu à jour par le WebSocket. */
 export function useUefnStatus() {
   const { map, subscribe } = useApp()
-  const [s, setS] = useState<{ status: string; pending: number; project: string; stale: boolean; device: Appareil; relays: Relais[]; unsaved: NonEnregistre }>({ status: 'offline', pending: 0, project: '', stale: false, device: null, relays: [], unsaved: null })
+  const [s, setS] = useState<{ status: string; pending: number; project: string; stale: boolean; device: Appareil; relays: Relais[]; unsaved: NonEnregistre; agentModif: ModifAgent }>({ status: 'offline', pending: 0, project: '', stale: false, device: null, relays: [], unsaved: null, agentModif: null })
   useEffect(() => {
     if (!map) return
-    const load = () => api.get(`/api/maps/${map.id}/uefn`).then(d => setS({ status: d.status, pending: d.pending, project: d.project, stale: !!d.stale, device: d.device ?? null, relays: d.relays ?? [], unsaved: d.unsaved ? { ...d.unsaved, lu: Date.now() } : null })).catch(() => {})
+    const load = () => api.get(`/api/maps/${map.id}/uefn`).then(d => setS({ status: d.status, pending: d.pending, project: d.project, stale: !!d.stale, device: d.device ?? null, relays: d.relays ?? [], unsaved: d.unsaved ? { ...d.unsaved, lu: Date.now() } : null, agentModif: d.agent_modif_s != null ? { age_s: d.agent_modif_s, lu: Date.now() } : null })).catch(() => {})
     load()
     return subscribe(m => { if (m.t === 'uefn' && (m.what === 'status' || m.what === 'journal')) load() })
   }, [map?.id])
