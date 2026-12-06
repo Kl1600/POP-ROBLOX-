@@ -775,18 +775,62 @@ pub fn expliquer(erreur: &str) -> String {
     }
 }
 
+/// Message quand Blender n'est pas installé : ce qu'il faut cliquer, exactement.
+pub const PAS_INSTALLE: &str =
+    "Blender n'est pas installé : POP Roblox → Outils → Blender, « Installer Blender ».";
+
+/// Pourquoi Blender ne peut pas lancer de script maintenant (None : il est prêt). L'installation n'est jamais lancée
+/// d'ici : elle télécharge environ 400 Mo et attend l'accord de l'utilisateur (bouton « Installer Blender »).
+pub fn manque() -> Option<String> {
+    if executable().is_some() {
+        return None;
+    }
+    if EN_COURS.load(Ordering::Relaxed) {
+        let (r, t) = (RECU.load(Ordering::Relaxed), TOTAL.load(Ordering::Relaxed));
+        let avance = if t > 0 {
+            format!(" ({} %)", r * 100 / t)
+        } else {
+            String::new()
+        };
+        return Some(format!(
+            "Blender est en cours d'installation dans POP Roblox{avance} : réessayez dans quelques minutes."
+        ));
+    }
+    if !cfg!(windows) {
+        return Some(INDISPONIBLE.into());
+    }
+    Some(match ancienne_dans(&installation()) {
+        Some(a) => format!(
+            "Blender {a} est trop ancien : POP Roblox → Outils → Blender, « Mettre à jour Blender » (Blender {VERSION} LTS)."
+        ),
+        None => PAS_INSTALLE.into(),
+    })
+}
+
+/// État de Blender sans appel réseau (pour `studio_status` et avant `blender_build`).
+pub fn etat_local() -> serde_json::Value {
+    let installe = executable().is_some();
+    serde_json::json!({
+        "installe": installe,
+        "version": if installe { Some(VERSION) } else { None },
+        "version_attendue": VERSION,
+        "ancienne": if installe { None } else { ancienne_dans(&installation()) },
+        "disponible": cfg!(windows),
+        "installation_en_cours": EN_COURS.load(Ordering::Relaxed),
+        "message": manque(),
+    })
+}
+
 /// Lance un script Blender isolé, avec des fichiers d'entrée copiés dans son dossier de travail.
 pub async fn lancer(
     script: &str,
     entrees: Vec<(String, Vec<u8>)>,
     delai: Duration,
 ) -> Result<Resultat> {
-    let exe = executable().ok_or_else(|| match ancienne_dans(&installation()) {
-        Some(a) => anyhow!(
-            "Blender {a} est trop ancien : Forge → Outils → Blender, « Mettre à jour » (Blender {VERSION} LTS)."
-        ),
-        None => anyhow!("Blender n'est pas installé : Forge → Outils → Blender, « Installer »."),
-    })?;
+    if let Some(m) = manque() {
+        bail!(m);
+    }
+    let exe = executable().ok_or_else(|| anyhow!(PAS_INSTALLE))?;
     let travail =
         dossier()
             .join("travail")
@@ -1590,7 +1634,14 @@ mod tests {
                 .await
                 .unwrap_err()
                 .to_string();
-            assert!(e.contains("Installer"), "{e}");
+            if cfg!(windows) {
+                assert!(e.contains("« Installer Blender »"), "{e}");
+            } else {
+                assert_eq!(e, INDISPONIBLE);
+            }
+            let etat = etat_local();
+            assert_eq!(etat["installe"], false);
+            assert_eq!(etat["message"], e.as_str());
         }
     }
 }
