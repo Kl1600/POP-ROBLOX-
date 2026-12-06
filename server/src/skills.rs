@@ -413,8 +413,11 @@ mod tests {
                     "execute_luau",
                     "save_place",
                     "write_script",
+                    "patch_script",
                     "playtest_output",
                     "run_luau",
+                    "empty_trash",
+                    "stop_playtest",
                 ][..],
             ),
             (
