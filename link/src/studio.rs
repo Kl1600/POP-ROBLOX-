@@ -1191,7 +1191,7 @@ pub fn args_entrees(t: &Value, a: &Value) -> Result<(Value, Duration)> {
     }
     let mut out = json!({ k: actions });
     datamodel_joueur(&props, &mut out);
-    Ok((out, Duration::from_millis(attente.min(300_000))))
+    Ok((out, Duration::from_millis(attente.min(60_000))))
 }
 
 /// Arguments de `search_asset` : query, asset_type, max_results (1 à 20), scope (creator_store par défaut), price

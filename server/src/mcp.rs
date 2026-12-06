@@ -302,7 +302,7 @@ fn tools_forge() -> Value {
             "studio": { "description": "Studio (facultatif) : identifiant ou nom, tel que list_maps le montre ; sans lui, l'espace perso" }
         }), &["name"]),
         tool("use_map", "Choisit la map de travail de cette IA (identifiant donné par list_maps). Tous les autres outils agissent ensuite sur cette map ; le choix est gardé par POP, même après un redémarrage de l'IA.", json!({ "map": { "type": "integer", "description": "Identifiant de la map (list_maps)" } }), &["map"]),
-        tool("uefn_status", "État du relais et de Roblox Studio pour cette map : connected (la place est ouverte dans Studio, MCP activé), closed (Studio fermé, MCP non activé ou autre place), offline (POP Roblox pas relié) ; nombre d'actions en attente.", json!({}), &[]),
+        tool("uefn_status", "État du relais et de Roblox Studio pour cette map : connected (la place est ouverte dans Studio, MCP activé), closed (Studio fermé, MCP non activé ou autre place), offline (POP Roblox pas relié) ; nombre d'actions en attente ; blender : installé ou non (installe, version, message : quoi cliquer s'il manque).", json!({}), &[]),
         tool("list_actors", "Liste les instances de la place Roblox (Workspace et services : Parts, Models, Folders, Scripts…), d'après le dernier état connu ; 300 au plus. Filtre facultatif : texte cherché dans le nom, la classe, le parent et les tags. id : `pop:<guid>` pour une instance créée ou modifiée par POP, sinon son chemin (Workspace.Maison.Porte).", json!({ "query": { "type": "string" } }), &[]),
         tool("get_actor", "Détails d'une instance : classe, parent, transform (location = Position en studs, rotation = Orientation en degrés [x, y, z], scale = Size pour une Part, échelle pour un Model), props (Anchored, CanCollide, Transparency, Material, Color), tags.", json!({ "id": { "type": "string" } }), &["id"]),
         tool("place_instance", "Crée une instance dans la place ouverte dans Roblox Studio. class : Part (par défaut d'une pièce), WedgePart, CornerWedgePart, TrussPart, SpawnLocation, Seat, VehicleSeat, Model, Folder, PointLight, SpotLight, SurfaceLight, Attachment, ParticleEmitter, Fire, Smoke, Sparkles, Sound, Decal, Texture ; ou like : identifiant d'une instance à copier. Facultatifs : name ; folder (parent : identifiant ou chemin, Workspace par défaut) ; location [x, y, z] et size [x, y, z] en studs ; rotation [x, y, z] en degrés ; anchored (oui par défaut pour une pièce) ; color (#RRGGBB ou rôle de la palette de blockout) ; material (nom d'Enum.Material, ex. Plastic, Wood) ; props {propriété: valeur}. Journalisé et annulable (l'annulation supprime l'instance : demandée par une IA, elle attend un humain).", json!({ "class": { "type": "string" }, "like": { "type": "string" }, "name": { "type": "string" }, "folder": { "type": "string" }, "location": { "type": "array", "items": { "type": "number" } }, "rotation": { "type": "array", "items": { "type": "number" } }, "size": { "type": "array", "items": { "type": "number" } }, "anchored": { "type": "boolean" }, "color": { "type": "string" }, "material": { "type": "string" }, "props": { "type": "object" }, "task": task }), &[]),
@@ -315,13 +315,18 @@ fn tools_forge() -> Value {
         tool("delete_actors", "Supprime des instances (toutes en UN SEUL appel). Rien n'est détruit : POP les range dans ServerStorage.POP_Corbeille, d'où l'annulation les remet en place. Si l'admin du studio a activé « Les IA peuvent supprimer seules », c'est fait aussitôt (journalisé, restaurable) ; sinon un humain doit valider dans POP Roblox.", json!({ "ids": ids }), &["ids"]),
         tool("read_other_map", "Lit une AUTRE map de l'utilisateur comme contexte, en lecture seule (ex. reprendre une idée ou un module d'une map précédente) ; la map de travail ne change pas. map : identifiant (list_maps). what : pages | page | tasks | task | modules | module ; selon what : path (page), number (tâche), id (module), query (recherche dans les modules). Aucun outil d'écriture n'agit sur l'autre map.", json!({ "map": { "type": "integer" }, "what": { "type": "string", "enum": ["pages", "page", "tasks", "task", "modules", "module"] }, "path": { "type": "string" }, "number": { "type": "integer" }, "id": { "type": "integer" }, "query": { "type": "string" } }), &["map", "what"]),
         tool("propose_lesson", "Bibliothèque qui apprend (#120) : proposez une leçon pour les maps suivantes du studio (ce qui a marché, ce qui a échoué, comment faire mieux). title : court ; content : la leçon, concrète. Elle attend la validation d'un membre ; validée, elle devient une compétence lue par les IA (get_skill).", json!({ "title": { "type": "string" }, "content": { "type": "string" } }), &["title", "content"]),
-        tool("blender_build", "Construit un modèle 3D par un script Python pour Blender 5.2 LTS (bpy), exécuté isolé sur le PC du créateur dans POP Roblox (sans Internet ni accès à ses fichiers, 120 s au plus ; dossier TRAVAIL). Lisez d'abord la compétence « studio3d » (échelle : modélisez en mètres réels, 1 stud = 28 cm ; 20 000 triangles au plus par objet ; méthode) et partez d'un exemple vérifié (get_skill « blender:caisse »…). name : nom court ; script : le code, sur une scène vide, avec pop_materiau et pop_finaliser déjà définis (POP exporte le FBX pour Roblox). Rend gallery_id (le modèle dans la galerie), dimensions_cm [X, Y, Z] et dimensions_studs [X, Y (haut), Z], min_cm (pivot au sol : z min = 0), triangles, too_heavy, objects, materiaux, avertissements à corriger, textures (T_*.png) et une image de 4 vues (3/4, face avec un joueur de 5,5 studs, côté, dessus) : regardez-la et corrigez avant de proposer. Erreur Python : « script.py, ligne N : code » puis l'erreur. Ensuite : blender_vers_roblox (gallery_id) puis inserer_asset.", json!({ "name": { "type": "string" }, "script": { "type": "string" } }), &["name", "script"]),
+        tool("blender_build", "Construit un modèle 3D par un script Python pour Blender 5.2 LTS (bpy), exécuté isolé sur le PC du créateur dans POP Roblox (sans Internet ni accès à ses fichiers, 120 s au plus ; dossier TRAVAIL). Lisez d'abord la compétence « studio3d » (échelle : modélisez en mètres réels, 1 stud = 28 cm ; 20 000 triangles au plus par objet ; méthode) et partez d'un exemple vérifié (get_skill « blender:caisse »…). name : nom court ; script : le code, sur une scène vide, avec pop_materiau et pop_finaliser déjà définis (POP exporte le FBX pour Roblox). Rend gallery_id (le modèle dans la galerie), dimensions_cm [X, Y, Z] et dimensions_studs [X, Y (haut), Z], min_cm (pivot au sol : z min = 0), triangles, too_heavy, objects, materiaux, avertissements à corriger, textures (T_*.png) et une image de 4 vues (3/4, face avec un joueur de 5,5 studs, côté, dessus) : regardez-la et corrigez avant de proposer. Erreur Python : « script.py, ligne N : code » puis l'erreur. Blender doit être installé sur le PC de votre humain (studio_status, champ blender) : sinon refus clair avant tout, et c'est à lui de cliquer POP Roblox → Outils → Blender → « Installer Blender ». Ensuite : blender_vers_roblox (gallery_id) puis inserer_asset.", json!({ "name": { "type": "string" }, "script": { "type": "string" } }), &["name", "script"]),
         tool("blender_vers_roblox", "Envoie un modèle de la galerie Blender sur Roblox (Assets API d'Open Cloud : le FBX en asset Model, ses textures en assets Image), attend le traitement et rend asset_id, l'état de modération et la taille attendue en studs. Contrôle d'abord les limites de Roblox (20 000 triangles par maillage, 20 Mo par fichier, 2048 studs par côté, textures de 4096 px au plus) : un modèle hors limites est refusé avec la raison, rien ne part. gallery_id : rendu par blender_build ; name et description facultatifs. Journalisé (journal Roblox) ; l'annulation archive l'asset. Puis inserer_asset.", json!({ "gallery_id": { "type": "string" }, "name": { "type": "string" }, "description": { "type": "string" } }), &["gallery_id"]),
-        tool("inserer_asset", "Met un asset Roblox (asset_id rendu par blender_vers_roblox, ou gallery_id) dans la place ouverte dans Roblox Studio : chargé par InsertService, ancré, posé au sol en location [x, y, z] (studs ; sans location, devant la caméra de Studio), remis à la taille attendue en studs si Roblox l'a importé à une autre échelle, texture de couleur posée sur les MeshPart sans texture. Facultatifs : name, folder (parent). Rend l'id de l'instance, taille_studs et echelle (correction appliquée). Journalisé et annulable (undo_action supprime l'instance insérée : demandé par une IA, cela attend un humain).", json!({ "asset_id": { "type": "integer" }, "gallery_id": { "type": "string" }, "name": { "type": "string" }, "folder": { "type": "string" }, "location": { "type": "array", "items": { "type": "number" } }, "task": task }), &[]),
+        tool("inserer_asset", "Met un asset Roblox (asset_id rendu par blender_vers_roblox ou par search_assets, ou gallery_id) dans la place ouverte dans Roblox Studio : chargé par InsertService (sinon par l'outil insert_asset de Studio), ancré, posé au sol en location [x, y, z] (studs ; sans location, devant la caméra de Studio), remis à la taille attendue en studs si Roblox l'a importé à une autre échelle, texture de couleur posée sur les MeshPart sans texture. Facultatifs : name, folder (parent). Rend l'id de l'instance, taille_studs, echelle (correction appliquée) et scripts : les scripts contenus dans l'instance insérée (path, class, lines), à relire avec read_script avant tout test. Journalisé et annulable (undo_action supprime l'instance insérée : demandé par une IA, cela attend un humain).", json!({ "asset_id": { "type": "integer" }, "gallery_id": { "type": "string" }, "name": { "type": "string" }, "folder": { "type": "string" }, "location": { "type": "array", "items": { "type": "number" } }, "task": task }), &[]),
         tool("start_session", "Lance un test de jeu (Play) dans Roblox Studio. Un seul appel : attendez sa réponse. Ensuite : playtest_output pour lire la sortie (print, erreurs), stop_playtest pour arrêter.", json!({}), &[]),
         tool("stop_session", "Arrête le test de jeu dans Roblox Studio.", json!({}), &[]),
         tool("session_output", "Lit la sortie de Roblox Studio (fenêtre Output : print, avertissements, erreurs), les dernières lignes d'abord coupées à max_results (100 par défaut). pattern : texte cherché (facultatif).", json!({ "pattern": { "type": "string" }, "max_results": { "type": "integer" } }), &[]),
         tool("save_level", "Enregistre la place dans Roblox Studio (comme Fichier → Enregistrer ; ne publie jamais). Une place jamais enregistrée doit d'abord l'être une fois à la main.", json!({}), &[]),
+        tool("screenshot", "Voir le jeu : capture d'écran de Roblox Studio (outil screen_capture de Studio), rendue comme image que vous regardez. Sans argument : la vue actuelle de Studio (en édition, ou pendant un test de jeu). camera_position et look_at_position (ensemble, [x, y, z] en studs) : la caméra est placée là le temps de la capture. Pour vérifier un décor ou un changement, prenez quelques captures plutôt que de deviner. Lecture seule (journalisée).", json!({ "camera_position": { "type": "array", "items": { "type": "number" }, "description": "[x, y, z] en studs" }, "look_at_position": { "type": "array", "items": { "type": "number" }, "description": "[x, y, z] en studs" } }), &[]),
+        tool("playtest_navigate", "Pendant un test de jeu (start_playtest d'abord ; refusé sinon) : fait marcher le personnage jusqu'à instance (chemin, ex. game.Workspace.Porte) ou position [x, y, z] en studs (outil character_navigation de Studio). speed : multiplicateur de vitesse, 0,1 à 10 (1 par défaut). Ensuite : screenshot pour voir, playtest_output pour lire la sortie. Journalisé.", json!({ "instance": { "type": "string" }, "position": { "type": "array", "items": { "type": "number" } }, "speed": { "type": "number" } }), &[]),
+        tool("playtest_keyboard", "Pendant un test de jeu (refusé sinon) : touches du clavier envoyées au jeu, dans l'ordre (outil user_keyboard_input de Studio). actions : 1 à 100 étapes { action: keyPress | keyDown | keyUp | textInput | wait, key_code : nom d'Enum.KeyCode (Space pour sauter, W A S D pour marcher, E, Return…), text_inputs (textInput), wait_time_ms (wait, 0 à 10 000), instance_path facultatif (élément d'interface visé) }. Ex. sauter : [{\"action\": \"keyPress\", \"key_code\": \"Space\"}] ; avancer 2 s : keyDown W, wait 2000, keyUp W. Journalisé.", json!({ "actions": { "type": "array", "items": { "type": "object" } } }), &["actions"]),
+        tool("playtest_mouse", "Pendant un test de jeu (refusé sinon) : souris, dans l'ordre (outil user_mouse_input de Studio). actions : 1 à 100 étapes { action: moveTo | mouseButtonClick | mouseButtonDown | mouseButtonUp | scrollUp | scrollDown | wait, x et y (pixels de l'écran) ou instance_path (ex. LocalPlayer.PlayerGui.Menu.Jouer), mouse_button : left | right (pour les boutons), wait_time_ms (wait) }. Après la première position, les étapes suivantes la reprennent. Journalisé.", json!({ "actions": { "type": "array", "items": { "type": "object" } } }), &["actions"]),
+        tool("search_assets", "Cherche des assets sur le Creator Store de Roblox (outil search_asset de Studio), avant de modéliser. query : mots cherchés ; asset_type : Model, Mesh, MeshPart, Image, Decal, Audio, Video ou Package ; max_results : 1 à 20 (5 par défaut) ; scope : creator_store (par défaut), auto, user, group, universe ; price : free, paid ou all ; verified_only : créateurs vérifiés seulement. Chaque résultat : asset_id, name, type, creator, price, thumbnail_url (API Thumbnails de Roblox : un JSON dont data[0].imageUrl est l'image) et contient_scripts (vrai ou faux si Studio le dit, sinon « à vérifier après insertion »). images: true : les vignettes des 6 premiers résultats en images, à regarder pour choisir. Puis inserer_asset (asset_id) le met dans la place et rend la liste des scripts qu'il contient : lisez-les (read_script) avant tout test, un modèle gratuit peut cacher un script malveillant.", json!({ "query": { "type": "string" }, "asset_type": { "type": "string", "enum": ["Model", "Audio", "Mesh", "MeshPart", "Image", "Decal", "Video", "Package"] }, "max_results": { "type": "integer" }, "scope": { "type": "string", "enum": ["creator_store", "auto", "user", "group", "universe"] }, "price": { "type": "string", "enum": ["free", "paid", "all"] }, "verified_only": { "type": "boolean" }, "images": { "type": "boolean" } }), &["query"]),
         tool("list_tasks", "Liste les tâches de la map (numéro, titre, statut, étiquette, personne, jour prévu, dépendances en attente ; agent : l'agent qui la tient en ce moment, assigned_agent : celui à qui elle est attribuée). Filtres facultatifs : status (todo, doing, blocked, done), mine (vos tâches seulement), query (texte).", json!({ "status": { "type": "string" }, "mine": { "type": "boolean" }, "query": { "type": "string" } }), &[]),
         tool("get_task", "Détail d'une tâche par son numéro : description, dépendances, sous-tâches, commentaires.", json!({ "number": { "type": "integer" } }), &["number"]),
         tool("next_task", "Ce que Léo conseille de faire maintenant : retards, tâches du jour et tâches qui en débloquent d'autres. Ne propose que les tâches que vous pouvez prendre seul : celles de votre humain (créées par lui ou attribuées à lui) et celles qui vous sont attribuées. La tâche d'un autre membre ne se prend que si votre humain vous l'attribue.", json!({}), &[]),
@@ -401,6 +406,8 @@ const READ_TOOLS: &[&str] = &[
     "use_map",
     "uefn_status",
     "session_output",
+    "screenshot",
+    "search_assets",
     "list_actors",
     "get_actor",
     "list_tasks",
@@ -555,7 +562,7 @@ pub async fn mcp(
                 "protocolVersion": req["params"]["protocolVersion"].as_str().unwrap_or("2025-06-18"),
                 "capabilities": { "tools": {} },
                 "serverInfo": { "name": "pop", "version": "0.1.0" },
-                "instructions": consignes(role.as_deref(), orch, "Commencez par list_maps puis use_map pour choisir la map de travail (gardée par POP). Outils POP : gérer les tâches de la map (list_tasks, next_task, create_task, set_task_status, comment_task) et piloter Roblox Studio (la place ouverte) via le relais du créateur. Avant de travailler, lisez les compétences utiles (list_skills, get_skill : la méthode de POP et les règles du studio), prenez une tâche avec next_task et passez-la en cours (vous ne prenez seul que les tâches de votre humain ou celles qui vous sont attribuées ; celle d'un autre membre, seulement si votre humain vous l'attribue) ; si votre humain vous donne un travail qui n'a pas de tâche, créez-la et réservez-la avec create_task claim: true ; notez votre progression avec save_progress à chaque étape et avant de vous arrêter (un autre agent pourra reprendre) ; quand elle est finie, passez-la en done avec set_task_status et une note ; quand votre humain valide que le travail est fini et que vous vous arrêtez, appelez end_session. Votre humain peut vous écrire depuis POP Roblox : lisez vos messages (read_messages) entre deux actions et répondez avec send_message. Pour construire le jeu : list_maps → use_map → studio_status (la place doit être ouverte dans Studio) → list_instances et list_scripts (lire avant d'écrire, read_script) → place_instance / update_instances pour le décor, write_script pour le code Luau (lisez d'abord la compétence « luau ») → start_playtest → playtest_output (lisez les erreurs) → stop_playtest → corriger, et recommencer ; save_place quand votre humain le veut. Toute action dans Roblox Studio est journalisée et annulable (undo_action), sauf run_luau (extrait Luau en mode édition : à réserver aux lectures et vérifications, jamais pour supprimer) ; les suppressions attendent une validation humaine (delete_instances). Les outils propres à UEFN (Verse, Lore, appareils, terrain…) ne sont pas disponibles dans POP Roblox.")
+                "instructions": consignes(role.as_deref(), orch, "Commencez par list_maps puis use_map pour choisir la map de travail (gardée par POP). Outils POP : gérer les tâches de la map (list_tasks, next_task, create_task, set_task_status, comment_task) et piloter Roblox Studio (la place ouverte) via le relais du créateur. Avant de travailler, lisez les compétences utiles (list_skills, get_skill : la méthode de POP et les règles du studio), prenez une tâche avec next_task et passez-la en cours (vous ne prenez seul que les tâches de votre humain ou celles qui vous sont attribuées ; celle d'un autre membre, seulement si votre humain vous l'attribue) ; si votre humain vous donne un travail qui n'a pas de tâche, créez-la et réservez-la avec create_task claim: true ; notez votre progression avec save_progress à chaque étape et avant de vous arrêter (un autre agent pourra reprendre) ; quand elle est finie, passez-la en done avec set_task_status et une note ; quand votre humain valide que le travail est fini et que vous vous arrêtez, appelez end_session. Votre humain peut vous écrire depuis POP Roblox : lisez vos messages (read_messages) entre deux actions et répondez avec send_message. Pour construire le jeu : list_maps → use_map → studio_status (la place doit être ouverte dans Studio) → list_instances et list_scripts (lire avant d'écrire, read_script) → place_instance / update_instances pour le décor, write_script pour le code Luau (lisez d'abord la compétence « luau ») → start_playtest → playtest_output (lisez les erreurs) → stop_playtest → corriger, et recommencer ; save_place quand votre humain le veut. Pour voir le jeu : screenshot (une image que vous regardez, caméra placée si besoin) ; pendant un test, jouez comme un joueur avec playtest_navigate (aller à une position ou une instance), playtest_keyboard (touches, Space pour sauter) et playtest_mouse (clics), puis screenshot et playtest_output pour vérifier (lisez la compétence « test-studio »). Avant de modéliser un objet courant, cherchez-le avec search_assets (vignettes, images: true pour les voir) puis inserer_asset, et relisez les scripts qu'il contient. Blender (blender_build) n'est utilisable que s'il est installé sur le PC de votre humain (studio_status, champ blender). Toute action dans Roblox Studio est journalisée et annulable (undo_action), sauf run_luau (extrait Luau en mode édition : à réserver aux lectures et vérifications, jamais pour supprimer) ; les suppressions attendent une validation humaine (delete_instances). Les outils propres à UEFN (Verse, Lore, appareils, terrain…) ne sont pas disponibles dans POP Roblox.")
             }),
         ),
         m if m.starts_with("notifications/") => StatusCode::ACCEPTED.into_response(),
@@ -1531,7 +1538,8 @@ async fn call_outil(
             let device = st.relays.device(mid, user.id);
             let relays = st.relays.relays(mid, user.id);
             let message = message_statut(status, &device, &relays);
-            Ok(json!({ "status": status, "pending": pending, "message": message, "device": device, "relays": relays, "unsaved": st.relays.non_enregistre(mid, user.id) }))
+            let blender = crate::studio3d::etat_blender(st, mid, user.id).await;
+            Ok(json!({ "status": status, "pending": pending, "message": message, "device": device, "relays": relays, "unsaved": st.relays.non_enregistre(mid, user.id), "blender": blender }))
         }
         "list_actors" => {
             let snap = snapshot(st, mid).await?;
@@ -1665,6 +1673,42 @@ async fn call_outil(
             .await
         }
         "save_level" => exec(st, o(), "save_level", json!({})).await,
+        "screenshot" => {
+            exec(
+                st,
+                o(),
+                "screen_capture",
+                json!({ "camera_position": a["camera_position"], "look_at_position": a["look_at_position"] }),
+            )
+            .await
+        }
+        "playtest_navigate" => {
+            exec(
+                st,
+                o(),
+                "play_navigate",
+                json!({ "instance": a["instance"], "position": a["position"], "speed": a["speed"] }),
+            )
+            .await
+        }
+        "playtest_keyboard" => exec(st, o(), "play_keyboard", json!({ "actions": a["actions"] })).await,
+        "playtest_mouse" => exec(st, o(), "play_mouse", json!({ "actions": a["actions"] })).await,
+        "search_assets" => {
+            if a["query"].as_str().unwrap_or("").trim().is_empty() && a["asset_type"].is_null() {
+                return Err(bad("query : les mots cherchés (ex. « arbre low poly »)."));
+            }
+            exec(
+                st,
+                o(),
+                "asset_search",
+                json!({ "query": a["query"], "asset_type": a["asset_type"], "max_results": a["max_results"], "scope": a["scope"], "price": a["price"], "verified_only": a["verified_only"], "images": a["images"] }),
+            )
+            .await
+            .map(|mut r| {
+                r["message"] = json!("Choisissez d'après les vignettes (thumbnail_url, ou images: true), puis inserer_asset avec asset_id. Après l'insertion, lisez les scripts listés (read_script) avant de lancer un test.");
+                r
+            })
+        }
         "read_journal" => {
             if let Some(id) = a["id"].as_i64() {
                 return crate::uefn::journal_detail_de(st, mid, id).await;
@@ -4939,5 +4983,221 @@ mod tests_roblox {
             .await
             .unwrap_err();
         assert!(format!("{e}").contains("vide"), "{e}");
+    }
+    /// Voir et jouer : screenshot rend l'image de Studio en contenu image MCP (journalisé sans l'image) ; outils de
+    /// joueur relayés ; search_assets (lecture, non journalisé) ; inserer_asset rend les scripts de l'instance ;
+    /// studio_status dit si Blender est installé ; blender_build refuse clairement sans Blender. Relais simulé (chemin
+    /// réel du relais testé avec le faux Studio dans `link/tests/studio_faux.rs`).
+    #[tokio::test]
+    async fn voir_jouer_chercher() {
+        let st = crate::test_state().await;
+        for q in [
+            "INSERT INTO users (id, email, name, password_hash, email_verified_at) VALUES (1, 'a@a.fr', 'Kl', 'x', datetime('now'))",
+            "INSERT INTO studios (id, name) VALUES (1, 'S')",
+            "INSERT INTO memberships (studio_id, user_id, role) VALUES (1, 1, 'owner')",
+            "INSERT INTO maps (id, studio_id, name) VALUES (7, 1, 'M')",
+            "INSERT INTO uefn_state (map_id, actors) VALUES (7, '[]')",
+        ] {
+            sqlx::query(q).execute(&st.db).await.unwrap();
+        }
+        let u = AuthUser {
+            id: 1,
+            email: "a@a.fr".into(),
+            name: "Kl".into(),
+            sid: String::new(),
+        };
+        let img = json!({ "type": "image", "data": "iVBORw0KGgo=", "mimeType": "image/png" });
+        let img2 = img.clone();
+        let recues = crate::uefn::relais_de_test(&st, 7, 1, move |action, a| match action {
+            "screen_capture" => Ok(
+                json!({ "_images": [img2.clone()], "source": "image MCP de Studio", "message": "Captured" }),
+            ),
+            "play_navigate" | "play_keyboard" | "play_mouse" => Ok(json!({ "message": "ok" })),
+            "asset_search" => Ok(
+                json!({ "results": [{ "asset_id": "222", "name": "Porte", "thumbnail_url": "https://thumbnails.roblox.com/v1/assets?assetIds=222&size=420x420&format=Png&isCircular=false", "contient_scripts": true }], "_images": if a["images"] == true { json!([img2.clone()]) } else { Value::Null } }),
+            ),
+            "blender_etat" => Ok(
+                json!({ "installe": false, "version": null, "message": "Blender n'est pas installé : POP Roblox → Outils → Blender, « Installer Blender »." }),
+            ),
+            "asset_insert" => Ok(
+                json!({ "created_ids": ["pop:g9"], "changed": [{ "id": "pop:g9", "name": "Porte", "class": "Model" }], "removed": [], "scripts": [{ "path": "Workspace.Porte.Script", "class": "Script", "lines": 3 }] }),
+            ),
+            autre => Err(format!("inattendu : {autre}")),
+        });
+
+        // Outils listés, annotés en lecture seule pour voir et chercher ; rôles.
+        let noms: Vec<String> = tools()
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["name"].as_str().unwrap().to_string())
+            .collect();
+        for n in [
+            "screenshot",
+            "playtest_navigate",
+            "playtest_keyboard",
+            "playtest_mouse",
+            "search_assets",
+        ] {
+            assert!(noms.iter().any(|x| x == n), "{n} manque");
+        }
+        for n in ["screenshot", "search_assets"] {
+            assert_eq!(
+                annoter(json!({ "name": n }))["annotations"]["readOnlyHint"],
+                true
+            );
+        }
+        assert!(crate::roles::allows(Some("relecteur"), "screenshot"));
+        assert!(crate::roles::allows(Some("testeur"), "playtest_keyboard"));
+        assert!(!crate::roles::allows(
+            Some("relecteur"),
+            "playtest_navigate"
+        ));
+
+        // 1. Capture : l'image passe telle quelle et devient un bloc image MCP ; le journal garde le nombre d'images.
+        let mut r = call(
+            &st,
+            &u,
+            7,
+            "screenshot",
+            json!({ "camera_position": [0, 50, 40], "look_at_position": [0, 0, 0] }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            recues.lock().unwrap()[0]["args"]["camera_position"],
+            json!([0, 50, 40])
+        );
+        assert_eq!(separer_images(&mut r), vec![img.clone()]);
+        let (after,): (String,) =
+            sqlx::query_as("SELECT after FROM uefn_actions WHERE action = 'screen_capture'")
+                .fetch_one(&st.db)
+                .await
+                .unwrap();
+        assert!(!after.contains("iVBOR"), "{after}");
+        assert!(after.contains("\"images\":1"), "{after}");
+        let e = call(
+            &st,
+            &u,
+            7,
+            "screenshot",
+            json!({ "camera_position": [0, 50, 40] }),
+        )
+        .await
+        .unwrap_err();
+        assert!(format!("{e}").contains("donnez les deux"), "{e}");
+
+        // 2. Jouer : relayé et journalisé ; arguments vérifiés avant Studio.
+        call(
+            &st,
+            &u,
+            7,
+            "playtest_navigate",
+            json!({ "instance": "game.Workspace.Porte" }),
+        )
+        .await
+        .unwrap();
+        let a = recues.lock().unwrap().last().unwrap().clone();
+        assert_eq!(a["action"], "play_navigate");
+        assert_eq!(a["args"]["instance"], "game.Workspace.Porte");
+        call(
+            &st,
+            &u,
+            7,
+            "playtest_keyboard",
+            json!({ "actions": [{ "action": "keyPress", "key_code": "Space" }] }),
+        )
+        .await
+        .unwrap();
+        let e = call(&st, &u, 7, "playtest_mouse", json!({ "actions": [] }))
+            .await
+            .unwrap_err();
+        assert!(format!("{e}").contains("1 à 100"), "{e}");
+        let e = call(&st, &u, 7, "playtest_navigate", json!({}))
+            .await
+            .unwrap_err();
+        assert!(format!("{e}").contains("position"), "{e}");
+        let (n,): (i64,) = sqlx::query_as(
+            "SELECT COUNT(*) FROM uefn_actions WHERE action IN ('play_navigate', 'play_keyboard')",
+        )
+        .fetch_one(&st.db)
+        .await
+        .unwrap();
+        assert_eq!(n, 2);
+
+        // 3. Recherche : lecture (pas de journal), vignettes en images seulement si demandées.
+        let mut r = call(&st, &u, 7, "search_assets", json!({ "query": "porte" }))
+            .await
+            .unwrap();
+        assert_eq!(r["results"][0]["contient_scripts"], true);
+        assert!(separer_images(&mut r).is_empty());
+        let mut r = call(
+            &st,
+            &u,
+            7,
+            "search_assets",
+            json!({ "query": "porte", "images": true }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(separer_images(&mut r).len(), 1);
+        let a = recues.lock().unwrap().last().unwrap().clone();
+        assert_eq!(a["args"]["images"], true);
+        let (n,): (i64,) =
+            sqlx::query_as("SELECT COUNT(*) FROM uefn_actions WHERE action = 'asset_search'")
+                .fetch_one(&st.db)
+                .await
+                .unwrap();
+        assert_eq!(n, 0);
+        assert!(call(&st, &u, 7, "search_assets", json!({ "query": " " }))
+            .await
+            .is_err());
+
+        // 4. Insertion d'un asset du Creator Store : scripts rendus, avec la consigne de les relire.
+        let r = call(
+            &st,
+            &u,
+            7,
+            "inserer_asset",
+            json!({ "asset_id": "222", "name": "Porte" }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(r["scripts"][0]["path"], "Workspace.Porte.Script", "{r}");
+        assert!(
+            r["scripts_message"]
+                .as_str()
+                .unwrap()
+                .contains("1 script(s)"),
+            "{r}"
+        );
+
+        // 5. Blender : studio_status le dit ; blender_build refuse clairement, rien n'est lancé.
+        let r = call(&st, &u, 7, "studio_status", json!({})).await.unwrap();
+        assert_eq!(r["blender"]["installe"], false, "{r}");
+        let n = recues.lock().unwrap().len();
+        let e = call(
+            &st,
+            &u,
+            7,
+            "blender_build",
+            json!({ "name": "Caisse", "script": "import bpy" }),
+        )
+        .await
+        .unwrap_err();
+        let e = format!("{e}");
+        assert!(
+            e.contains("« Installer Blender »") && e.contains("Rien n'a été construit"),
+            "{e}"
+        );
+        let actions: Vec<Value> = recues.lock().unwrap()[n..]
+            .iter()
+            .map(|v| v["action"].clone())
+            .collect();
+        assert_eq!(
+            actions,
+            vec![json!("blender_etat")],
+            "blender_run jamais envoyé"
+        );
     }
 }

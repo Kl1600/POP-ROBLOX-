@@ -58,7 +58,7 @@ impl RelayConn {
 }
 
 /// Protocole attendu du relais (#158), égal à `PROTO` dans `link/src/lib.rs` (vérifié par un test).
-pub const RELAY_PROTO: u32 = 6;
+pub const RELAY_PROTO: u32 = 7;
 
 /// Message montré quand le relais ne connaît pas une action ou annonce un protocole plus ancien.
 pub const STALE_MSG: &str = "Relais périmé : il ne connaît pas cette action. Installez la dernière version de POP Roblox (POP → Télécharger POP Roblox), fermez l’ancien relais (pop-link.exe) s’il est ouvert, puis lancez Forge.";
@@ -1032,9 +1032,17 @@ fn role_for(action: &str) -> Role {
             Role::Member
         }
         "refresh_actors" | "render_topview" | "session_output" | "island_settings"
-        | "actor_select" | "script_list" | "script_read" => Role::Viewer,
+        | "actor_select" | "script_list" | "script_read" | "screen_capture" | "asset_search" => {
+            Role::Viewer
+        }
         _ => Role::Freelance,
     }
+}
+
+/// [x, y, z] : trois nombres.
+fn vec3_ok(v: &Value) -> bool {
+    v.as_array()
+        .is_some_and(|a| a.len() == 3 && a.iter().all(|x| x.is_number()))
 }
 
 fn short(v: &Value) -> String {
@@ -1582,6 +1590,67 @@ async fn prepare(
             ))
         }
         "script_list" => Ok(("Liste des scripts".into(), Value::Null, None)),
+        // Voir et jouer (lecture seule sur la place : rien à annuler).
+        "screen_capture" => {
+            for k in ["camera_position", "look_at_position"] {
+                if !args[k].is_null() && !vec3_ok(&args[k]) {
+                    return Err(bad(format!("{k} : [x, y, z] en studs attendu.")));
+                }
+            }
+            if args["camera_position"].is_null() != args["look_at_position"].is_null() {
+                return Err(bad(
+                    "camera_position et look_at_position : donnez les deux (ou aucun : vue actuelle de Studio).",
+                ));
+            }
+            Ok(("Capture d’écran de Roblox Studio".into(), Value::Null, None))
+        }
+        "play_navigate" => {
+            let cible = match (args["instance"].as_str().filter(|s| !s.trim().is_empty()), vec3_ok(&args["position"])) {
+                (Some(i), _) => i.to_string(),
+                (None, true) => short(&args["position"]),
+                _ => {
+                    return Err(bad(
+                        "Donnez instance (chemin, ex. game.Workspace.Porte) ou position [x, y, z] en studs.",
+                    ))
+                }
+            };
+            Ok((
+                format!("Test de jeu : personnage vers {cible}"),
+                Value::Null,
+                None,
+            ))
+        }
+        "play_keyboard" | "play_mouse" => {
+            let n = args["actions"].as_array().map(|a| a.len()).unwrap_or(0);
+            if n == 0 || n > 100 {
+                return Err(bad(
+                    "actions : une liste de 1 à 100 étapes (voir la description de l’outil).",
+                ));
+            }
+            let quoi = if action == "play_keyboard" {
+                "clavier"
+            } else {
+                "souris"
+            };
+            Ok((
+                format!("Test de jeu : {n} actions {quoi}"),
+                Value::Null,
+                None,
+            ))
+        }
+        "asset_search" => Ok((
+            format!(
+                "Recherche d’assets : {}",
+                args["query"]
+                    .as_str()
+                    .unwrap_or("")
+                    .chars()
+                    .take(80)
+                    .collect::<String>()
+            ),
+            Value::Null,
+            None,
+        )),
         "script_read" => {
             if args["id"].as_str().unwrap_or("").trim().is_empty() {
                 return Err(bad(
@@ -1660,6 +1729,7 @@ pub async fn exec(
             | "actor_select"
             | "script_list"
             | "script_read"
+            | "asset_search"
     );
     // La session de test ne se met pas en attente : sans UEFN, rien n'est envoyé (#82). Ni la lecture des scripts (pas
     // de dernier état connu), ni un extrait Luau (le lancer plus tard surprendrait).
@@ -1671,6 +1741,11 @@ pub async fn exec(
             | "script_list"
             | "script_read"
             | "luau_run"
+            | "screen_capture"
+            | "play_navigate"
+            | "play_keyboard"
+            | "play_mouse"
+            | "asset_search"
     ) && !ready(st, mid, uid, action)
     {
         return Err(AppError::Conflict(
@@ -1751,9 +1826,15 @@ async fn run_action(
         // Démarrer une session peut prendre plusieurs minutes (chargement du niveau) ; un kit modulaire pose jusqu'à
         // 1 200 pièces en un script.
         300
-    } else if matches!(action, "script_write" | "script_list" | "luau_run") {
+    } else if matches!(
+        action,
+        "script_write" | "script_list" | "luau_run" | "screen_capture" | "asset_search"
+    ) {
         // Le relais attend Studio 60 s au plus : POP attend un peu plus.
         90
+    } else if matches!(action, "play_navigate" | "play_keyboard" | "play_mouse") {
+        // 60 s de Studio, plus 60 s d'attentes (`wait`) au plus.
+        150
     } else {
         30
     };
@@ -1871,6 +1952,13 @@ async fn run_action(
                     o.remove("actors");
                     o.remove("saved");
                     o.remove("old_source");
+                    // Les images (captures) ne vont pas dans le journal : seulement leur nombre.
+                    if let Some(i) = o.remove("_images") {
+                        o.insert(
+                            "images".into(),
+                            json!(i.as_array().map(|a| a.len()).unwrap_or(0)),
+                        );
+                    }
                 }
                 sqlx::query("UPDATE uefn_actions SET status = 'done', after = ?, undo = COALESCE(?, undo) WHERE id = ?").bind(short_data.to_string()).bind(extra_undo).bind(id).execute(&st.db).await?;
             }

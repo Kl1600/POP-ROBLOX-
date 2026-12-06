@@ -23,12 +23,27 @@ journalisée et s'annule avec `undo_action`. Demandez une place de test à l'hum
 7. **Test de jeu** : `start_playtest` (un seul appel, attendez la réponse), puis `playtest_output` : c'est là qu'on lit
    les `print`, les `warn` et les erreurs (avec le script et la ligne). **Ne dites jamais qu'un test a réussi sans
    avoir lu la sortie du dernier test.** Puis `stop_playtest` avant de modifier les scripts.
-8. **Boucle** : corriger (`read_script` → `write_script`) → `start_playtest` → `playtest_output` → `stop_playtest`,
-   jusqu'à zéro erreur.
-9. **Enregistrer** : `save_place` enregistre comme Fichier › Enregistrer, **sans publier**, quand l'humain le veut.
-   Publier reste à l'humain.
-10. Notez ce que vous avez vérifié dans la tâche POP (`comment_task`) avant de la passer en `done`.
+8. **Voir** : `screenshot` rend une capture de Studio que vous regardez (vue actuelle ; ou caméra placée avec
+   `camera_position` et `look_at_position`, ensemble, en studs). Pour vérifier un décor, un placement ou un effet,
+   prenez quelques captures à des moments clés au lieu de deviner.
+9. **Jouer comme un joueur** (seulement pendant un test : refusé sinon) : `playtest_navigate` fait marcher le
+   personnage vers `instance` (ex. `game.Workspace.Porte`) ou `position` [x, y, z] ; `playtest_keyboard` envoie des
+   touches (`keyPress` + `key_code` `Space` pour sauter, `keyDown` `W` / `wait` 2000 / `keyUp` `W` pour avancer 2 s,
+   `E` pour interagir) ; `playtest_mouse` clique (`mouseButtonClick`, `mouse_button` `left`, `x`/`y` ou
+   `instance_path` d'un bouton, ex. `LocalPlayer.PlayerGui.Menu.Jouer`). Après chaque geste : `screenshot` et
+   `playtest_output` pour vérifier ce qui s'est passé. Un test à plusieurs joueurs n'est pas possible par le MCP de
+   Studio (un seul joueur) : demandez à l'humain de le faire (Test › Clients et serveurs) s'il le faut.
+10. **Boucle** : corriger (`read_script` → `write_script`) → `start_playtest` → jouer → `playtest_output` →
+    `stop_playtest`, jusqu'à zéro erreur.
+11. **Assets** : avant de modéliser un objet courant, `search_assets` (Creator Store ; `images: true` pour voir les
+    vignettes), puis `inserer_asset` avec `asset_id`. Lisez les scripts que l'insertion liste (`read_script`) avant
+    tout test : un modèle gratuit peut cacher un script malveillant ; prévenez l'humain si l'un est suspect.
+12. **Enregistrer** : `save_place` enregistre comme Fichier › Enregistrer, **sans publier**, quand l'humain le veut.
+    Publier reste à l'humain.
+13. Notez ce que vous avez vérifié dans la tâche POP (`comment_task`) avant de la passer en `done`.
 
 Pour information, sous les outils de POP : `start_playtest` et `stop_playtest` appellent `start_stop_play` de Studio,
-`playtest_output` lit `get_console_output`, `save_place` appelle `save_place`, et les scripts et `run_luau` passent
-par `execute_luau` (contexte `Edit`).
+`playtest_output` lit `get_console_output`, `save_place` appelle `save_place`, `screenshot` appelle `screen_capture`,
+`playtest_navigate`, `playtest_keyboard` et `playtest_mouse` appellent `character_navigation`, `user_keyboard_input`
+et `user_mouse_input` (modèle de données `Client`), `search_assets` appelle `search_asset`, et les scripts et
+`run_luau` passent par `execute_luau` (contexte `Edit`).
