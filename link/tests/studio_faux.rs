@@ -1,6 +1,7 @@
 //! Chemin complet du relais sans Roblox Studio (étape 2) : un faux POP (WebSocket) envoie les commandes comme le
 //! serveur ; le relais pilote le faux serveur MCP de Studio (`faux-studio-mcp`, stdio). Critère : créer une Part, la
-//! déplacer, annuler le déplacement ; aussi suppression et restauration, test de jeu, refus des outils d'UEFN.
+//! déplacer, annuler le déplacement ; aussi suppression et restauration, test de jeu, refus des outils d'UEFN ; voir le
+//! jeu (capture), jouer pendant un test, chercher et insérer un asset (scripts contenus).
 use futures::{SinkExt, StreamExt};
 use serde_json::{json, Value};
 use std::time::Duration;
@@ -185,14 +186,14 @@ async fn creer_deplacer_annuler_par_le_relais() {
     assert_eq!(r["data"]["changed"][0]["name"], "Caisse");
     let r = commande(&mut ws, &mut n, "actor_delete", json!({ "ids": [caisse] })).await;
     assert_eq!(r["ok"], true, "{r}");
-    // Asset refusé par InsertService et pas d'outil insert_asset : message clair.
+    // Asset refusé par InsertService et par l'outil insert_asset de Studio : message clair.
     let r = commande(&mut ws, &mut n, "asset_insert", json!({ "asset_id": 404 })).await;
     assert_eq!(r["ok"], false);
     assert!(
         r["error"]
             .as_str()
             .unwrap()
-            .contains("InsertService:LoadAsset a refusé l'asset 404"),
+            .contains("InsertService a refusé l'asset (User is not authorized to access Asset 404) et l'outil insert_asset de Studio aussi"),
         "{r}"
     );
 
@@ -403,4 +404,239 @@ async fn diagnostic_avec_le_faux_studio() {
         .as_str()
         .unwrap()
         .contains("lancement du serveur MCP"));
+}
+
+/// Voir et jouer : capture (image MCP de Studio, ou fichier nommé), outils de joueur refusés hors test puis relayés
+/// pendant un test ; recherche d'assets (vignettes, scripts) ; insertion qui rend les scripts de l'asset, par
+/// InsertService ou par l'outil insert_asset de Studio ; état de Blender.
+#[tokio::test]
+async fn voir_jouer_chercher_inserer() {
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = l.local_addr().unwrap().port();
+    let h = pop_link::start(config(port, "Place de test")).unwrap();
+    let (tcp, _) = tokio::time::timeout(Duration::from_secs(10), l.accept())
+        .await
+        .unwrap()
+        .unwrap();
+    let mut ws = tokio_tungstenite::accept_async(tcp).await.unwrap();
+    let outils = attendre(&mut ws, "tools").await;
+    assert_eq!(outils["roles"]["screenshot"], "screen_capture");
+    assert_eq!(outils["roles"]["play_navigate"], "character_navigation");
+    assert_eq!(outils["roles"]["asset_search"], "search_asset");
+    let hello = attendre(&mut ws, "hello").await;
+    assert_eq!(hello["proto"], 7);
+    let mut n = 0;
+
+    // 1. Capture : l'image de Studio est rendue telle quelle (contenu image MCP), capture_id ajouté.
+    let r = commande(&mut ws, &mut n, "screen_capture", json!({})).await;
+    assert_eq!(r["ok"], true, "{r}");
+    let img = &r["data"]["_images"][0];
+    assert_eq!(img["type"], "image");
+    assert_eq!(img["mimeType"], "image/png");
+    assert!(img["data"].as_str().unwrap().starts_with("iVBOR"));
+    assert!(
+        r["data"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("POP_Capture_1"),
+        "{r}"
+    );
+    // Caméra placée : les deux positions, au format du schéma (tableaux).
+    let r = commande(
+        &mut ws,
+        &mut n,
+        "screen_capture",
+        json!({ "camera_position": [0, 50, 40], "look_at_position": [0, 0, 0] }),
+    )
+    .await;
+    assert_eq!(r["ok"], true, "{r}");
+    assert!(
+        r["data"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("camera=[0.0,50.0,40.0]"),
+        "{r}"
+    );
+    let r = commande(
+        &mut ws,
+        &mut n,
+        "screen_capture",
+        json!({ "camera_position": [0, 50, 40] }),
+    )
+    .await;
+    assert_eq!(r["ok"], false);
+    assert!(
+        r["error"].as_str().unwrap().contains("donnez les deux"),
+        "{r}"
+    );
+
+    // 2. Jouer sans test : refus clair, rien n'est envoyé à Studio.
+    let r = commande(
+        &mut ws,
+        &mut n,
+        "play_navigate",
+        json!({ "position": [10, 3, 0] }),
+    )
+    .await;
+    assert_eq!(r["ok"], false);
+    assert!(
+        r["error"]
+            .as_str()
+            .unwrap()
+            .contains("Aucun test de jeu ne tourne"),
+        "{r}"
+    );
+    // Pendant un test : aller à une position, à une instance, sauter, cliquer.
+    let r = commande(&mut ws, &mut n, "start_session", json!({})).await;
+    assert_eq!(r["ok"], true, "{r}");
+    let r = commande(
+        &mut ws,
+        &mut n,
+        "play_navigate",
+        json!({ "position": [10, 3, 0], "speed": 50 }),
+    )
+    .await;
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(r["data"]["message"], "Personnage → 10.0,3.0,0.0");
+    let r = commande(
+        &mut ws,
+        &mut n,
+        "play_navigate",
+        json!({ "instance": "game.Workspace.Baseplate" }),
+    )
+    .await;
+    assert_eq!(
+        r["data"]["message"], "Personnage → game.Workspace.Baseplate",
+        "{r}"
+    );
+    let r = commande(&mut ws, &mut n, "play_keyboard", json!({ "actions": [{ "action": "keyPress", "key_code": "Space" }, { "action": "wait", "wait_time_ms": 200 }] })).await;
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(r["data"]["message"], "user_keyboard_input : 2 actions");
+    let r = commande(
+        &mut ws,
+        &mut n,
+        "play_keyboard",
+        json!({ "actions": [{ "action": "keyPress", "key_code": "Espace" }] }),
+    )
+    .await;
+    assert_eq!(r["ok"], false);
+    assert!(
+        r["error"]
+            .as_str()
+            .unwrap()
+            .contains("touche « Espace » inconnue"),
+        "{r}"
+    );
+    let r = commande(&mut ws, &mut n, "play_mouse", json!({ "actions": [{ "action": "mouseButtonClick", "mouse_button": "left", "x": 400, "y": 300 }] })).await;
+    assert_eq!(r["ok"], true, "{r}");
+    let r = commande(&mut ws, &mut n, "play_mouse", json!({ "actions": [] })).await;
+    assert_eq!(r["ok"], false);
+    let r = commande(&mut ws, &mut n, "stop_session", json!({})).await;
+    assert_eq!(r["ok"], true, "{r}");
+    let r = commande(
+        &mut ws,
+        &mut n,
+        "play_keyboard",
+        json!({ "actions": [{ "action": "keyPress", "key_code": "Space" }] }),
+    )
+    .await;
+    assert_eq!(r["ok"], false, "test arrêté : refus");
+
+    // 3. Recherche : Creator Store par défaut, vignette de Studio gardée, sinon celle de l'API Thumbnails ; scripts
+    // dits par Studio, sinon à vérifier après insertion. (Sans images : pas de réseau dans les tests.)
+    let r = commande(
+        &mut ws,
+        &mut n,
+        "asset_search",
+        json!({ "query": "arbre", "max_results": 50 }),
+    )
+    .await;
+    assert_eq!(r["ok"], true, "{r}");
+    let res = r["data"]["results"].as_array().unwrap();
+    assert_eq!(res.len(), 3);
+    assert_eq!(res[0]["asset_id"], "111");
+    assert_eq!(res[0]["name"], "Arbre");
+    assert!(res[0]["thumbnail_url"]
+        .as_str()
+        .unwrap()
+        .contains("assetIds=111"));
+    assert_eq!(res[1]["asset_id"], "222");
+    assert_eq!(res[1]["thumbnail_url"], "https://thumbnails.roblox.com/v1/assets?assetIds=222&size=420x420&format=Png&isCircular=false");
+    assert_eq!(res[1]["contient_scripts"], true);
+    assert!(res[2]["contient_scripts"]
+        .as_str()
+        .unwrap()
+        .contains("à vérifier après insertion"));
+    let r = commande(
+        &mut ws,
+        &mut n,
+        "asset_search",
+        json!({ "query": "erreur" }),
+    )
+    .await;
+    assert_eq!(r["ok"], false);
+
+    // 4. Insertion : les scripts de l'instance insérée sont rendus, par InsertService…
+    let r = commande(
+        &mut ws,
+        &mut n,
+        "asset_insert",
+        json!({ "asset_id": 556, "name": "Porte" }),
+    )
+    .await;
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(
+        r["data"]["scripts"][0]["path"], "Workspace.Porte.Script",
+        "{r}"
+    );
+    // … ou par l'outil insert_asset de Studio quand InsertService refuse (instance adoptée par POP).
+    let r = commande(
+        &mut ws,
+        &mut n,
+        "asset_insert",
+        json!({ "asset_id": 405, "name": "Banc" }),
+    )
+    .await;
+    assert_eq!(r["ok"], true, "{r}");
+    assert!(r["data"]["created_ids"][0]
+        .as_str()
+        .unwrap()
+        .starts_with("pop:"));
+    assert_eq!(r["data"]["changed"][0]["name"], "Banc");
+    assert_eq!(
+        r["data"]["scripts"][0]["path"], "Workspace.Banc.Script",
+        "{r}"
+    );
+    let r = commande(&mut ws, &mut n, "asset_insert", json!({ "asset_id": 1 })).await;
+    assert_eq!(r["data"]["scripts"], json!([]), "{r}");
+
+    // 5. Blender : état lu sans réseau ni Studio.
+    let r = commande(&mut ws, &mut n, "blender_etat", json!({})).await;
+    assert_eq!(r["ok"], true, "{r}");
+    assert!(r["data"]["installe"].is_boolean());
+    h.stop();
+}
+
+/// Studio écrit la capture dans un fichier et en donne le chemin : le relais lit l'image et la rend en contenu image.
+#[tokio::test]
+async fn capture_dans_un_fichier() {
+    let f = std::env::temp_dir().join(format!("pop-capture-{}.png", std::process::id()));
+    let cmd = vec![
+        "/usr/bin/env".to_string(),
+        format!("FAUX_STUDIO_CAPTURE_FICHIER={}", f.display()),
+        env!("CARGO_BIN_EXE_faux-studio-mcp").to_string(),
+    ];
+    if !std::path::Path::new("/usr/bin/env").exists() {
+        return;
+    }
+    let mut s = pop_link::studio::Studio::new(cmd, "Place de test");
+    s.connect().await.unwrap();
+    let r = s.capture(&json!({})).await.unwrap();
+    assert_eq!(r["_images"][0]["mimeType"], "image/png");
+    assert!(r["_images"][0]["data"]
+        .as_str()
+        .unwrap()
+        .starts_with("iVBOR"));
+    assert!(r["source"].as_str().unwrap().starts_with("fichier "), "{r}");
+    let _ = std::fs::remove_file(f);
 }
