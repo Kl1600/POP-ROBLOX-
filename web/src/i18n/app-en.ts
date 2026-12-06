@@ -5797,5 +5797,6 @@ const EN: Record<string, string> = {
  "Modification du dernier message : {0} reçoit la correction.": "Editing the last message: {0} receives the correction.",
  "« {0} » est reliée à la place Roblox « {1} » ouverte dans Studio.": "“{0}” is linked to the Roblox place “{1}” open in Studio.",
  "Liaison automatique à Roblox Studio impossible : {0}": "Could not link to Roblox Studio automatically: {0}",
+ "Un agent modifie la place : évitez de lancer Play": "An agent is editing the place: avoid starting Play",
 }
 export default EN

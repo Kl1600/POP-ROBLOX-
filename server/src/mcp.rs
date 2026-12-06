@@ -302,25 +302,27 @@ fn tools_forge() -> Value {
             "studio": { "description": "Studio (facultatif) : identifiant ou nom, tel que list_maps le montre ; sans lui, l'espace perso" }
         }), &["name"]),
         tool("use_map", "Choisit la map de travail de cette IA (identifiant donné par list_maps). Tous les autres outils agissent ensuite sur cette map ; le choix est gardé par POP, même après un redémarrage de l'IA.", json!({ "map": { "type": "integer", "description": "Identifiant de la map (list_maps)" } }), &["map"]),
-        tool("uefn_status", "État du relais et de Roblox Studio pour cette map : connected (la place est ouverte dans Studio, MCP activé), closed (Studio fermé, MCP non activé ou autre place), offline (POP Roblox pas relié) ; nombre d'actions en attente.", json!({}), &[]),
+        tool("uefn_status", "État du relais et de Roblox Studio pour cette map : connected (la place est ouverte dans Studio, MCP activé), closed (Studio fermé, MCP non activé ou autre place), offline (POP Roblox pas relié) ; nombre d'actions en attente ; test_en_cours (un test de jeu tourne : aucune modification possible avant stop_playtest) ; corbeille : éléments rangés dans ServerStorage.POP_Corbeille par les suppressions (empty_trash pour la vider, avec l'accord d'un humain).", json!({}), &[]),
         tool("list_actors", "Liste les instances de la place Roblox (Workspace et services : Parts, Models, Folders, Scripts…), d'après le dernier état connu ; 300 au plus. Filtre facultatif : texte cherché dans le nom, la classe, le parent et les tags. id : `pop:<guid>` pour une instance créée ou modifiée par POP, sinon son chemin (Workspace.Maison.Porte).", json!({ "query": { "type": "string" } }), &[]),
         tool("get_actor", "Détails d'une instance : classe, parent, transform (location = Position en studs, rotation = Orientation en degrés [x, y, z], scale = Size pour une Part, échelle pour un Model), props (Anchored, CanCollide, Transparency, Material, Color), tags.", json!({ "id": { "type": "string" } }), &["id"]),
         tool("place_instance", "Crée une instance dans la place ouverte dans Roblox Studio. class : Part (par défaut d'une pièce), WedgePart, CornerWedgePart, TrussPart, SpawnLocation, Seat, VehicleSeat, Model, Folder, PointLight, SpotLight, SurfaceLight, Attachment, ParticleEmitter, Fire, Smoke, Sparkles, Sound, Decal, Texture ; ou like : identifiant d'une instance à copier. Facultatifs : name ; folder (parent : identifiant ou chemin, Workspace par défaut) ; location [x, y, z] et size [x, y, z] en studs ; rotation [x, y, z] en degrés ; anchored (oui par défaut pour une pièce) ; color (#RRGGBB ou rôle de la palette de blockout) ; material (nom d'Enum.Material, ex. Plastic, Wood) ; props {propriété: valeur}. Journalisé et annulable (l'annulation supprime l'instance : demandée par une IA, elle attend un humain).", json!({ "class": { "type": "string" }, "like": { "type": "string" }, "name": { "type": "string" }, "folder": { "type": "string" }, "location": { "type": "array", "items": { "type": "number" } }, "rotation": { "type": "array", "items": { "type": "number" } }, "size": { "type": "array", "items": { "type": "number" } }, "anchored": { "type": "boolean" }, "color": { "type": "string" }, "material": { "type": "string" }, "props": { "type": "object" }, "task": task }), &[]),
         tool("list_scripts", "Liste les scripts de la place ouverte dans Roblox Studio (Script, LocalScript, ModuleScript), lus en direct dans Studio : id (pour read_script et write_script), path (chemin à points), class, run_context (Script seulement : Legacy, Server ou Client), lines (nombre de lignes). query : texte cherché dans le chemin et la classe (facultatif). 1 000 scripts au plus.", json!({ "query": { "type": "string" } }), &[]),
         tool("read_script", "Lit la source complète d'un script de la place, en direct dans Studio. id : identifiant donné par list_scripts (pop:<guid>) ou chemin à points (ex. ServerScriptService.Jeu). Lisez un script avant de le remplacer.", json!({ "id": { "type": "string" } }), &["id"]),
-        tool("write_script", "Crée ou remplace la source d'un script dans la place ouverte dans Roblox Studio (toute la source : pas de modification partielle, relisez d'abord avec read_script). Remplacer : id (list_scripts) et source. Créer : class (Script, LocalScript ou ModuleScript), name (sans point), parent (identifiant ou chemin ; par défaut ServerScriptService pour un Script, StarterPlayer.StarterPlayerScripts pour un LocalScript, ReplicatedStorage pour un ModuleScript) et source ; si un script de ce nom et de cette classe existe déjà dans parent, sa source est remplacée. run_context (Script seulement) : Legacy, Server ou Client. Source : 200 000 octets au plus (limite de Roblox), découpez en ModuleScripts au-delà. Lisez la compétence « luau » (types et emplacements). Journalisé et annulable : undo_action remet l'ancienne source tout de suite ; pour un script créé, l'annulation le supprime (demandée par une IA, elle attend un humain). Ensuite : start_playtest, puis playtest_output pour lire les erreurs.", json!({ "id": { "type": "string" }, "class": { "type": "string", "enum": ["Script", "LocalScript", "ModuleScript"] }, "name": { "type": "string" }, "parent": { "type": "string" }, "source": { "type": "string" }, "run_context": { "type": "string", "enum": ["Legacy", "Server", "Client"] }, "task": task }), &["source"]),
-        tool("run_luau", "Exécute un extrait Luau dans la place ouverte dans Roblox Studio, en mode édition (pas en test de jeu), et rend ce que Studio renvoie (valeur rendue, print, ou l'erreur). Pour lire ou vérifier quelque chose que les autres outils ne donnent pas (ex. compter des instances, lire une propriété). Journalisé, mais PAS annulable par undo_action : ce que l'extrait change reste, sauf s'il l'enregistre lui-même avec ChangeHistoryService (Ctrl+Z dans Studio). Une suppression faite par run_luau (Destroy, Parent = nil, ClearAllChildren…) échappe à POP : ni validation humaine, ni corbeille, ni annulation. N'en faites pas : pour supprimer, utilisez delete_instances ; pour créer ou modifier, préférez place_instance, update_instances et write_script, qui sont annulables. code : 200 000 octets au plus.", json!({ "code": { "type": "string" }, "task": task }), &["code"]),
+        tool("write_script", "Crée ou remplace la source d'un script dans la place ouverte dans Roblox Studio (toute la source ; pour changer une partie d'un script existant, préférez patch_script ; relisez d'abord avec read_script). La syntaxe est vérifiée dans Studio avant d'écrire : une source qui ne se compile pas est refusée avec la ligne, le message de Luau et l'extrait de la ligne (syntaxe : « non vérifiée » si Studio ne permet pas la vérification). Refusé pendant un test de jeu (stop_playtest d'abord). Remplacer : id (list_scripts) et source. Créer : class (Script, LocalScript ou ModuleScript), name (sans point), parent (identifiant ou chemin ; par défaut ServerScriptService pour un Script, StarterPlayer.StarterPlayerScripts pour un LocalScript, ReplicatedStorage pour un ModuleScript) et source ; si un script de ce nom et de cette classe existe déjà dans parent, sa source est remplacée. run_context (Script seulement) : Legacy, Server ou Client. Source : 200 000 octets au plus (limite de Roblox), découpez en ModuleScripts au-delà. Lisez la compétence « luau » (types et emplacements). Journalisé et annulable : undo_action remet l'ancienne source tout de suite ; pour un script créé, l'annulation le supprime (demandée par une IA, elle attend un humain). Ensuite : start_playtest, puis playtest_output pour lire les erreurs.", json!({ "id": { "type": "string" }, "class": { "type": "string", "enum": ["Script", "LocalScript", "ModuleScript"] }, "name": { "type": "string" }, "parent": { "type": "string" }, "source": { "type": "string" }, "run_context": { "type": "string", "enum": ["Legacy", "Server", "Client"] }, "task": task }), &["source"]),
+        tool("patch_script", "Modifie une partie d'un script existant sans renvoyer toute sa source (lisez-le d'abord avec read_script). id : identifiant (list_scripts) ou chemin à points. remplacements : [{ ancien, nouveau }] : chaque ancien doit apparaître exactement une fois dans la source actuelle (sinon refus, avec le nombre d'occurrences et leurs lignes : ajoutez du contexte), tous appliqués d'un coup ou aucun. Ou lignes : [{ debut, fin, nouveau }] (numéros de lignes de la source actuelle, de 1 à n, fin comprise ; nouveau vide supprime les lignes), sans chevauchement ; pas les deux à la fois. La syntaxe du résultat est vérifiée dans Studio avant d'écrire. Journalisé et annulable comme write_script : undo_action remet l'ancienne source. Refusé pendant un test de jeu.", json!({ "id": { "type": "string" }, "remplacements": { "type": "array", "items": { "type": "object", "properties": { "ancien": { "type": "string" }, "nouveau": { "type": "string" } }, "required": ["ancien", "nouveau"] } }, "lignes": { "type": "array", "items": { "type": "object", "properties": { "debut": { "type": "integer" }, "fin": { "type": "integer" }, "nouveau": { "type": "string" } }, "required": ["debut", "fin", "nouveau"] } }, "task": task }), &["id"]),
+        tool("run_luau", "Exécute un extrait Luau dans la place ouverte dans Roblox Studio, en mode édition (refusé pendant un test de jeu : stop_playtest d'abord), et rend ce que Studio renvoie (valeur rendue, print, ou l'erreur). La syntaxe est vérifiée avant (loadstring dans Studio, sans exécuter) : une erreur rend la ligne, le message et l'extrait, et rien n'est exécuté ; syntaxe dit si la vérification a été faite. Pour lire ou vérifier quelque chose que les autres outils ne donnent pas (ex. compter des instances, lire une propriété). Journalisé, mais PAS annulable par undo_action : ce que l'extrait change reste, sauf s'il l'enregistre lui-même avec ChangeHistoryService (Ctrl+Z dans Studio). Une suppression faite par run_luau (Destroy, Parent = nil, ClearAllChildren…) échappe à POP : ni validation humaine, ni corbeille, ni annulation. N'en faites pas : pour supprimer, utilisez delete_instances ; pour créer ou modifier, préférez place_instance, update_instances et write_script, qui sont annulables. code : 200 000 octets au plus.", json!({ "code": { "type": "string" }, "task": task }), &["code"]),
         tool("update_actors", "Modifie une ou plusieurs instances avec les mêmes changes, en UN SEUL appel (ids: [\"…\", \"…\"]). changes peut contenir name, folder (nouveau parent), transform {location, rotation, scale} (studs et degrés ; scale = Size d'une Part), props {propriété: valeur} (ex. Anchored, Transparency, Material, Color #RRGGBB), tags_add, tags_remove. Journalisé et annulable (undo_action remet les valeurs d'avant). Pour supprimer, utilisez delete_instances.", json!({ "ids": ids, "changes": { "type": "object" }, "task": task }), &["ids", "changes"]),
         tool("duplicate_actors", "Duplique des instances (même parent), en UN SEUL appel pour tous les ids. Annulable.", json!({ "ids": ids }), &["ids"]),
         tool("delete_actors", "Supprime des instances (toutes en UN SEUL appel). Rien n'est détruit : POP les range dans ServerStorage.POP_Corbeille, d'où l'annulation les remet en place. Si l'admin du studio a activé « Les IA peuvent supprimer seules », c'est fait aussitôt (journalisé, restaurable) ; sinon un humain doit valider dans POP Roblox.", json!({ "ids": ids }), &["ids"]),
+        tool("empty_trash", "Vide la corbeille de POP (ServerStorage.POP_Corbeille), où delete_instances range ce qu'il supprime. Attend TOUJOURS la validation d'un humain dans POP Roblox. Définitif pour POP : les suppressions d'avant ne pourront plus être annulées par undo_action. studio_status donne la taille de la corbeille.", json!({}), &[]),
         tool("read_other_map", "Lit une AUTRE map de l'utilisateur comme contexte, en lecture seule (ex. reprendre une idée ou un module d'une map précédente) ; la map de travail ne change pas. map : identifiant (list_maps). what : pages | page | tasks | task | modules | module ; selon what : path (page), number (tâche), id (module), query (recherche dans les modules). Aucun outil d'écriture n'agit sur l'autre map.", json!({ "map": { "type": "integer" }, "what": { "type": "string", "enum": ["pages", "page", "tasks", "task", "modules", "module"] }, "path": { "type": "string" }, "number": { "type": "integer" }, "id": { "type": "integer" }, "query": { "type": "string" } }), &["map", "what"]),
         tool("propose_lesson", "Bibliothèque qui apprend (#120) : proposez une leçon pour les maps suivantes du studio (ce qui a marché, ce qui a échoué, comment faire mieux). title : court ; content : la leçon, concrète. Elle attend la validation d'un membre ; validée, elle devient une compétence lue par les IA (get_skill).", json!({ "title": { "type": "string" }, "content": { "type": "string" } }), &["title", "content"]),
         tool("blender_build", "Construit un modèle 3D par un script Python pour Blender 5.2 LTS (bpy), exécuté isolé sur le PC du créateur dans POP Roblox (sans Internet ni accès à ses fichiers, 120 s au plus ; dossier TRAVAIL). Lisez d'abord la compétence « studio3d » (échelle : modélisez en mètres réels, 1 stud = 28 cm ; 20 000 triangles au plus par objet ; méthode) et partez d'un exemple vérifié (get_skill « blender:caisse »…). name : nom court ; script : le code, sur une scène vide, avec pop_materiau et pop_finaliser déjà définis (POP exporte le FBX pour Roblox). Rend gallery_id (le modèle dans la galerie), dimensions_cm [X, Y, Z] et dimensions_studs [X, Y (haut), Z], min_cm (pivot au sol : z min = 0), triangles, too_heavy, objects, materiaux, avertissements à corriger, textures (T_*.png) et une image de 4 vues (3/4, face avec un joueur de 5,5 studs, côté, dessus) : regardez-la et corrigez avant de proposer. Erreur Python : « script.py, ligne N : code » puis l'erreur. Ensuite : blender_vers_roblox (gallery_id) puis inserer_asset.", json!({ "name": { "type": "string" }, "script": { "type": "string" } }), &["name", "script"]),
         tool("blender_vers_roblox", "Envoie un modèle de la galerie Blender sur Roblox (Assets API d'Open Cloud : le FBX en asset Model, ses textures en assets Image), attend le traitement et rend asset_id, l'état de modération et la taille attendue en studs. Contrôle d'abord les limites de Roblox (20 000 triangles par maillage, 20 Mo par fichier, 2048 studs par côté, textures de 4096 px au plus) : un modèle hors limites est refusé avec la raison, rien ne part. gallery_id : rendu par blender_build ; name et description facultatifs. Journalisé (journal Roblox) ; l'annulation archive l'asset. Puis inserer_asset.", json!({ "gallery_id": { "type": "string" }, "name": { "type": "string" }, "description": { "type": "string" } }), &["gallery_id"]),
         tool("inserer_asset", "Met un asset Roblox (asset_id rendu par blender_vers_roblox, ou gallery_id) dans la place ouverte dans Roblox Studio : chargé par InsertService, ancré, posé au sol en location [x, y, z] (studs ; sans location, devant la caméra de Studio), remis à la taille attendue en studs si Roblox l'a importé à une autre échelle, texture de couleur posée sur les MeshPart sans texture. Facultatifs : name, folder (parent). Rend l'id de l'instance, taille_studs et echelle (correction appliquée). Journalisé et annulable (undo_action supprime l'instance insérée : demandé par une IA, cela attend un humain).", json!({ "asset_id": { "type": "integer" }, "gallery_id": { "type": "string" }, "name": { "type": "string" }, "folder": { "type": "string" }, "location": { "type": "array", "items": { "type": "number" } }, "task": task }), &[]),
-        tool("start_session", "Lance un test de jeu (Play) dans Roblox Studio. Un seul appel : attendez sa réponse. Ensuite : playtest_output pour lire la sortie (print, erreurs), stop_playtest pour arrêter.", json!({}), &[]),
+        tool("start_session", "Lance un test de jeu (Play) dans Roblox Studio. Un seul appel : attendez sa réponse. POP retient où en est la sortie : playtest_output ne rendra que ce test. Pendant le test, toute modification de la place est refusée : stop_playtest d'abord. Ensuite : playtest_output pour lire la sortie (print, erreurs), stop_playtest pour arrêter.", json!({}), &[]),
         tool("stop_session", "Arrête le test de jeu dans Roblox Studio.", json!({}), &[]),
-        tool("session_output", "Lit la sortie de Roblox Studio (fenêtre Output : print, avertissements, erreurs), les dernières lignes d'abord coupées à max_results (100 par défaut). pattern : texte cherché (facultatif).", json!({ "pattern": { "type": "string" }, "max_results": { "type": "integer" } }), &[]),
+        tool("session_output", "Lit la sortie de Roblox Studio (fenêtre Output : print, avertissements, erreurs) depuis le dernier start_playtest seulement (portee dit ce qui est rendu) ; tout: true pour toute la sortie, anciens tests compris. Les premières lignes sont coupées à max_results (100 par défaut, les plus récentes gardées). pattern : texte cherché (facultatif).", json!({ "pattern": { "type": "string" }, "max_results": { "type": "integer" }, "tout": { "type": "boolean", "description": "Toute la sortie, pas seulement le dernier test" } }), &[]),
         tool("save_level", "Enregistre la place dans Roblox Studio (comme Fichier → Enregistrer ; ne publie jamais). Une place jamais enregistrée doit d'abord l'être une fois à la main.", json!({}), &[]),
         tool("list_tasks", "Liste les tâches de la map (numéro, titre, statut, étiquette, personne, jour prévu, dépendances en attente ; agent : l'agent qui la tient en ce moment, assigned_agent : celui à qui elle est attribuée). Filtres facultatifs : status (todo, doing, blocked, done), mine (vos tâches seulement), query (texte).", json!({ "status": { "type": "string" }, "mine": { "type": "boolean" }, "query": { "type": "string" } }), &[]),
         tool("get_task", "Détail d'une tâche par son numéro : description, dépendances, sous-tâches, commentaires.", json!({ "number": { "type": "integer" } }), &["number"]),
@@ -452,7 +454,7 @@ fn annoter(mut t: Value) -> Value {
     let n = interne(t["name"].as_str().unwrap_or("")).to_string();
     let lecture = READ_TOOLS.contains(&n.as_str());
     // run_luau peut tout faire, même supprimer sans passer par POP.
-    let destructif = n.starts_with("delete_") || n == "run_luau";
+    let destructif = n.starts_with("delete_") || n == "run_luau" || n == "empty_trash";
     t["annotations"] =
         json!({ "readOnlyHint": lecture, "destructiveHint": destructif, "openWorldHint": false });
     t
@@ -555,7 +557,7 @@ pub async fn mcp(
                 "protocolVersion": req["params"]["protocolVersion"].as_str().unwrap_or("2025-06-18"),
                 "capabilities": { "tools": {} },
                 "serverInfo": { "name": "pop", "version": "0.1.0" },
-                "instructions": consignes(role.as_deref(), orch, "Commencez par list_maps puis use_map pour choisir la map de travail (gardée par POP). Outils POP : gérer les tâches de la map (list_tasks, next_task, create_task, set_task_status, comment_task) et piloter Roblox Studio (la place ouverte) via le relais du créateur. Avant de travailler, lisez les compétences utiles (list_skills, get_skill : la méthode de POP et les règles du studio), prenez une tâche avec next_task et passez-la en cours (vous ne prenez seul que les tâches de votre humain ou celles qui vous sont attribuées ; celle d'un autre membre, seulement si votre humain vous l'attribue) ; si votre humain vous donne un travail qui n'a pas de tâche, créez-la et réservez-la avec create_task claim: true ; notez votre progression avec save_progress à chaque étape et avant de vous arrêter (un autre agent pourra reprendre) ; quand elle est finie, passez-la en done avec set_task_status et une note ; quand votre humain valide que le travail est fini et que vous vous arrêtez, appelez end_session. Votre humain peut vous écrire depuis POP Roblox : lisez vos messages (read_messages) entre deux actions et répondez avec send_message. Pour construire le jeu : list_maps → use_map → studio_status (la place doit être ouverte dans Studio) → list_instances et list_scripts (lire avant d'écrire, read_script) → place_instance / update_instances pour le décor, write_script pour le code Luau (lisez d'abord la compétence « luau ») → start_playtest → playtest_output (lisez les erreurs) → stop_playtest → corriger, et recommencer ; save_place quand votre humain le veut. Toute action dans Roblox Studio est journalisée et annulable (undo_action), sauf run_luau (extrait Luau en mode édition : à réserver aux lectures et vérifications, jamais pour supprimer) ; les suppressions attendent une validation humaine (delete_instances). Les outils propres à UEFN (Verse, Lore, appareils, terrain…) ne sont pas disponibles dans POP Roblox.")
+                "instructions": consignes(role.as_deref(), orch, "Commencez par list_maps puis use_map pour choisir la map de travail (gardée par POP). Outils POP : gérer les tâches de la map (list_tasks, next_task, create_task, set_task_status, comment_task) et piloter Roblox Studio (la place ouverte) via le relais du créateur. Avant de travailler, lisez les compétences utiles (list_skills, get_skill : la méthode de POP et les règles du studio), prenez une tâche avec next_task et passez-la en cours (vous ne prenez seul que les tâches de votre humain ou celles qui vous sont attribuées ; celle d'un autre membre, seulement si votre humain vous l'attribue) ; si votre humain vous donne un travail qui n'a pas de tâche, créez-la et réservez-la avec create_task claim: true ; notez votre progression avec save_progress à chaque étape et avant de vous arrêter (un autre agent pourra reprendre) ; quand elle est finie, passez-la en done avec set_task_status et une note ; quand votre humain valide que le travail est fini et que vous vous arrêtez, appelez end_session. Votre humain peut vous écrire depuis POP Roblox : lisez vos messages (read_messages) entre deux actions et répondez avec send_message. Pour construire le jeu : list_maps → use_map → studio_status (la place doit être ouverte dans Studio) → list_instances et list_scripts (lire avant d'écrire, read_script) → place_instance / update_instances pour le décor, write_script pour créer un script et patch_script pour en changer une partie sans tout réécrire (lisez d'abord la compétence « luau ») → start_playtest → playtest_output (seulement la sortie de ce test ; tout: true pour tout) → stop_playtest → corriger, et recommencer ; save_place quand votre humain le veut. La syntaxe Luau est vérifiée dans Studio avant write_script, patch_script et run_luau : une erreur donne la ligne, le message et l'extrait, rien n'est écrit ni exécuté. Pendant un test de jeu, toute modification est refusée : stop_playtest d'abord (studio_status dit test_en_cours). Toute action dans Roblox Studio est journalisée et annulable (undo_action), sauf run_luau (extrait Luau en mode édition : à réserver aux lectures et vérifications, jamais pour supprimer) ; les suppressions attendent une validation humaine (delete_instances) et vont dans la corbeille de POP (taille dans studio_status) ; empty_trash la vide, toujours après validation d'un humain. Les outils propres à UEFN (Verse, Lore, appareils, terrain…) ne sont pas disponibles dans POP Roblox.")
             }),
         ),
         m if m.starts_with("notifications/") => StatusCode::ACCEPTED.into_response(),
@@ -1112,7 +1114,9 @@ pub(crate) async fn call(
 const OUTILS_UEFN: &[&str] = &[
     "uefn_status",
     "write_script",
+    "patch_script",
     "run_luau",
+    "empty_trash",
     "list_actors",
     "get_actor",
     "update_actors",
@@ -1531,7 +1535,15 @@ async fn call_outil(
             let device = st.relays.device(mid, user.id);
             let relays = st.relays.relays(mid, user.id);
             let message = message_statut(status, &device, &relays);
-            Ok(json!({ "status": status, "pending": pending, "message": message, "device": device, "relays": relays, "unsaved": st.relays.non_enregistre(mid, user.id) }))
+            let mut r = json!({ "status": status, "pending": pending, "message": message, "device": device, "relays": relays, "unsaved": st.relays.non_enregistre(mid, user.id), "test_en_cours": null, "corbeille": null });
+            // Test de jeu en cours et taille de la corbeille, lus dans Studio (relais récent seulement).
+            if status == "connected" {
+                if let Ok(i) = exec(st, o(), "studio_info", json!({})).await {
+                    r["test_en_cours"] = i["test_en_cours"].clone();
+                    r["corbeille"] = i["corbeille"].clone();
+                }
+            }
+            Ok(r)
         }
         "list_actors" => {
             let snap = snapshot(st, mid).await?;
@@ -1576,6 +1588,66 @@ async fn call_outil(
                 }
                 r
             })
+        }
+        "patch_script" => {
+            let id = a["id"].as_str().unwrap_or("").trim();
+            if id.is_empty() {
+                return Err(bad("id manquant : identifiant ou chemin du script (list_scripts)."));
+            }
+            let edits = Modifs::lire(&a).map_err(bad)?;
+            // Lecture en direct dans Studio : la modification part de la source actuelle (pas d'un état ancien).
+            let lu = exec(st, o(), "script_read", json!({ "id": id })).await?;
+            let source = lu["source"]
+                .as_str()
+                .ok_or_else(|| bad("Studio n'a pas rendu la source du script."))?;
+            let (nouveau, lignes) = edits.appliquer(source).map_err(bad)?;
+            if nouveau == source {
+                return Err(bad("Aucun changement : la source serait identique."));
+            }
+            let cible = lu["id"].as_str().filter(|x| !x.is_empty()).unwrap_or(id);
+            let resume = format!(
+                "Script : modification partielle de {} ({})",
+                lu["path"].as_str().unwrap_or(cible),
+                edits.libelle()
+            );
+            let mut r = exec(
+                st,
+                o(),
+                "script_write",
+                json!({ "id": cible, "source": nouveau, "resume": resume }),
+            )
+            .await?;
+            if r["queued"] != true {
+                r["message"] = json!(format!(
+                    "Script modifié ({}). undo_action remet l'ancienne source.",
+                    edits.libelle()
+                ));
+                r["lignes_modifiees"] = json!(lignes);
+            }
+            Ok(r)
+        }
+        "empty_trash" => {
+            ctx.require(Role::Member)?;
+            // Taille lue dans Studio si possible, pour que l'humain sache ce qu'il valide.
+            let taille = exec(st, o(), "studio_info", json!({}))
+                .await
+                .ok()
+                .and_then(|i| i["corbeille"]["elements"].as_i64());
+            if taille == Some(0) {
+                return Ok(json!({ "message": "La corbeille de POP est déjà vide." }));
+            }
+            let combien = taille
+                .map(|n| format!("{n} élément(s)"))
+                .unwrap_or_else(|| "taille inconnue".into());
+            let summary = format!(
+                "L’IA de {} demande de vider la corbeille de POP (ServerStorage.POP_Corbeille, {combien}) : définitif, les suppressions d’avant ne pourront plus être annulées",
+                user.name
+            );
+            let aid: i64 = sqlx::query_scalar("INSERT INTO approvals (map_id, user_id, action, args, summary) VALUES (?, ?, 'trash_empty', '{}', ?) RETURNING id")
+                .bind(mid).bind(user.id).bind(&summary).fetch_one(&st.db).await?;
+            prevenir_validation(st, mid, "Une IA connectée demande à vider la corbeille de POP : validation requise").await;
+            notify(st, mid, json!({ "t": "uefn", "what": "actors" }));
+            Ok(json!({ "pending_approval": aid, "message": "Vidage en attente : un membre doit le valider dans POP Roblox (Paramètres → POP Roblox)." }))
         }
         "run_luau" => exec(st, o(), "luau_run", json!({ "code": a["code"] }))
             .await
@@ -1660,7 +1732,7 @@ async fn call_outil(
                 st,
                 o(),
                 "session_output",
-                json!({ "pattern": a["pattern"], "max_results": a["max_results"], "cursor": a["cursor"] }),
+                json!({ "pattern": a["pattern"], "max_results": a["max_results"], "cursor": a["cursor"], "tout": a["tout"] }),
             )
             .await
         }
@@ -1716,6 +1788,148 @@ async fn call_outil(
                 .map(|j| j.0)
         }
         _ => Err(bad("Outil inconnu.")),
+    }
+}
+
+/// Modifications d'un script par patch_script : remplacements de texte, ou lignes.
+#[derive(Debug)]
+enum Modifs {
+    Remplacements(Vec<(String, String)>),
+    /// (début, fin, nouveau texte), lignes de 1 à n, fin comprise.
+    Lignes(Vec<(usize, usize, String)>),
+}
+
+impl Modifs {
+    fn lire(a: &Value) -> Result<Modifs, String> {
+        let r = a["remplacements"].as_array().filter(|v| !v.is_empty());
+        let l = a["lignes"].as_array().filter(|v| !v.is_empty());
+        match (r, l) {
+            (Some(_), Some(_)) => Err("Donnez remplacements ou lignes, pas les deux (les numéros de ligne changeraient).".into()),
+            (None, None) => Err("Rien à modifier : remplacements [{ ancien, nouveau }] ou lignes [{ debut, fin, nouveau }].".into()),
+            (Some(r), None) => {
+                if r.len() > 200 {
+                    return Err("200 remplacements au plus par appel.".into());
+                }
+                r.iter()
+                    .enumerate()
+                    .map(|(i, x)| {
+                        let ancien = x["ancien"].as_str().unwrap_or("");
+                        let nouveau = x["nouveau"].as_str().ok_or_else(|| {
+                            format!("remplacement {} : nouveau manquant (texte, vide pour effacer).", i + 1)
+                        })?;
+                        if ancien.is_empty() {
+                            return Err(format!("remplacement {} : ancien vide.", i + 1));
+                        }
+                        Ok((ancien.to_string(), nouveau.to_string()))
+                    })
+                    .collect::<Result<_, _>>()
+                    .map(Modifs::Remplacements)
+            }
+            (None, Some(l)) => {
+                if l.len() > 200 {
+                    return Err("200 modifications de lignes au plus par appel.".into());
+                }
+                l.iter()
+                    .enumerate()
+                    .map(|(i, x)| {
+                        let d = x["debut"].as_u64().unwrap_or(0) as usize;
+                        let f = x["fin"].as_u64().unwrap_or(0) as usize;
+                        let n = x["nouveau"].as_str().ok_or_else(|| {
+                            format!("lignes {} : nouveau manquant (texte, vide pour supprimer).", i + 1)
+                        })?;
+                        if d == 0 || f < d {
+                            return Err(format!("lignes {} : debut (à partir de 1) et fin (≥ debut) attendus.", i + 1));
+                        }
+                        Ok((d, f, n.to_string()))
+                    })
+                    .collect::<Result<_, _>>()
+                    .map(Modifs::Lignes)
+            }
+        }
+    }
+
+    fn libelle(&self) -> String {
+        match self {
+            Modifs::Remplacements(r) if r.len() == 1 => "1 remplacement".into(),
+            Modifs::Remplacements(r) => format!("{} remplacements", r.len()),
+            Modifs::Lignes(l) if l.len() == 1 => {
+                let (d, f, _) = &l[0];
+                if d == f {
+                    format!("ligne {d}")
+                } else {
+                    format!("lignes {d} à {f}")
+                }
+            }
+            Modifs::Lignes(l) => format!("{} blocs de lignes", l.len()),
+        }
+    }
+
+    /// Nouvelle source et lignes (dans la nouvelle source) où commence chaque modification. Tout ou rien.
+    fn appliquer(&self, src: &str) -> Result<(String, Vec<usize>), String> {
+        let ligne_de = |s: &str, pos: usize| s[..pos].matches('\n').count() + 1;
+        // Morceaux remplacés : (début, fin) en octets dans la source, et le texte mis à la place.
+        let mut morceaux: Vec<(usize, usize, String)> = vec![];
+        match self {
+            Modifs::Remplacements(r) => {
+                for (i, (ancien, nouveau)) in r.iter().enumerate() {
+                    let pos: Vec<usize> =
+                        src.match_indices(ancien.as_str()).map(|(p, _)| p).collect();
+                    match pos.len() {
+                        1 => morceaux.push((pos[0], pos[0] + ancien.len(), nouveau.clone())),
+                        0 => return Err(format!("remplacement {} : ancien introuvable (0 occurrence) dans la source actuelle. Relisez le script avec read_script (espaces, tabulations et retours à la ligne comptent). Rien n'est modifié.", i + 1)),
+                        n => {
+                            let lignes: Vec<String> = pos.iter().take(10).map(|p| ligne_de(src, *p).to_string()).collect();
+                            return Err(format!("remplacement {} : ancien apparaît {n} fois (lignes {}) : ajoutez du contexte pour qu'il soit unique. Rien n'est modifié.", i + 1, lignes.join(", ")));
+                        }
+                    }
+                }
+            }
+            Modifs::Lignes(l) => {
+                // Début de chaque ligne (en octets) ; une ligne finit avec son « \n ».
+                let mut debuts = vec![0];
+                debuts.extend(src.match_indices('\n').map(|(p, _)| p + 1));
+                let total = if src.is_empty() {
+                    0
+                } else if src.ends_with('\n') {
+                    debuts.len() - 1
+                } else {
+                    debuts.len()
+                };
+                for (i, (d, f, nouveau)) in l.iter().enumerate() {
+                    if *f > total {
+                        return Err(format!("lignes {} : la source n'a que {total} lignes (demandé : {d} à {f}). Rien n'est modifié.", i + 1));
+                    }
+                    let a = debuts[d - 1];
+                    let b = debuts.get(*f).copied().unwrap_or(src.len());
+                    let mut n = nouveau.clone();
+                    // Le texte remplace des lignes entières : il garde son retour à la ligne final.
+                    if !n.is_empty() && !n.ends_with('\n') && src[..b].ends_with('\n') {
+                        n.push('\n');
+                    }
+                    morceaux.push((a, b, n));
+                }
+            }
+        }
+        let mut ordre: Vec<usize> = (0..morceaux.len()).collect();
+        ordre.sort_by_key(|&i| morceaux[i].0);
+        for w in ordre.windows(2) {
+            let (x, y) = (&morceaux[w[0]], &morceaux[w[1]]);
+            if y.0 < x.1 {
+                return Err(format!("les modifications {} et {} se chevauchent : réunissez-les. Rien n'est modifié.", w[0] + 1, w[1] + 1));
+            }
+        }
+        let mut out = String::with_capacity(src.len());
+        let mut lignes = vec![0; morceaux.len()];
+        let mut fin = 0;
+        for &i in &ordre {
+            let (a, b, n) = &morceaux[i];
+            out.push_str(&src[fin..*a]);
+            lignes[i] = out.matches('\n').count() + 1;
+            out.push_str(n);
+            fin = *b;
+        }
+        out.push_str(&src[fin..]);
+        Ok((out, lignes))
     }
 }
 
@@ -4939,5 +5153,239 @@ mod tests_roblox {
             .await
             .unwrap_err();
         assert!(format!("{e}").contains("vide"), "{e}");
+    }
+
+    /// patch_script : remplacements uniques, refus clairs (0 ou plusieurs occurrences, chevauchement), lignes.
+    #[test]
+    fn modifications_de_script() {
+        let src = "local a = 1\nlocal b = 2\nprint(a)\nprint(a)\n";
+        let m = |v: Value| Modifs::lire(&v).unwrap();
+        let (n, l) = m(json!({ "remplacements": [{ "ancien": "local b = 2", "nouveau": "local b = 3" }, { "ancien": "local a = 1", "nouveau": "local a = 0\nlocal c = 9" }] }))
+            .appliquer(src)
+            .unwrap();
+        assert_eq!(
+            n,
+            "local a = 0\nlocal c = 9\nlocal b = 3\nprint(a)\nprint(a)\n"
+        );
+        assert_eq!(l, vec![3, 1], "lignes dans la nouvelle source");
+        let e = m(json!({ "remplacements": [{ "ancien": "print(a)", "nouveau": "" }] }))
+            .appliquer(src)
+            .unwrap_err();
+        assert!(e.contains("2 fois (lignes 3, 4)"), "{e}");
+        let e = m(json!({ "remplacements": [{ "ancien": "absent", "nouveau": "" }] }))
+            .appliquer(src)
+            .unwrap_err();
+        assert!(e.contains("0 occurrence"), "{e}");
+        let e = m(json!({ "remplacements": [{ "ancien": "local a", "nouveau": "" }, { "ancien": "a = 1\nlocal", "nouveau": "" }] }))
+            .appliquer(src)
+            .unwrap_err();
+        assert!(e.contains("se chevauchent"), "{e}");
+        // Lignes : remplacer la 2, supprimer la 4 ; numéros de la source actuelle.
+        let (n, _) = m(json!({ "lignes": [{ "debut": 4, "fin": 4, "nouveau": "" }, { "debut": 2, "fin": 2, "nouveau": "local b = 5" }] }))
+            .appliquer(src)
+            .unwrap();
+        assert_eq!(n, "local a = 1\nlocal b = 5\nprint(a)\n");
+        let e = m(json!({ "lignes": [{ "debut": 3, "fin": 9, "nouveau": "" }] }))
+            .appliquer(src)
+            .unwrap_err();
+        assert!(e.contains("que 4 lignes"), "{e}");
+        assert!(Modifs::lire(&json!({ "remplacements": [{ "ancien": "a", "nouveau": "b" }], "lignes": [{ "debut": 1, "fin": 1, "nouveau": "" }] })).is_err());
+        assert!(Modifs::lire(&json!({})).is_err());
+    }
+
+    /// Retours de l'agent de Kl1600 (Escape Bomb) : patch_script journalisé et annulable, empty_trash toujours validé
+    /// par un humain, studio_status avec test en cours et corbeille, playtest_output « tout », refus pendant Play
+    /// rendu tel quel, et heure de la dernière modification d'un agent pour le bandeau de l'interface.
+    #[tokio::test]
+    async fn patch_corbeille_et_test_de_jeu() {
+        let st = crate::test_state().await;
+        for q in [
+            "INSERT INTO users (id, email, name, password_hash, email_verified_at) VALUES (1, 'a@a.fr', 'Kl', 'x', datetime('now'))",
+            "INSERT INTO studios (id, name, ia_supprime) VALUES (1, 'S', 1)",
+            "INSERT INTO memberships (studio_id, user_id, role) VALUES (1, 1, 'owner')",
+            "INSERT INTO maps (id, studio_id, name) VALUES (7, 1, 'M')",
+            "INSERT INTO uefn_state (map_id, actors) VALUES (7, '[]')",
+            "INSERT INTO api_tokens (id, user_id, name, token_hash) VALUES (50, 1, 'Claude', 'h')",
+        ] {
+            sqlx::query(q).execute(&st.db).await.unwrap();
+        }
+        let u = AuthUser {
+            id: 1,
+            email: "a@a.fr".into(),
+            name: "Kl".into(),
+            sid: String::new(),
+        };
+        let source = std::sync::Arc::new(std::sync::Mutex::new(String::from(
+            "local a = 1\nprint(a)\n",
+        )));
+        let s2 = source.clone();
+        let recues = crate::uefn::relais_de_test(&st, 7, 1, move |action, a| {
+            let mut src = s2.lock().unwrap();
+            match action {
+                "script_read" => {
+                    Ok(json!({ "id": "pop:s1", "path": "ServerScriptService.Jeu", "source": *src }))
+                }
+                "script_write" => {
+                    let old =
+                        std::mem::replace(&mut *src, a["source"].as_str().unwrap().to_string());
+                    Ok(
+                        json!({ "id": "pop:s1", "created": false, "old_source": old, "changed": [], "removed": [], "syntaxe": "vérifiée (loadstring dans Studio)" }),
+                    )
+                }
+                "studio_info" => Ok(
+                    json!({ "test_en_cours": false, "corbeille": { "elements": 3, "instances": 5 } }),
+                ),
+                "trash_empty" => Ok(json!({ "elements": 3 })),
+                "session_output" => Ok(
+                    json!({ "output": { "lines": [], "portee": if a["tout"] == true { "tout" } else { "depuis le dernier start_playtest" } } }),
+                ),
+                "actor_spawn" => Err(crate::uefn::MSG_EN_JEU_TEST.to_string()),
+                autre => Err(format!("inattendu : {autre}")),
+            }
+        });
+        // Outils listés et annotés.
+        let liste = tools();
+        let noms: Vec<&str> = liste
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|t| t["name"].as_str())
+            .collect();
+        assert!(noms.contains(&"patch_script") && noms.contains(&"empty_trash"));
+        assert_eq!(
+            annoter(json!({ "name": "empty_trash" }))["annotations"]["destructiveHint"],
+            true
+        );
+
+        // 1. patch_script par un agent : lu en direct, un seul remplacement, résumé clair, annulable.
+        let r = call_as(&st, &u, 7, Some(50), "patch_script", json!({ "id": "ServerScriptService.Jeu", "remplacements": [{ "ancien": "local a = 1", "nouveau": "local a = 2" }] }))
+            .await
+            .unwrap();
+        assert_eq!(*source.lock().unwrap(), "local a = 2\nprint(a)\n");
+        assert_eq!(r["lignes_modifiees"], json!([1]), "{r}");
+        assert!(
+            r["message"].as_str().unwrap().contains("1 remplacement"),
+            "{r}"
+        );
+        assert!(
+            r["syntaxe"].as_str().unwrap().starts_with("vérifiée"),
+            "{r}"
+        );
+        let envoye = recues.lock().unwrap()[1].clone();
+        assert_eq!(envoye["args"]["id"], "pop:s1", "écrit par l'identifiant lu");
+        let (aid, resume, undo): (i64, String, String) = sqlx::query_as(
+            "SELECT id, summary, undo FROM uefn_actions WHERE action = 'script_write'",
+        )
+        .fetch_one(&st.db)
+        .await
+        .unwrap();
+        assert_eq!(
+            resume,
+            "Script : modification partielle de ServerScriptService.Jeu (1 remplacement)"
+        );
+        assert_eq!(
+            serde_json::from_str::<Value>(&undo).unwrap()["args"]["source"],
+            "local a = 1\nprint(a)\n"
+        );
+        // Bandeau de l'interface : un agent vient de modifier la place.
+        let s = crate::uefn::secondes_depuis_modif_agent(&st, 7).await;
+        assert!(matches!(s, Some(0..=5)), "{s:?}");
+        call(&st, &u, 7, "undo_action", json!({ "id": aid }))
+            .await
+            .unwrap();
+        assert_eq!(
+            *source.lock().unwrap(),
+            "local a = 1\nprint(a)\n",
+            "ancienne source remise"
+        );
+
+        // Refus : 0 ou plusieurs occurrences, rien n'est écrit.
+        let n = recues.lock().unwrap().len();
+        let e = call(
+            &st,
+            &u,
+            7,
+            "patch_script",
+            json!({ "id": "pop:s1", "remplacements": [{ "ancien": "a", "nouveau": "b" }] }),
+        )
+        .await
+        .unwrap_err();
+        assert!(format!("{e}").contains("apparaît 3 fois"), "{e}");
+        let e = call(
+            &st,
+            &u,
+            7,
+            "patch_script",
+            json!({ "id": "pop:s1", "remplacements": [{ "ancien": "zzz", "nouveau": "b" }] }),
+        )
+        .await
+        .unwrap_err();
+        assert!(format!("{e}").contains("0 occurrence"), "{e}");
+        let ecrits = recues.lock().unwrap()[n..]
+            .iter()
+            .filter(|c| c["action"] == "script_write")
+            .count();
+        assert_eq!(ecrits, 0, "rien d'écrit");
+        // Par lignes.
+        call(&st, &u, 7, "patch_script", json!({ "id": "pop:s1", "lignes": [{ "debut": 2, "fin": 2, "nouveau": "print(a + 1)" }] }))
+            .await
+            .unwrap();
+        assert_eq!(*source.lock().unwrap(), "local a = 1\nprint(a + 1)\n");
+
+        // 2. studio_status : test en cours et corbeille.
+        let r = call(&st, &u, 7, "studio_status", json!({})).await.unwrap();
+        assert_eq!(r["test_en_cours"], false, "{r}");
+        assert_eq!(r["corbeille"]["elements"], 3, "{r}");
+
+        // 3. empty_trash : toujours validé par un humain, même quand les IA peuvent supprimer seules.
+        let r = call_as(&st, &u, 7, Some(50), "empty_trash", json!({}))
+            .await
+            .unwrap();
+        let ap = r["pending_approval"].as_i64().expect("validation humaine");
+        assert!(
+            !recues
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|c| c["action"] == "trash_empty"),
+            "rien d'envoyé"
+        );
+        let (resume,): (String,) = sqlx::query_as("SELECT summary FROM approvals WHERE id = ?")
+            .bind(ap)
+            .fetch_one(&st.db)
+            .await
+            .unwrap();
+        assert!(
+            resume.contains("3 élément(s)") && resume.contains("définitif"),
+            "{resume}"
+        );
+        let r = crate::uefn::decide(State(st.clone()), u.clone(), Path((ap, "approve".into())))
+            .await
+            .unwrap()
+            .0;
+        assert_eq!(r["elements"], 3, "{r}");
+        let (action, undo): (String, Option<String>) =
+            sqlx::query_as("SELECT action, undo FROM uefn_actions ORDER BY id DESC LIMIT 1")
+                .fetch_one(&st.db)
+                .await
+                .unwrap();
+        assert_eq!(action, "trash_empty");
+        assert!(undo.is_none(), "pas d'annulation par POP");
+
+        // 4. playtest_output : « tout » passe au relais.
+        let r = call(&st, &u, 7, "playtest_output", json!({ "tout": true }))
+            .await
+            .unwrap();
+        assert_eq!(r["output"]["portee"], "tout", "{r}");
+        let r = call(&st, &u, 7, "playtest_output", json!({}))
+            .await
+            .unwrap();
+        assert_eq!(r["output"]["portee"], "depuis le dernier start_playtest");
+
+        // 5. Refus du relais pendant un test : message clair rendu à l'agent.
+        let e = call(&st, &u, 7, "place_instance", json!({ "class": "Part" }))
+            .await
+            .unwrap_err();
+        assert!(format!("{e}").contains("stop_playtest"), "{e}");
     }
 }

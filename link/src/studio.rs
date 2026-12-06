@@ -125,6 +125,43 @@ pub struct Studio {
     actif_envoye: Option<Value>,
     /// Dernière erreur de connexion (diagnostic).
     pub erreur: Option<String>,
+    /// Un test de jeu lancé par POP tourne (suivi interne, quand `get_studio_state` manque ou ne se lit pas).
+    pub en_jeu: bool,
+    /// Où en était la sortie de Studio au dernier `start_playtest` (voir [`depuis_marque`]).
+    marque_sortie: Option<MarqueSortie>,
+}
+
+/// Position de la sortie (Output) de Studio au lancement d'un test : nombre de lignes et dernières lignes.
+/// `get_console_output` ne donne pas d'horodatage (vérifié le 06/12/2026 sur le Studio de Kl1600, en lecture seule) :
+/// on se repère donc au nombre de lignes, contrôlé par les dernières lignes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MarqueSortie {
+    pub lignes: usize,
+    pub fin: Vec<String>,
+}
+
+/// Message rendu quand un test de jeu tourne et qu'une modification est demandée.
+pub const MSG_EN_JEU: &str = "Un test de jeu tourne : arrêtez-le avec stop_playtest avant de modifier (Roblox Studio refuse toute modification pendant Play).";
+
+/// Résultat de la vérification de syntaxe d'un code Luau dans Studio (`loadstring`, sans l'exécuter).
+#[derive(Clone, Debug, PartialEq)]
+pub enum Syntaxe {
+    Correcte,
+    /// Message clair : ligne, message de Luau, extrait de la ligne.
+    Erreur(String),
+    /// Vérification impossible (raison) : le code part quand même.
+    Impossible(String),
+}
+
+impl Syntaxe {
+    /// Note rendue à POP (et à l'agent) avec le résultat de l'action.
+    pub fn note(&self) -> Value {
+        match self {
+            Syntaxe::Correcte => json!("vérifiée (loadstring dans Studio)"),
+            Syntaxe::Erreur(e) => json!(e),
+            Syntaxe::Impossible(r) => json!(format!("non vérifiée : {r}")),
+        }
+    }
 }
 
 impl Studio {
@@ -139,6 +176,8 @@ impl Studio {
             choisi: None,
             actif_envoye: None,
             erreur: None,
+            en_jeu: false,
+            marque_sortie: None,
         }
     }
 
@@ -492,7 +531,15 @@ impl Studio {
         if props.contains_key("datamodel_type") {
             args["datamodel_type"] = json!("Edit");
         }
-        self.appel("execute_luau", args, DELAI).await
+        self.appel("execute_luau", args, DELAI).await.map_err(|e| {
+            // « Edit datamodel is not available in Play mode » (vu par l'agent de Kl1600) : message clair.
+            if est_erreur_jeu(&e.to_string()) {
+                self.en_jeu = true;
+                anyhow!(MSG_EN_JEU)
+            } else {
+                e
+            }
+        })
     }
 
     /// Lance le script Luau de POP `op` avec ses paramètres ; rend son résultat JSON.
@@ -662,21 +709,71 @@ impl Studio {
     }
 
     /// Crée ou remplace la source d'un script ; rend aussi l'ancienne source (`old_source`) pour l'annulation.
+    /// La syntaxe est vérifiée d'abord : une source qui ne se compile pas est refusée (ligne, message, extrait).
     pub async fn ecrire_script(&mut self, a: &Value) -> Result<Value> {
-        self.op("ecrire_script", a).await
+        let source = a["source"].as_str().unwrap_or("");
+        let verif = self.verifier_syntaxe(source).await?;
+        if let Syntaxe::Erreur(e) = &verif {
+            bail!("Script refusé, rien n'est écrit. {e}");
+        }
+        let mut r = self.op("ecrire_script", a).await?;
+        r["syntaxe"] = verif.note();
+        Ok(r)
     }
 
-    /// Extrait Luau de l'agent, exécuté tel quel en mode édition ; rend le texte de Studio (sortie, valeur ou
-    /// erreur), coupé à 50 000 caractères.
-    pub async fn executer(&mut self, code: &str) -> Result<String> {
-        let txt = self.luau(code).await?;
-        Ok(txt.chars().take(50_000).collect())
+    /// Vérifie la syntaxe d'un code Luau dans Studio par `loadstring(code, "=POP")`, sans l'exécuter. `loadstring`
+    /// existe dans le contexte d'`execute_luau` (« Edit ») : vérifié le 06/12/2026 sur le Studio de Kl1600, en lecture
+    /// seule (`POP:2: Expected identifier when parsing variable name, got '='`). Sinon : « impossible », avec la raison.
+    pub async fn verifier_syntaxe(&mut self, code: &str) -> Result<Syntaxe> {
+        let r = match self.op("verifier", &json!({ "code": code })).await {
+            Ok(r) => r,
+            Err(e) if e.to_string() == MSG_EN_JEU => return Err(e),
+            Err(e) => return Ok(Syntaxe::Impossible(format!("{e:#}"))),
+        };
+        if r["dispo"] != true {
+            return Ok(Syntaxe::Impossible(
+                "loadstring n'est pas disponible dans le contexte d'execute_luau".into(),
+            ));
+        }
+        if r["ok"] == true {
+            return Ok(Syntaxe::Correcte);
+        }
+        Ok(Syntaxe::Erreur(erreur_syntaxe(
+            r["erreur"].as_str().unwrap_or(""),
+            code,
+        )))
     }
 
-    /// Démarre (`true`) ou arrête un test de jeu (Play) par `start_stop_play`.
+    /// Extrait Luau de l'agent, vérifié (syntaxe) puis exécuté tel quel en mode édition ; rend le texte de Studio
+    /// (sortie, valeur ou erreur), coupé à 50 000 caractères, et la note de vérification.
+    pub async fn executer(&mut self, code: &str) -> Result<(String, Syntaxe)> {
+        let verif = self.verifier_syntaxe(code).await?;
+        if let Syntaxe::Erreur(e) = &verif {
+            bail!("Extrait refusé, rien n'est exécuté. {e}");
+        }
+        let txt = self.luau(code).await.map_err(|e| {
+            // « Failed to parse command code » sans ligne : on dit ce qu'on sait.
+            if e.to_string().contains("Failed to parse") {
+                if let Syntaxe::Impossible(r) = &verif {
+                    return anyhow!("{e} (Studio ne dit ni la ligne ni la cause ; vérification de syntaxe par POP impossible : {r})");
+                }
+            }
+            e
+        })?;
+        Ok((txt.chars().take(50_000).collect(), verif))
+    }
+
+    /// Démarre (`true`) ou arrête un test de jeu (Play) par `start_stop_play`. Au démarrage, POP retient où en est la
+    /// sortie de Studio, pour que `playtest_output` ne rende que ce test.
     pub async fn jouer(&mut self, demarrer: bool) -> Result<Value> {
         let t = self.outil("start_stop_play")?;
         let args = args_jouer(&t, demarrer);
+        if demarrer {
+            self.marque_sortie = match self.appel("get_console_output", json!({}), DELAI).await {
+                Ok(txt) => Some(marque(&txt)),
+                Err(_) => None,
+            };
+        }
         let txt = self
             .appel(
                 "start_stop_play",
@@ -684,24 +781,75 @@ impl Studio {
                 if demarrer { DELAI_LANCEMENT } else { DELAI },
             )
             .await?;
+        self.en_jeu = demarrer;
         Ok(json!({ "message": txt.trim() }))
     }
 
-    /// Sortie (journal Output) de Studio.
+    /// Sortie (journal Output) de Studio : seulement depuis le dernier `start_playtest` de POP, sauf `tout: true`.
     pub async fn sortie(&mut self, a: &Value) -> Result<Value> {
         let txt = self.appel("get_console_output", json!({}), DELAI).await?;
+        let toutes: Vec<&str> = txt.lines().collect();
+        let tout = a["tout"].as_bool().unwrap_or(false);
+        let (debut, portee) = match (&self.marque_sortie, tout) {
+            (_, true) => (0, "tout"),
+            (None, _) => (
+                0,
+                "tout (aucun test lancé par POP depuis l'ouverture du relais)",
+            ),
+            (Some(m), _) => match depuis_marque(&toutes, m) {
+                Some(d) => (d, "depuis le dernier start_playtest"),
+                None => (
+                    0,
+                    "tout (repère du dernier test introuvable : sortie vidée ou trop longue)",
+                ),
+            },
+        };
         let motif = a["pattern"].as_str().unwrap_or("").to_lowercase();
         let max = a["max_results"].as_u64().unwrap_or(100).clamp(1, 500) as usize;
-        let lignes: Vec<&str> = txt
-            .lines()
+        let lignes: Vec<&str> = toutes[debut..]
+            .iter()
+            .copied()
             .filter(|l| motif.is_empty() || l.to_lowercase().contains(&motif))
             .collect();
-        let debut = lignes.len().saturating_sub(max);
-        Ok(json!({ "lines": lignes[debut..], "total": lignes.len() }))
+        let d = lignes.len().saturating_sub(max);
+        Ok(json!({ "lines": lignes[d..], "total": lignes.len(), "portee": portee }))
     }
 
     pub async fn etat_jeu(&mut self) -> Result<String> {
         self.appel("get_studio_state", json!({}), DELAI).await
+    }
+
+    /// Un test de jeu tourne-t-il ? `get_studio_state` s'il existe et se lit, sinon le suivi interne de POP.
+    pub async fn test_en_cours(&mut self) -> bool {
+        if self.a_outil("get_studio_state") {
+            if let Ok(txt) = self.etat_jeu().await {
+                if let Some(j) = lire_etat_jeu(&txt) {
+                    self.en_jeu = j;
+                }
+            }
+        }
+        self.en_jeu
+    }
+
+    /// Refuse tout de suite une modification pendant un test de jeu.
+    pub async fn verifier_edition(&mut self) -> Result<()> {
+        if self.test_en_cours().await {
+            bail!(MSG_EN_JEU);
+        }
+        Ok(())
+    }
+
+    /// Taille de la corbeille de POP (`ServerStorage.POP_Corbeille`) : éléments rangés et instances en tout.
+    pub async fn corbeille(&mut self) -> Result<Value> {
+        let r = self.op("corbeille", &json!({})).await?;
+        Ok(json!({ "elements": r["n"], "instances": r["descendants"] }))
+    }
+
+    /// Vide la corbeille de POP (définitif pour POP : ses annulations ne pourront plus restaurer). Une seule entrée
+    /// de l'historique de Studio (Ctrl+Z dans Studio, à vérifier avec le vrai Studio).
+    pub async fn vider_corbeille(&mut self) -> Result<Value> {
+        let r = self.op("vider_corbeille", &json!({})).await?;
+        Ok(json!({ "elements": r["n"] }))
     }
 
     pub async fn enregistrer(&mut self) -> Result<String> {
@@ -949,6 +1097,104 @@ pub fn extraire_json(txt: &str) -> Option<Value> {
     }
 }
 
+/// Erreur de Studio qui veut dire « un test de jeu tourne » (modèle de données « Edit » indisponible).
+pub fn est_erreur_jeu(e: &str) -> bool {
+    let e = e.to_lowercase();
+    e.contains("not available in play mode")
+        || (e.contains("edit datamodel") && e.contains("not available"))
+}
+
+/// Lit le texte de `get_studio_state` : `true` si un test de jeu tourne, `None` si illisible. Format vu le 06/12/2026
+/// sur le Studio de Kl1600 (lecture seule), en édition : « - Current Studio Mode: Edit », « - Available DataModels:
+/// Edit », « - Focused DataModel in the viewport: Edit ». En test, le mode n'est plus « Edit » (texte exact à vérifier
+/// avec le vrai Studio) ; un JSON `{ "mode": … }` est aussi lu.
+pub fn lire_etat_jeu(txt: &str) -> Option<bool> {
+    let edit = |m: &str| m.trim().trim_matches('"').eq_ignore_ascii_case("edit");
+    if let Ok(v) = serde_json::from_str::<Value>(txt.trim()) {
+        for k in ["mode", "Mode", "studio_mode", "play_state", "state"] {
+            if let Some(m) = v[k].as_str() {
+                return Some(!edit(m));
+            }
+        }
+    }
+    let mut dispo: Option<bool> = None;
+    for l in txt.lines() {
+        let l = l.trim().trim_start_matches('-').trim();
+        let Some((cle, val)) = l.split_once(':') else {
+            continue;
+        };
+        let cle = cle.trim().to_lowercase();
+        if cle.contains("studio mode") || cle == "mode" {
+            return Some(!edit(val));
+        }
+        if cle.contains("available datamodels") {
+            dispo = Some(!val.split(',').any(edit));
+        }
+    }
+    dispo
+}
+
+/// Message clair d'une erreur de `loadstring` (« POP:12: Expected 'end'… ») : ligne, message, extrait de la ligne.
+pub fn erreur_syntaxe(msg: &str, code: &str) -> String {
+    let msg = msg.trim();
+    // Le nom de bloc est « POP » ; on accepte aussi « [string "…"]:12: ».
+    let lu = msg
+        .find("POP:")
+        .map(|i| &msg[i + 4..])
+        .or_else(|| msg.find("\"]:").map(|i| &msg[i + 3..]));
+    let (ligne, texte) = match lu.and_then(|r| r.split_once(':')) {
+        Some((n, t)) if n.trim().parse::<usize>().is_ok() => {
+            (n.trim().parse::<usize>().ok(), t.trim().to_string())
+        }
+        _ => (None, msg.to_string()),
+    };
+    match ligne {
+        Some(n) => {
+            let extrait: String = code
+                .lines()
+                .nth(n.saturating_sub(1))
+                .unwrap_or("")
+                .trim_end()
+                .chars()
+                .take(200)
+                .collect();
+            format!("Erreur de syntaxe Luau, ligne {n} : {texte}\n  {n} | {extrait}")
+        }
+        None => format!("Erreur de syntaxe Luau : {texte}"),
+    }
+}
+
+/// Nombre de lignes de fin gardées pour retrouver la position de la sortie.
+const LIGNES_MARQUE: usize = 3;
+
+/// Position actuelle de la sortie de Studio (texte complet de `get_console_output`).
+pub fn marque(txt: &str) -> MarqueSortie {
+    let l: Vec<&str> = txt.lines().collect();
+    let d = l.len().saturating_sub(LIGNES_MARQUE);
+    MarqueSortie {
+        lignes: l.len(),
+        fin: l[d..].iter().map(|x| x.to_string()).collect(),
+    }
+}
+
+/// Première ligne de la sortie qui suit la marque : à la même position si les lignes de fin y sont encore, sinon
+/// après leur dernière apparition (sortie raccourcie par Studio) ; `None` si elles ont disparu (sortie vidée : tout
+/// est nouveau, ou trop de lignes depuis).
+pub fn depuis_marque(lignes: &[&str], m: &MarqueSortie) -> Option<usize> {
+    if m.fin.is_empty() {
+        return Some(0);
+    }
+    let k = m.fin.len();
+    let pareil = |i: usize| lignes[i..i + k].iter().zip(&m.fin).all(|(a, b)| *a == b);
+    if m.lignes <= lignes.len() && m.lignes >= k && pareil(m.lignes - k) {
+        return Some(m.lignes);
+    }
+    (0..=lignes.len().saturating_sub(k))
+        .rev()
+        .find(|&i| lignes.len() >= k && pareil(i))
+        .map(|i| i + k)
+}
+
 /// Script Luau complet d'une opération : repère `-- POP:op=…`, paramètres JSON, bibliothèque commune, opération.
 pub fn script(op: &str, args: &Value) -> Result<String> {
     let corps = match op {
@@ -966,6 +1212,9 @@ pub fn script(op: &str, args: &Value) -> Result<String> {
         "inserer" => LUA_INSERER,
         "compter" => LUA_COMPTER,
         "adopter" => LUA_ADOPTER,
+        "verifier" => LUA_VERIFIER,
+        "corbeille" => LUA_CORBEILLE,
+        "vider_corbeille" => LUA_VIDER_CORBEILLE,
         _ => bail!("opération inconnue : {op}"),
     };
     let j = args.to_string();
@@ -1285,6 +1534,46 @@ end)
 local info = infoScript(x, lireSource(x))
 R.id, R.path, R.class, R.run_context, R.lines = info.id, info.path, info.class, info.run_context, info.lines
 R.actors = { fiche(x) }
+return "POPJSON:" .. HttpService:JSONEncode(R)
+"##;
+
+/// Vérification de syntaxe : `loadstring` compile sans exécuter ; nom de bloc « POP » (message « POP:ligne: … »).
+const LUA_VERIFIER: &str = r##"
+R.dispo = (typeof(loadstring) == "function")
+if R.dispo then
+	local ok, f, e = pcall(function() return loadstring(ARGS.code, "=POP") end)
+	if not ok then
+		R.dispo = false
+		R.erreur = tostring(f)
+	else
+		R.ok = (f ~= nil)
+		R.erreur = e
+	end
+end
+return "POPJSON:" .. HttpService:JSONEncode(R)
+"##;
+
+/// Taille de la corbeille de POP.
+const LUA_CORBEILLE: &str = r##"
+local c = corbeille(false)
+R.n = c and #c:GetChildren() or 0
+R.descendants = c and #c:GetDescendants() or 0
+return "POPJSON:" .. HttpService:JSONEncode(R)
+"##;
+
+/// Vide la corbeille de POP : chaque élément sort de la place (`Parent = nil`, pas `Destroy`, pour que Ctrl+Z dans
+/// Studio puisse encore le remettre), en une entrée de l'historique de Studio.
+const LUA_VIDER_CORBEILLE: &str = r##"
+local c = corbeille(false)
+R.n = 0
+if c then
+	enregistrer("POP : vider la corbeille", function()
+		for _, x in ipairs(c:GetChildren()) do
+			x.Parent = nil
+			R.n = R.n + 1
+		end
+	end)
+end
 return "POPJSON:" .. HttpService:JSONEncode(R)
 "##;
 
@@ -1771,5 +2060,68 @@ mod tests {
             let e = commande_par_defaut().unwrap_err();
             assert!(format!("{e}").contains("n'existe pas sous Linux"));
         }
+    }
+
+    /// Texte de `get_studio_state` lu sur le vrai Studio (édition) ; mode test supposé (à vérifier avec Studio).
+    #[test]
+    fn etat_de_jeu_lu() {
+        let edit = "- Current Studio Mode: Edit\n- Available DataModels: Edit\n- Focused DataModel in the viewport: Edit";
+        assert_eq!(lire_etat_jeu(edit), Some(false));
+        assert_eq!(
+            lire_etat_jeu("- Current Studio Mode: Play\n- Available DataModels: Client, Server"),
+            Some(true)
+        );
+        assert_eq!(
+            lire_etat_jeu("- Available DataModels: Client, Server"),
+            Some(true)
+        );
+        assert_eq!(lire_etat_jeu("{\"mode\":\"edit\"}"), Some(false));
+        assert_eq!(lire_etat_jeu("rien de lisible"), None);
+        assert!(est_erreur_jeu(
+            "Edit datamodel is not available in Play mode"
+        ));
+        assert!(!est_erreur_jeu("Failed to parse command code"));
+    }
+
+    /// Message de `loadstring` lu sur le vrai Studio (06/12/2026) → ligne, message, extrait.
+    #[test]
+    fn erreur_de_syntaxe_claire() {
+        let code = "local x = 1\nlocal = 2\n";
+        let e = erreur_syntaxe(
+            "POP:2: Expected identifier when parsing variable name, got '='",
+            code,
+        );
+        assert_eq!(e, "Erreur de syntaxe Luau, ligne 2 : Expected identifier when parsing variable name, got '='\n  2 | local = 2");
+        let e = erreur_syntaxe("[string \"x\"]:1: Incomplete statement", "foo");
+        assert!(e.contains("ligne 1") && e.contains("1 | foo"), "{e}");
+        assert_eq!(
+            erreur_syntaxe("bizarre", ""),
+            "Erreur de syntaxe Luau : bizarre"
+        );
+        // L'opération de vérification passe le code tel quel, sans l'exécuter.
+        let s = script("verifier", &json!({ "code": "print(']]')" })).unwrap();
+        assert!(s.contains("loadstring(ARGS.code, \"=POP\")"), "{s}");
+    }
+
+    /// Sortie par test : seulement ce qui suit le dernier lancement, même si la sortie a été raccourcie ou vidée.
+    #[test]
+    fn sortie_depuis_le_dernier_test() {
+        let m = marque("a\nb\nc\nd");
+        assert_eq!(m.lignes, 4);
+        assert_eq!(depuis_marque(&["a", "b", "c", "d", "e", "f"], &m), Some(4));
+        // Studio a retiré les premières lignes : on retrouve la fin.
+        assert_eq!(
+            depuis_marque(&["c", "d", "e"], &{
+                let mut m = m.clone();
+                m.lignes = 10;
+                m
+            }),
+            None
+        );
+        assert_eq!(depuis_marque(&["b", "c", "d", "e"], &m), Some(3));
+        // Sortie vidée au lancement : tout est nouveau.
+        assert_eq!(depuis_marque(&["x", "y"], &m), None);
+        // Sortie vide au lancement.
+        assert_eq!(depuis_marque(&["x"], &marque("")), Some(0));
     }
 }

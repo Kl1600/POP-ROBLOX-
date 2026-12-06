@@ -423,6 +423,38 @@ fn op(place: &mut Place, op: &str, a: &Value) -> Result<Value, String> {
             r["methode"] = json!("UpdateSourceAsync");
             r["actors"] = json!([place.fiche(&i)]);
         }
+        // Vérification de syntaxe (loadstring simulé) : « @@ » est l'erreur de syntaxe du faux Studio.
+        "verifier" => {
+            if std::env::var("FAUX_STUDIO_SANS_LOADSTRING").as_deref() == Ok("1") {
+                r["dispo"] = json!(false);
+            } else {
+                let code = a["code"].as_str().unwrap_or("");
+                r["dispo"] = json!(true);
+                match code.lines().position(|l| l.contains("@@")) {
+                    Some(n) => {
+                        r["ok"] = json!(false);
+                        r["erreur"] = json!(format!(
+                            "POP:{}: Expected identifier when parsing expression, got '@'",
+                            n + 1
+                        ));
+                    }
+                    None => r["ok"] = json!(true),
+                }
+            }
+        }
+        "corbeille" => {
+            let dedans: Vec<&Inst> = place
+                .inst
+                .values()
+                .filter(|i| i.parent == "ServerStorage.POP_Corbeille")
+                .collect();
+            r = json!({ "n": dedans.len(), "descendants": dedans.len() });
+        }
+        "vider_corbeille" => {
+            let avant = place.inst.len();
+            place.inst.retain(|_, i| !Place::dans_corbeille(i));
+            r["n"] = json!(avant - place.inst.len());
+        }
         _ => return Err(format!("script inconnu : {op}")),
     }
     Ok(r)
@@ -501,6 +533,10 @@ fn appel(place: &mut Place, nom: &str, a: &Value) -> Value {
             if a["datamodel_type"] != "Edit" {
                 return texte("datamodel_type requis", true);
             }
+            // Comme le vrai Studio (vu par l'agent de Kl1600) : pas de modèle « Edit » pendant un test.
+            if place.en_jeu {
+                return texte("Edit datamodel is not available in Play mode", true);
+            }
             let code = a["code"].as_str().unwrap_or("");
             let Some(o) = code
                 .lines()
@@ -508,6 +544,9 @@ fn appel(place: &mut Place, nom: &str, a: &Value) -> Value {
                 .and_then(|l| l.strip_prefix("-- POP:op="))
             else {
                 // Luau de l'agent (`run_luau`) : pas exécuté ; `error(` simule une erreur, le reste un succès.
+                if code.contains("@@") {
+                    return texte("Failed to parse command code", true);
+                }
                 if code.contains("error(") {
                     return texte("Erreur Luau simulée", true);
                 }
@@ -551,10 +590,20 @@ fn appel(place: &mut Place, nom: &str, a: &Value) -> Value {
             )
         }
         "get_console_output" => texte(place.sortie.join("\n"), false),
-        "get_studio_state" => texte(
-            json!({ "mode": if place.en_jeu { "play" } else { "edit" } }).to_string(),
-            false,
-        ),
+        // Format du vrai Studio en édition (lu le 06/12/2026) ; en test, le texte exact reste à vérifier.
+        "get_studio_state" => {
+            if std::env::var("FAUX_STUDIO_SANS_ETAT").as_deref() == Ok("1") {
+                return texte("outil non simulé", true);
+            }
+            texte(
+                if place.en_jeu {
+                    "- Current Studio Mode: Play\n- Available DataModels: Client, Server\n- Focused DataModel in the viewport: Client"
+                } else {
+                    "- Current Studio Mode: Edit\n- Available DataModels: Edit\n- Focused DataModel in the viewport: Edit"
+                },
+                false,
+            )
+        }
         "save_place" => texte("Place saved", false),
         _ => texte("outil non simulé", true),
     }

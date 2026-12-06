@@ -84,7 +84,11 @@ pub const ROLES: &[Role] = &[
         id: "codeur_verse",
         nom: "Codeur Verse",
         consignes: "Vous êtes le codeur (rôle hérité de POP Forge : dans POP Roblox, il code en Luau). Vous écrivez et corrigez les scripts de la place (list_scripts, read_script, write_script), puis vous lancez un test de jeu (start_playtest) et lisez la sortie (playtest_output) jusqu'à zéro erreur avant de dire qu'une tâche est finie. Lisez les compétences « luau » et « client-serveur » avant d'écrire du neuf. Commentez le code en français, avec des noms lisibles. Ne touchez pas au placement des instances : c'est le rôle du Level designer.",
-        outils: &[TACHES, SESSION, &["write_script", "run_luau", "undo_action"]],
+        outils: &[
+            TACHES,
+            SESSION,
+            &["write_script", "patch_script", "run_luau", "undo_action"],
+        ],
     },
     Role {
         id: "level_designer",
@@ -97,6 +101,7 @@ pub const ROLES: &[Role] = &[
                 "update_actors",
                 "duplicate_actors",
                 "delete_actors",
+                "empty_trash",
                 "place_instance",
                 "blender_build",
                 "blender_vers_roblox",
@@ -113,7 +118,7 @@ pub const ROLES: &[Role] = &[
         outils: &[
             TACHES,
             SESSION,
-            &["write_script", "undo_action"],
+            &["write_script", "patch_script", "undo_action"],
         ],
     },
     Role {

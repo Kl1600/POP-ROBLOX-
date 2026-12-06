@@ -4,7 +4,7 @@ import { tr } from '../i18n/t'
 import { api } from '../api'
 import { useApp, useLoad } from '../state'
 import { Layer, Modal } from './ui'
-import { useUefnStatus, type NonEnregistre } from '../uefnState'
+import { useUefnStatus, type ModifAgent, type NonEnregistre } from '../uefnState'
 
 /** Bandeau des changements non enregistrés ou pas archivés dans Lore (#785), au-delà du seuil (15 min par défaut).
  *  POP n'archive jamais seul : le bouton « Archiver dans Lore » (#994) le fait sur un clic de l'humain. */
@@ -84,8 +84,28 @@ function ArchiverLore({ nonEnregistres, onClose }: { nonEnregistres: number; onC
   </Modal></Layer>
 }
 
-/** Le même bandeau, avec sa propre lecture de l'état du relais (POP Roblox). */
+/** Un agent a modifié la place il y a moins de 30 s : lancer Play maintenant bloquerait ses modifications suivantes
+ *  (Roblox Studio refuse toute modification pendant un test). Bandeau discret, noir et blanc. */
+export function BandeauAgentModifie({ m }: { m: ModifAgent }) {
+  const [, maj] = useState(0)
+  const age = m ? m.age_s + (Date.now() - m.lu) / 1000 : Infinity
+  const actif = age < 30
+  useEffect(() => {
+    if (!actif) return
+    const t = setInterval(() => maj(n => n + 1), 1000)
+    return () => clearInterval(t)
+  }, [actif, m?.lu])
+  if (!actif) return null
+  return (
+    <div role="status" className="small" style={{ margin: '12px 24px 0', padding: '8px 12px', border: '1px solid var(--border)', borderRadius: 10, color: 'var(--text2)', display: 'flex', gap: 8, alignItems: 'center' }}>
+      <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--text)', flex: 'none' }} />
+      {tr("Un agent modifie la place : évitez de lancer Play")}
+    </div>
+  )
+}
+
+/** Le même bandeau, avec sa propre lecture de l'état du relais (POP Roblox), et celui des modifications d'un agent. */
 export function BandeauNonEnregistreMap() {
   const s = useUefnStatus()
-  return <BandeauNonEnregistre u={s.unsaved} />
+  return <><BandeauAgentModifie m={s.agentModif} /><BandeauNonEnregistre u={s.unsaved} /></>
 }
