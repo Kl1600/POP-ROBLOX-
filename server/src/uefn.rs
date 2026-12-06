@@ -58,7 +58,11 @@ impl RelayConn {
 }
 
 /// Protocole attendu du relais (#158), égal à `PROTO` dans `link/src/lib.rs` (vérifié par un test).
-pub const RELAY_PROTO: u32 = 6;
+pub const RELAY_PROTO: u32 = 7;
+
+/// Message du relais quand un test de jeu tourne (`MSG_EN_JEU` de `link/src/studio.rs`), pour les tests.
+#[cfg(test)]
+pub const MSG_EN_JEU_TEST: &str = "Un test de jeu tourne : arrêtez-le avec stop_playtest avant de modifier (Roblox Studio refuse toute modification pendant Play).";
 
 /// Message montré quand le relais ne connaît pas une action ou annonce un protocole plus ancien.
 pub const STALE_MSG: &str = "Relais périmé : il ne connaît pas cette action. Installez la dernière version de POP Roblox (POP → Télécharger POP Roblox), fermez l’ancien relais (pop-link.exe) s’il est ouvert, puis lancez Forge.";
@@ -987,7 +991,10 @@ pub async fn state(
         "SELECT a.id, a.summary, u.name, a.at FROM approvals a LEFT JOIN users u ON u.id = a.user_id WHERE a.map_id = ? AND a.status = 'pending' ORDER BY a.id",
     ).bind(mid).fetch_all(&st.db).await?;
     let status = statut(&st, mid, u.id).await?;
+    let agent_modif_s = secondes_depuis_modif_agent(&st, mid).await;
     Ok(Json(json!({
+        // Un agent a modifié la place il y a peu : l'interface prévient de ne pas lancer Play (30 s).
+        "agent_modif_s": agent_modif_s,
         // Jamais reliée : pas de « dernier état connu » (sa date serait celle de la création de la map).
         "status": status, "stale": st.relays.stale(mid, u.id), "legacy": st.relays.legacy(mid, u.id), "project": project,
         "device": st.relays.device(mid, u.id), "relays": st.relays.relays(mid, u.id),
@@ -998,6 +1005,18 @@ pub async fn state(
         "topview_bounds": bounds.and_then(|b| serde_json::from_str::<Value>(&b).ok()),
         "approvals": approvals.into_iter().map(|(id, s, who, at)| json!({"id": id, "summary": s, "who": who, "at": at})).collect::<Vec<_>>(),
     })))
+}
+
+/// Secondes depuis la dernière modification de la place faite par un agent IA (journal), `None` s'il n'y en a pas.
+pub async fn secondes_depuis_modif_agent(st: &AppState, mid: i64) -> Option<i64> {
+    sqlx::query_scalar::<_, Option<i64>>(
+        "SELECT CAST(strftime('%s', 'now') AS INTEGER) - CAST(strftime('%s', MAX(at)) AS INTEGER) FROM uefn_actions WHERE map_id = ? AND agent_id IS NOT NULL AND status IN ('sent', 'done') AND action NOT IN ('start_session', 'stop_session', 'save_level')",
+    )
+    .bind(mid)
+    .fetch_one(&st.db)
+    .await
+    .ok()
+    .flatten()
 }
 
 pub async fn topview(
@@ -1028,11 +1047,10 @@ pub struct Origin<'a> {
 
 fn role_for(action: &str) -> Role {
     match action {
-        "actor_delete" | "delete_file" | "asset_delete" | "modular_undo" | "luau_run" => {
-            Role::Member
-        }
+        "actor_delete" | "delete_file" | "asset_delete" | "modular_undo" | "luau_run"
+        | "trash_empty" => Role::Member,
         "refresh_actors" | "render_topview" | "session_output" | "island_settings"
-        | "actor_select" | "script_list" | "script_read" => Role::Viewer,
+        | "actor_select" | "script_list" | "script_read" | "studio_info" => Role::Viewer,
         _ => Role::Freelance,
     }
 }
@@ -1510,8 +1528,13 @@ async fn prepare(
             let id = args["id"].as_str().unwrap_or("").trim().to_string();
             if !id.is_empty() {
                 check_lock(&id)?;
+                // patch_script : le résumé dit ce qui change (« modification partielle… »).
+                let resume = args["resume"]
+                    .as_str()
+                    .map(String::from)
+                    .unwrap_or_else(|| format!("Script : écriture de {id}"));
                 *args = json!({ "id": id, "source": source, "run_context": args["run_context"] });
-                return Ok((format!("Script : écriture de {id}"), Value::Null, None));
+                return Ok((resume, Value::Null, None));
             }
             let class = args["class"].as_str().unwrap_or("").trim().to_string();
             if !CLASSES_SCRIPTS.contains(&class.as_str()) {
@@ -1611,6 +1634,13 @@ async fn prepare(
             Ok((format!("Luau exécuté : {debut}"), Value::Null, None))
         }
         "actor_restore" | "actor_update_raw" => Ok(("Annulation".into(), Value::Null, None)),
+        // Corbeille de POP : vider est définitif pour POP (validé par un humain, sans annulation par POP).
+        "trash_empty" => Ok((
+            "Vidage de la corbeille de POP (ServerStorage.POP_Corbeille)".into(),
+            Value::Null,
+            None,
+        )),
+        "studio_info" => Ok(("État de Studio".into(), Value::Null, None)),
         "compile" => Ok(("Compilation Verse".into(), Value::Null, None)),
         "start_session" => Ok(("Démarrage de la session de test".into(), Value::Null, None)),
         "stop_session" => Ok(("Arrêt de la session de test".into(), Value::Null, None)),
@@ -1660,6 +1690,7 @@ pub async fn exec(
             | "actor_select"
             | "script_list"
             | "script_read"
+            | "studio_info"
     );
     // La session de test ne se met pas en attente : sans UEFN, rien n'est envoyé (#82). Ni la lecture des scripts (pas
     // de dernier état connu), ni un extrait Luau (le lancer plus tard surprendrait).
@@ -1671,6 +1702,8 @@ pub async fn exec(
             | "script_list"
             | "script_read"
             | "luau_run"
+            | "studio_info"
+            | "trash_empty"
     ) && !ready(st, mid, uid, action)
     {
         return Err(AppError::Conflict(
