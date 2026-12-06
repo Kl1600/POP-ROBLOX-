@@ -43,7 +43,7 @@ pub const POP: &[(&str, &str, &str)] = &[
     ),
     (
         "test-studio",
-        "Construire et tester dans Roblox Studio : scripts (write_script), test de jeu, lire la sortie",
+        "Construire et tester dans Roblox Studio : scripts (write_script), test de jeu, voir (screenshot), jouer, lire la sortie, assets",
         include_str!("../skills/test-studio.md"),
     ),
     (

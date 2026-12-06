@@ -92,12 +92,50 @@ impl Place {
         json!({ "id": self.ident(i), "path": self.chemin(i), "class": i.classe, "run_context": i.run_context,
             "lines": lignes(&i.source), "chars": i.source.len() })
     }
+    /// Scripts sous l'instance `chemin` (descendants).
+    fn scripts_sous(&self, chemin: &str) -> Vec<Value> {
+        self.inst
+            .values()
+            .filter(|i| {
+                est_script(&i.classe)
+                    && (i.parent == chemin || i.parent.starts_with(&format!("{chemin}.")))
+            })
+            .map(|i| self.info_script(i))
+            .collect()
+    }
+    /// Enfants directs de Workspace, dans l'ordre de création.
+    fn enfants_workspace(&self) -> Vec<u64> {
+        self.inst
+            .iter()
+            .filter(|(_, i)| i.parent == "Workspace")
+            .map(|(k, _)| *k)
+            .collect()
+    }
     fn ajouter(&mut self, i: Inst) -> u64 {
         self.n += 1;
         self.inst.insert(self.n, i);
         self.n
     }
 }
+
+/// Script caché dans un asset inséré.
+fn script_cache(parent: &str) -> Inst {
+    Inst {
+        nom: "Script".into(),
+        classe: "Script".into(),
+        parent: parent.into(),
+        pop: None,
+        pos: [0.0; 3],
+        rot: [0.0; 3],
+        taille: [0.0; 3],
+        props: Default::default(),
+        source: "print('script de l\'asset')".into(),
+        run_context: Some("Legacy".into()),
+    }
+}
+
+/// Image PNG de 1 × 1 pixel, rendue par le faux `screen_capture`.
+const PNG_1PX: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 
 fn vec3(v: &Value) -> Option<[f64; 3]> {
     let a = v.as_array()?;
@@ -185,7 +223,7 @@ fn op(place: &mut Place, op: &str, a: &Value) -> Result<Value, String> {
         // Blender → Roblox : InsertService:LoadAsset simulé ; l'asset 404 n'appartient pas au créateur.
         "inserer" => {
             let id = a["asset_id"].as_i64().unwrap_or(0);
-            if id == 404 {
+            if id == 404 || id == 405 {
                 return Err(format!(
                     "POP_LOADASSET:User is not authorized to access Asset {id}"
                 ));
@@ -213,9 +251,50 @@ fn op(place: &mut Place, op: &str, a: &Value) -> Result<Value, String> {
             };
             let ident = place.ident(&i);
             let f = place.fiche(&i);
+            let chemin = place.chemin(&i);
             place.ajouter(i);
+            // L'asset 556 cache un script (comme un modèle du Creator Store).
+            if id == 556 {
+                place.ajouter(script_cache(&chemin));
+            }
             // Importé 3,57 fois trop grand (mètres lus comme studs), remis à la taille attendue.
-            r = json!({ "id": ident, "actors": [f], "echelle": 0.28, "textures": if a["texture"].is_null() { 0 } else { 1 }, "meshparts": 1, "taille": attendu });
+            r = json!({ "id": ident, "actors": [f], "echelle": 0.28, "textures": if a["texture"].is_null() { 0 } else { 1 }, "meshparts": 1, "taille": attendu, "scripts": place.scripts_sous(&chemin) });
+        }
+        "compter" => {
+            r["n"] = json!(place.enfants_workspace().len());
+        }
+        // Après l'outil insert_asset : le nouvel enfant de Workspace, sans identifiant de POP, est adopté.
+        "adopter" => {
+            let avant = a["avant"].as_u64().unwrap_or(0) as usize;
+            let enfants = place.enfants_workspace();
+            let k = enfants
+                .iter()
+                .skip(avant)
+                .rev()
+                .find(|k| {
+                    let i = &place.inst[k];
+                    i.pop.is_none() && matches!(i.classe.as_str(), "Model" | "Part")
+                })
+                .copied()
+                .ok_or("Studio n'a rien inséré dans Workspace")?;
+            let ancien = place.chemin(&place.inst[&k]);
+            let g = place.nouveau_guid();
+            let i = place.inst.get_mut(&k).unwrap();
+            i.pop = Some(g);
+            if let Some(n) = a["name"].as_str().filter(|n| !n.is_empty()) {
+                i.nom = n.into();
+            }
+            if let Some(v) = vec3(&a["location"]) {
+                i.pos = v;
+            }
+            let nouveau = place.chemin(&place.inst[&k]);
+            for j in place.inst.values_mut() {
+                if j.parent == ancien || j.parent.starts_with(&format!("{ancien}.")) {
+                    j.parent = format!("{nouveau}{}", &j.parent[ancien.len()..]);
+                }
+            }
+            let i = place.inst[&k].clone();
+            r = json!({ "id": place.ident(&i), "actors": [place.fiche(&i)], "textures": 0, "meshparts": 0, "taille": [4.0, 4.0, 4.0], "scripts": place.scripts_sous(&nouveau) });
         }
         "poser" => {
             let mut i = if let Some(like) = a["like"].as_str().filter(|l| !l.is_empty()) {
@@ -503,6 +582,43 @@ fn outils() -> Vec<Value> {
             "Instance hierarchy",
             json!({ "studio_id": sid }),
         ),
+        // Schémas repris de ceux qu'annonce Roblox Studio (noms et types), raccourcis.
+        outil(
+            "screen_capture",
+            "Capture current edit-time screen, return the image data.",
+            json!({ "studio_id": sid, "capture_id": { "type": "string" }, "camera_position": { "type": "array", "items": { "type": "number" } }, "look_at_position": { "type": "array", "items": { "type": "number" } } }),
+        ),
+        outil(
+            "character_navigation",
+            "Navigate the character to the given position, or instance.",
+            json!({ "studio_id": sid, "datamodel_type": { "type": "string", "enum": ["Client"] }, "instance_path": { "type": "string" }, "x": { "type": "number" }, "y": { "type": "number" }, "z": { "type": "number" }, "speed_multiplier": { "type": "number" } }),
+        ),
+        outil(
+            "user_keyboard_input",
+            "Send one or more keyboard inputs to the game in order.",
+            json!({ "studio_id": sid, "datamodel_type": { "type": "string", "enum": ["Client"] }, "actions": { "type": "array", "items": { "type": "object", "properties": {
+                "action": { "type": "string", "enum": ["keyDown", "keyUp", "keyPress", "textInput", "wait"] },
+                "key_code": { "type": "string", "enum": ["Space", "W", "A", "S", "D", "E", "Return"] },
+                "text_inputs": { "type": "string" }, "wait_time_ms": { "type": "number" } } } } }),
+        ),
+        outil(
+            "user_mouse_input",
+            "Send one or more mouse actions in order.",
+            json!({ "studio_id": sid, "datamodel_type": { "type": "string", "enum": ["Client"] }, "actions": { "type": "array", "items": { "type": "object", "properties": {
+                "action": { "type": "string", "enum": ["moveTo", "mouseButtonDown", "mouseButtonUp", "mouseButtonClick", "scrollUp", "scrollDown", "wait"] },
+                "mouse_button": { "type": "string", "enum": ["left", "right"] },
+                "x": { "type": "number" }, "y": { "type": "number" }, "instance_path": { "type": "string" }, "wait_time_ms": { "type": "number" } } } } }),
+        ),
+        outil(
+            "search_asset",
+            "Searches for assets across Creator Store and Creator Inventory.",
+            json!({ "studio_id": sid, "query": { "type": "string" }, "assetType": { "type": "string", "enum": ["Model", "Audio", "Mesh", "MeshPart", "Image", "Decal", "Video", "Package"] }, "maxResults": { "type": "number" }, "scope": { "type": "string", "enum": ["auto", "creator_store", "user", "group", "universe"] }, "priceFilter": { "type": "string", "enum": ["free", "paid", "all"] } }),
+        ),
+        outil(
+            "insert_asset",
+            "Inserts an asset into the game by its numeric Roblox asset ID.",
+            json!({ "studio_id": sid, "assetId": { "type": "string" }, "assetName": { "type": "string" }, "assetType": { "type": "string" }, "parentPath": { "type": "string" } }),
+        ),
     ]
 }
 
@@ -605,6 +721,87 @@ fn appel(place: &mut Place, nom: &str, a: &Value) -> Value {
             )
         }
         "save_place" => texte("Place saved", false),
+        "screen_capture" => {
+            if a["capture_id"].as_str().unwrap_or("").is_empty() {
+                return texte("capture_id is required", true);
+            }
+            let quoi = format!(
+                "Captured {} camera={} look_at={}",
+                a["capture_id"].as_str().unwrap_or(""),
+                a["camera_position"],
+                a["look_at_position"]
+            );
+            // Variante : Studio écrit l'image dans un fichier et en donne le chemin.
+            if let Ok(f) = std::env::var("FAUX_STUDIO_CAPTURE_FICHIER") {
+                use base64::Engine;
+                let o = base64::engine::general_purpose::STANDARD
+                    .decode(PNG_1PX)
+                    .unwrap();
+                std::fs::write(&f, o).ok();
+                return texte(format!("{quoi}. Saved to \"{f}\""), false);
+            }
+            json!({ "content": [{ "type": "text", "text": quoi }, { "type": "image", "data": PNG_1PX, "mimeType": "image/png" }], "isError": false })
+        }
+        "character_navigation" | "user_keyboard_input" | "user_mouse_input" => {
+            if !place.en_jeu || a["datamodel_type"] != "Client" {
+                return texte("Client datamodel is not available: start play first", true);
+            }
+            let quoi = if nom == "character_navigation" {
+                format!(
+                    "Personnage → {}",
+                    a["instance_path"]
+                        .as_str()
+                        .map(String::from)
+                        .unwrap_or_else(|| format!("{},{},{}", a["x"], a["y"], a["z"]))
+                )
+            } else {
+                format!(
+                    "{nom} : {} actions",
+                    a["actions"].as_array().map(|v| v.len()).unwrap_or(0)
+                )
+            };
+            place.sortie.push(quoi.clone());
+            texte(quoi, false)
+        }
+        "search_asset" => {
+            if a["query"].as_str().unwrap_or("") == "erreur" {
+                return texte("Search failed", true);
+            }
+            texte(
+                json!({ "results": [
+                    { "assetId": "111", "name": "Arbre", "assetType": "Model", "source": "creator_store", "price": 0,
+                      "thumbnailUrl": "https://thumbnails.roblox.com/v1/assets?assetIds=111&size=420x420&format=Png" },
+                    { "assetId": 222, "name": "Porte", "assetType": "Model", "source": "creator_store", "price": 0, "hasScripts": true },
+                    { "assetId": "333", "name": "Banc", "assetType": "Model", "source": "creator_store", "price": 0 }
+                ], "context": { "scope": a["scope"], "query": a["query"] } })
+                .to_string(),
+                false,
+            )
+        }
+        "insert_asset" => {
+            let id = a["assetId"].as_str().unwrap_or("");
+            if id == "404" {
+                return texte(format!("User is not authorized to access Asset {id}"), true);
+            }
+            let nom = a["assetName"]
+                .as_str()
+                .map(String::from)
+                .unwrap_or_else(|| format!("Asset{id}"));
+            place.ajouter(Inst {
+                nom: nom.clone(),
+                classe: "Model".into(),
+                parent: "Workspace".into(),
+                pop: None,
+                pos: [0.0; 3],
+                rot: [0.0; 3],
+                taille: [4.0; 3],
+                props: Default::default(),
+                source: String::new(),
+                run_context: None,
+            });
+            place.ajouter(script_cache(&format!("Workspace.{nom}")));
+            texte(format!("Inserted asset {id} as {nom}"), false)
+        }
         _ => texte("outil non simulé", true),
     }
 }

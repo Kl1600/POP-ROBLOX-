@@ -125,6 +125,8 @@ pub struct Studio {
     actif_envoye: Option<Value>,
     /// Dernière erreur de connexion (diagnostic).
     pub erreur: Option<String>,
+    /// Numéro de la dernière capture (`capture_id` de `screen_capture`).
+    captures: u64,
     /// Un test de jeu lancé par POP tourne (suivi interne, quand `get_studio_state` manque ou ne se lit pas).
     pub en_jeu: bool,
     /// Où en était la sortie de Studio au dernier `start_playtest` (voir [`depuis_marque`]).
@@ -176,6 +178,7 @@ impl Studio {
             choisi: None,
             actif_envoye: None,
             erreur: None,
+            captures: 0,
             en_jeu: false,
             marque_sortie: None,
         }
@@ -441,6 +444,12 @@ impl Studio {
 
     /// `tools/call` sans rien ajouter ; rend le texte (erreur si `isError`).
     async fn appel_brut(&mut self, nom: &str, args: Value, delai: Duration) -> Result<String> {
+        let r = self.appel_resultat(nom, args, delai).await?;
+        Ok(texte_du_resultat(&r))
+    }
+
+    /// `tools/call` sans rien ajouter ; rend le résultat MCP entier (texte, images…), erreur si `isError`.
+    async fn appel_resultat(&mut self, nom: &str, args: Value, delai: Duration) -> Result<Value> {
         let r = self
             .rpc(
                 "tools/call",
@@ -448,34 +457,40 @@ impl Studio {
                 delai,
             )
             .await?;
-        let mut txt: String = r["content"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|c| c["text"].as_str())
-            .collect::<Vec<_>>()
-            .join("\n");
-        if txt.is_empty() {
-            if let Some(s) = r.get("structuredContent").filter(|s| !s.is_null()) {
-                txt = s.to_string();
-            }
-        }
         if r["isError"].as_bool() == Some(true) {
-            bail!("{}", txt.trim());
+            bail!("{}", texte_du_resultat(&r).trim());
         }
-        Ok(txt)
+        Ok(r)
     }
 
-    /// Appelle un outil de Studio sur le Studio choisi (`studio_id` ajouté si le schéma le prévoit).
-    pub async fn appel(&mut self, nom: &str, mut args: Value, delai: Duration) -> Result<String> {
-        let t = self.outil(nom)?;
-        if let Some(cle) = cle_studio(&t) {
+    /// Ajoute le `studio_id` du Studio choisi si le schéma de l'outil le prévoit.
+    fn avec_studio(&self, t: &Value, mut args: Value) -> Result<Value> {
+        if let Some(cle) = cle_studio(t) {
             let c = self.choisi.as_ref().ok_or_else(|| self.pas_de_place())?;
             if !c.id.is_null() && args.get(cle).is_none() {
                 args[cle] = c.id.clone();
             }
         }
+        Ok(args)
+    }
+
+    /// Appelle un outil de Studio sur le Studio choisi (`studio_id` ajouté si le schéma le prévoit).
+    pub async fn appel(&mut self, nom: &str, args: Value, delai: Duration) -> Result<String> {
+        let t = self.outil(nom)?;
+        let args = self.avec_studio(&t, args)?;
         self.appel_brut(nom, args, delai).await
+    }
+
+    /// Comme [`Studio::appel`], mais rend le résultat MCP entier (pour les images de `screen_capture`).
+    pub async fn appel_complet(
+        &mut self,
+        nom: &str,
+        args: Value,
+        delai: Duration,
+    ) -> Result<Value> {
+        let t = self.outil(nom)?;
+        let args = self.avec_studio(&t, args)?;
+        self.appel_resultat(nom, args, delai).await
     }
 
     fn pas_de_place(&self) -> anyhow::Error {
@@ -662,9 +677,14 @@ impl Studio {
                     .as_object()
                     .cloned()
                     .unwrap_or_default();
+                // `assetId` d'après la doc de Studio (assetName, assetType existent aussi : pas eux).
                 let cle = props
                     .keys()
-                    .find(|k| k.to_lowercase().contains("asset"))
+                    .find(|k| {
+                        let k = k.to_lowercase().replace('_', "");
+                        k == "assetid" || k == "id"
+                    })
+                    .or_else(|| props.keys().find(|k| k.to_lowercase().contains("asset")))
                     .cloned()
                     .unwrap_or_else(|| "asset_id".into());
                 let id = &a["asset_id"];
@@ -673,7 +693,11 @@ impl Studio {
                 } else {
                     id.clone()
                 };
-                self.appel("insert_asset", json!({ cle: v }), DELAI)
+                let mut args = json!({ cle: v });
+                if let (Some(n), true) = (a["name"].as_str(), props.contains_key("assetName")) {
+                    args["assetName"] = json!(n);
+                }
+                self.appel("insert_asset", args, DELAI)
                     .await
                     .with_context(|| format!("InsertService a refusé l'asset ({}) et l'outil insert_asset de Studio aussi", raison.trim()))?;
                 let mut b = a.clone();
@@ -686,7 +710,7 @@ impl Studio {
             .as_str()
             .ok_or_else(|| anyhow!("Studio n'a rien inséré"))?
             .to_string();
-        let infos = json!({ "echelle": r["echelle"], "textures_posees": r["textures"], "meshparts": r["meshparts"], "taille_studs": r["taille"] });
+        let infos = json!({ "echelle": r["echelle"], "textures_posees": r["textures"], "meshparts": r["meshparts"], "taille_studs": r["taille"], "scripts": tableau(&r["scripts"]) });
         Ok((id, tableau(&r["actors"]), infos))
     }
 
@@ -856,6 +880,74 @@ impl Studio {
         self.appel("save_place", json!({}), DELAI).await
     }
 
+    // ---------- Voir et jouer (outils de Studio relayés tels quels) ----------
+
+    /// Capture d'écran par `screen_capture` ; `camera` et `cible` ([x, y, z] en studs) seulement si le schéma de Studio
+    /// les prévoit. Rend `_images` (contenus image MCP, tels que Studio les donne, ou lus dans le fichier qu'il nomme).
+    pub async fn capture(&mut self, a: &Value) -> Result<Value> {
+        let t = self.outil("screen_capture")?;
+        self.captures += 1;
+        let args = args_capture(&t, a, self.captures)?;
+        let r = self.appel_complet("screen_capture", args, DELAI).await?;
+        let (images, source) = images_du_resultat(&r);
+        let txt = texte_du_resultat(&r);
+        if images.is_empty() {
+            bail!(
+                "Roblox Studio n'a rendu aucune image (screen_capture) : {}",
+                txt.chars().take(300).collect::<String>().trim()
+            );
+        }
+        Ok(json!({
+            "_images": images,
+            "source": source,
+            "message": txt.chars().take(500).collect::<String>().trim(),
+        }))
+    }
+
+    /// Les outils de joueur de Studio n'agissent que pendant un test : refus clair sinon.
+    async fn exiger_test(&mut self) -> Result<()> {
+        if !self.test_en_cours().await {
+            bail!("Aucun test de jeu ne tourne dans Roblox Studio : lancez d'abord start_playtest (puis stop_playtest à la fin).");
+        }
+        Ok(())
+    }
+
+    /// Outil de joueur (`character_navigation`, `user_keyboard_input`, `user_mouse_input`) pendant un test de jeu.
+    pub async fn joueur(&mut self, outil: &str, a: &Value) -> Result<Value> {
+        let t = self.outil(outil)?;
+        let (args, attente) = match outil {
+            "character_navigation" => (args_navigation(&t, a)?, Duration::ZERO),
+            _ => args_entrees(&t, a)?,
+        };
+        self.exiger_test().await?;
+        let txt = self
+            .appel(outil, args, DELAI + attente)
+            .await
+            .map_err(|e| {
+                let m = format!("{e:#}");
+                if m.to_lowercase().contains("datamodel") || m.contains("Client") {
+                    anyhow!("{m} (un test de jeu tourne-t-il ? start_playtest d'abord)")
+                } else {
+                    anyhow!(m)
+                }
+            })?;
+        Ok(json!({ "message": txt.trim() }))
+    }
+
+    /// Recherche d'assets par `search_asset` de Studio (Creator Store par défaut) ; rend la liste lue et le texte brut.
+    pub async fn chercher_assets(&mut self, a: &Value) -> Result<Value> {
+        let t = self.outil("search_asset")?;
+        let args = args_recherche(&t, a);
+        let txt = self.appel("search_asset", args, DELAI).await?;
+        let resultats = lire_assets(&txt);
+        let vide = resultats.is_empty();
+        let mut out = json!({ "results": resultats });
+        if vide {
+            out["brut"] = json!(txt.chars().take(4000).collect::<String>());
+        }
+        Ok(out)
+    }
+
     /// Noms des outils pour la page d'état et POP (le rôle de chacun est son nom chez Roblox).
     pub fn roles(&self) -> Value {
         let mut r = json!({});
@@ -867,6 +959,12 @@ impl Studio {
             ("session_status", "get_studio_state"),
             ("save", "save_place"),
             ("studios", "list_roblox_studios"),
+            ("screenshot", "screen_capture"),
+            ("play_navigate", "character_navigation"),
+            ("play_keyboard", "user_keyboard_input"),
+            ("play_mouse", "user_mouse_input"),
+            ("asset_search", "search_asset"),
+            ("asset_insert", "insert_asset"),
         ] {
             r[role] = if self.a_outil(outil) {
                 json!(outil)
@@ -896,6 +994,489 @@ fn textes(v: &Value) -> Vec<String> {
         .flatten()
         .filter_map(|x| x.as_str().map(String::from))
         .collect()
+}
+
+/// Texte d'un résultat MCP : ses blocs `text`, sinon `structuredContent`.
+pub fn texte_du_resultat(r: &Value) -> String {
+    let txt: String = r["content"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|c| c["text"].as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    if txt.is_empty() {
+        if let Some(s) = r.get("structuredContent").filter(|s| !s.is_null()) {
+            return s.to_string();
+        }
+    }
+    txt
+}
+
+/// Taille maximale d'une image lue dans un fichier nommé par Studio.
+const IMAGE_MAX: u64 = 20 << 20;
+
+fn mime_image(chemin: &str) -> Option<&'static str> {
+    let c = chemin.to_lowercase();
+    if c.ends_with(".png") {
+        Some("image/png")
+    } else if c.ends_with(".jpg") || c.ends_with(".jpeg") {
+        Some("image/jpeg")
+    } else if c.ends_with(".webp") {
+        Some("image/webp")
+    } else {
+        None
+    }
+}
+
+/// Chaînes d'une valeur JSON (récursif).
+fn chaines<'a>(v: &'a Value, out: &mut Vec<&'a str>) {
+    match v {
+        Value::String(s) => out.push(s),
+        Value::Array(a) => a.iter().for_each(|x| chaines(x, out)),
+        Value::Object(o) => o.values().for_each(|x| chaines(x, out)),
+        _ => {}
+    }
+}
+
+/// Images d'un résultat MCP de Studio, rendues comme contenus image MCP (`type`, `data` en base64, `mimeType`) :
+/// d'abord les blocs `image` tels quels (et les ressources image) ; sinon une image `data:` ou un fichier image
+/// nommé dans le texte (Studio tourne sur le même PC que le relais). Rend aussi d'où vient l'image.
+pub fn images_du_resultat(r: &Value) -> (Vec<Value>, String) {
+    use base64::Engine;
+    let b64 = base64::engine::general_purpose::STANDARD;
+    let mut images = vec![];
+    for c in r["content"].as_array().into_iter().flatten() {
+        if c["type"] == "image" {
+            if let Some(d) = c["data"].as_str().filter(|d| !d.is_empty()) {
+                images.push(json!({ "type": "image", "data": d, "mimeType": c["mimeType"].as_str().unwrap_or("image/png") }));
+            }
+        } else if c["type"] == "resource" {
+            let res = &c["resource"];
+            let mime = res["mimeType"].as_str().unwrap_or("");
+            if let (true, Some(d)) = (mime.starts_with("image/"), res["blob"].as_str()) {
+                images.push(json!({ "type": "image", "data": d, "mimeType": mime }));
+            }
+        }
+    }
+    if !images.is_empty() {
+        return (images, "image MCP de Studio".into());
+    }
+    // Texte : JSON (chaînes) ou mots, entre guillemets ou non.
+    let txt = texte_du_resultat(r);
+    let mut candidats: Vec<String> = vec![];
+    let mut js = vec![];
+    let v = extraire_json(&txt).unwrap_or(Value::Null);
+    chaines(&v, &mut js);
+    if let Some(s) = r.get("structuredContent") {
+        chaines(s, &mut js);
+    }
+    candidats.extend(js.iter().map(|s| s.to_string()));
+    for l in txt.lines() {
+        candidats.push(l.trim().to_string());
+        for morceau in l.split(['"', '\'', '`']) {
+            candidats.push(morceau.trim().to_string());
+            candidats.extend(morceau.split_whitespace().map(String::from));
+        }
+    }
+    for c in &candidats {
+        let c =
+            c.trim_matches(|x: char| matches!(x, ',' | ';' | '(' | ')' | '[' | ']' | '<' | '>'));
+        if let Some(reste) = c.strip_prefix("data:image/") {
+            if let Some((mime, data)) = reste.split_once(";base64,") {
+                return (
+                    vec![
+                        json!({ "type": "image", "data": data, "mimeType": format!("image/{mime}") }),
+                    ],
+                    "image data: dans le texte de Studio".into(),
+                );
+            }
+        }
+        let chemin = c.strip_prefix("file://").unwrap_or(c);
+        let Some(mime) = mime_image(chemin) else {
+            continue;
+        };
+        let p = std::path::Path::new(chemin);
+        let Ok(m) = std::fs::metadata(p) else {
+            continue;
+        };
+        if !m.is_file() || m.len() > IMAGE_MAX {
+            continue;
+        }
+        if let Ok(o) = std::fs::read(p) {
+            return (
+                vec![json!({ "type": "image", "data": b64.encode(o), "mimeType": mime })],
+                format!("fichier {chemin}"),
+            );
+        }
+    }
+    (vec![], String::new())
+}
+
+/// Coordonnées [x, y, z] données par l'agent.
+fn vec3(v: &Value) -> Option<[f64; 3]> {
+    let a = v.as_array()?;
+    if a.len() != 3 {
+        return None;
+    }
+    Some([a[0].as_f64()?, a[1].as_f64()?, a[2].as_f64()?])
+}
+
+/// Valeur [x, y, z] au format du schéma de Studio (tableau, objet {x, y, z} ou texte « x,y,z »).
+fn selon_schema(p: &Value, v: [f64; 3]) -> Value {
+    if p["type"] == "object" {
+        json!({ "x": v[0], "y": v[1], "z": v[2] })
+    } else if p["type"] == "string" {
+        json!(format!("{},{},{}", v[0], v[1], v[2]))
+    } else {
+        json!(v)
+    }
+}
+
+fn proprietes(t: &Value) -> serde_json::Map<String, Value> {
+    t["inputSchema"]["properties"]
+        .as_object()
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// Clé du schéma : un des noms donnés (sans tenir compte de la casse ni des `_`), sinon une clé qui contient `motif`.
+fn cle_de(
+    props: &serde_json::Map<String, Value>,
+    noms: &[&str],
+    motif: Option<&str>,
+) -> Option<String> {
+    let norm = |s: &str| s.to_lowercase().replace('_', "");
+    props
+        .keys()
+        .find(|k| noms.iter().any(|n| norm(k) == norm(n)))
+        .or_else(|| {
+            motif.and_then(|m| {
+                props
+                    .keys()
+                    .find(|k| !k.contains("studio") && k.to_lowercase().contains(m))
+            })
+        })
+        .cloned()
+}
+
+/// Arguments de `screen_capture` : `capture_id` si le schéma le demande, caméra si l'agent la donne et que Studio la
+/// prévoit (`camera_position` et `look_at_position`, d'après la doc de Studio).
+pub fn args_capture(t: &Value, a: &Value, n: u64) -> Result<Value> {
+    let props = proprietes(t);
+    let mut out = json!({});
+    if let Some(k) = cle_de(&props, &["capture_id"], None) {
+        out[k] = json!(format!("POP_Capture_{n}"));
+    }
+    let camera = &a["camera_position"];
+    let cible = &a["look_at_position"];
+    if camera.is_null() && cible.is_null() {
+        return Ok(out);
+    }
+    let (Some(c), Some(l)) = (vec3(camera), vec3(cible)) else {
+        bail!("camera_position et look_at_position : donnez les deux, chacun [x, y, z] en studs (ou aucun : vue actuelle de Studio).");
+    };
+    let kc = cle_de(&props, &["camera_position"], Some("camera"));
+    let kl = cle_de(&props, &["look_at_position"], Some("look"));
+    let (Some(kc), Some(kl)) = (kc, kl) else {
+        bail!("Ce Roblox Studio ne permet pas de placer la caméra pour une capture (screen_capture sans camera_position) : appelez screenshot sans camera_position ni look_at_position.");
+    };
+    out[&kc] = selon_schema(&props[&kc], c);
+    out[&kl] = selon_schema(&props[&kl], l);
+    Ok(out)
+}
+
+/// `datamodel_type` des outils de joueur : « Client » s'il est permis (seul choix dans la doc), sinon le premier.
+fn datamodel_joueur(props: &serde_json::Map<String, Value>, out: &mut Value) {
+    if let Some(p) = props.get("datamodel_type") {
+        let vals = p["enum"].as_array().cloned().unwrap_or_default();
+        let v = vals
+            .iter()
+            .find(|v| *v == "Client")
+            .or(vals.first())
+            .cloned()
+            .unwrap_or(json!("Client"));
+        out["datamodel_type"] = v;
+    }
+}
+
+/// Arguments de `character_navigation` : `instance` (chemin, ex. game.Workspace.Porte) ou `position` [x, y, z] ;
+/// `speed` facultatif (0,1 à 10).
+pub fn args_navigation(t: &Value, a: &Value) -> Result<Value> {
+    let props = proprietes(t);
+    let mut out = json!({});
+    datamodel_joueur(&props, &mut out);
+    let instance = a["instance"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    if let Some(i) = instance {
+        let k = cle_de(&props, &["instance_path", "instance"], Some("instance"))
+            .ok_or_else(|| anyhow!("Ce Roblox Studio ne permet pas d'aller à une instance : donnez position [x, y, z]."))?;
+        out[k] = json!(i);
+    } else if let Some(p) = vec3(&a["position"]) {
+        if ["x", "y", "z"].iter().all(|k| props.contains_key(*k)) {
+            out["x"] = json!(p[0]);
+            out["y"] = json!(p[1]);
+            out["z"] = json!(p[2]);
+        } else {
+            let k = cle_de(&props, &["position", "target_position"], Some("position")).ok_or_else(
+                || {
+                    anyhow!(
+                        "Ce Roblox Studio ne permet pas d'aller à une position : donnez instance."
+                    )
+                },
+            )?;
+            out[&k] = selon_schema(&props[&k], p);
+        }
+    } else {
+        bail!("Donnez instance (chemin, ex. game.Workspace.Porte) ou position [x, y, z] en studs.");
+    }
+    if let Some(v) = a["speed"].as_f64() {
+        if let Some(k) = cle_de(&props, &["speed_multiplier", "speed"], Some("speed")) {
+            out[k] = json!(v.clamp(0.1, 10.0));
+        }
+    }
+    Ok(out)
+}
+
+/// Arguments de `user_keyboard_input` et `user_mouse_input` : la liste `actions` de l'agent, vérifiée d'après le
+/// schéma de Studio (actions et touches permises) ; rend aussi le temps d'attente total demandé (`wait_time_ms`).
+pub fn args_entrees(t: &Value, a: &Value) -> Result<(Value, Duration)> {
+    let props = proprietes(t);
+    let actions = a["actions"].as_array().cloned().unwrap_or_default();
+    if actions.is_empty() || actions.len() > 100 {
+        bail!("actions : une liste de 1 à 100 étapes, ex. [{{\"action\": \"keyPress\", \"key_code\": \"Space\"}}].");
+    }
+    let k = cle_de(&props, &["actions"], None)
+        .or_else(|| {
+            props
+                .iter()
+                .find(|(_, p)| p["type"] == "array")
+                .map(|(k, _)| k.clone())
+        })
+        .ok_or_else(|| anyhow!("Schéma de Studio inattendu : pas de liste d'actions."))?;
+    let items = &props[&k]["items"]["properties"];
+    let permis = |champ: &str| -> Vec<String> {
+        items[champ]["enum"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|v| v.as_str().map(String::from))
+            .collect()
+    };
+    let mut attente = 0u64;
+    for (i, e) in actions.iter().enumerate() {
+        let Some(act) = e["action"].as_str() else {
+            bail!("actions[{i}] : champ action manquant.");
+        };
+        for (champ, quoi) in [
+            ("action", "action"),
+            ("key_code", "touche"),
+            ("mouse_button", "bouton"),
+        ] {
+            let p = permis(champ);
+            if let Some(v) = e[champ].as_str() {
+                if !p.is_empty() && !p.iter().any(|x| x == v) {
+                    let liste: Vec<&str> = p.iter().map(String::as_str).take(12).collect();
+                    bail!(
+                        "actions[{i}] : {quoi} « {v} » inconnue de Studio (ex. {}{}).",
+                        liste.join(", "),
+                        if p.len() > 12 { "…" } else { "" }
+                    );
+                }
+            }
+        }
+        let _ = act;
+        attente += e["wait_time_ms"]
+            .as_f64()
+            .unwrap_or(0.0)
+            .clamp(0.0, 10_000.0) as u64;
+    }
+    let mut out = json!({ k: actions });
+    datamodel_joueur(&props, &mut out);
+    Ok((out, Duration::from_millis(attente.min(60_000))))
+}
+
+/// Arguments de `search_asset` : query, asset_type, max_results (1 à 20), scope (creator_store par défaut), price
+/// (free, paid, all), verified_only ; chacun seulement si le schéma de Studio le prévoit.
+pub fn args_recherche(t: &Value, a: &Value) -> Value {
+    let props = proprietes(t);
+    let mut out = json!({});
+    let mut mettre = |noms: &[&str], v: Value| {
+        if v.is_null() {
+            return;
+        }
+        if let Some(k) = cle_de(&props, noms, None) {
+            let p = &props[&k];
+            let ok = p["enum"].as_array().map(|e| e.contains(&v)).unwrap_or(true);
+            if ok {
+                out[k] = if p["type"] == "string" && !v.is_string() {
+                    json!(v.to_string())
+                } else {
+                    v
+                };
+            }
+        }
+    };
+    mettre(&["query", "keyword", "search"], a["query"].clone());
+    mettre(&["assetType", "asset_type"], a["asset_type"].clone());
+    mettre(
+        &["maxResults", "max_results", "limit"],
+        a["max_results"]
+            .as_u64()
+            .map(|n| json!(n.clamp(1, 20)))
+            .unwrap_or(Value::Null),
+    );
+    mettre(
+        &["scope"],
+        json!(a["scope"].as_str().unwrap_or("creator_store")),
+    );
+    mettre(&["priceFilter", "price"], a["price"].clone());
+    mettre(
+        &["verifiedCreatorsOnly", "verified_only"],
+        a["verified_only"].clone(),
+    );
+    out
+}
+
+/// Adresse publique de la vignette d'un asset (API Thumbnails de Roblox, `GET thumbnails.roblox.com/v1/assets`) :
+/// elle rend un JSON dont `data[0].imageUrl` est l'image (PNG 420×420).
+pub fn url_vignette(ids: &[String]) -> String {
+    format!(
+        "https://thumbnails.roblox.com/v1/assets?assetIds={}&size=420x420&format=Png&isCircular=false",
+        ids.join(",")
+    )
+}
+
+/// Lit le JSON de l'API Thumbnails : (identifiant, adresse de l'image) des vignettes prêtes (`Completed`).
+pub fn lire_vignettes(v: &Value) -> Vec<(String, String)> {
+    v["data"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|d| d["state"].as_str().is_none_or(|s| s == "Completed"))
+        .filter_map(|d| {
+            let id = match &d["targetId"] {
+                Value::Number(n) => n.to_string(),
+                Value::String(s) => s.clone(),
+                _ => return None,
+            };
+            Some((id, d["imageUrl"].as_str()?.to_string()))
+        })
+        .collect()
+}
+
+/// Résultats de `search_asset` : un tableau d'objets (au premier niveau ou sous `results`, `assets`, `data`…), lus
+/// champ par champ. Chaque résultat garde l'URL de vignette de Studio (`thumbnailUrl`), sinon celle de l'API
+/// Thumbnails ; `contient_scripts` si Studio le dit, sinon « à vérifier après insertion ».
+pub fn lire_assets(txt: &str) -> Vec<Value> {
+    let Some(v) = serde_json::from_str::<Value>(txt.trim())
+        .ok()
+        .or_else(|| extraire_json(txt))
+    else {
+        return vec![];
+    };
+    let liste = if v.is_array() {
+        v.as_array().cloned()
+    } else {
+        ["results", "assets", "data", "items"]
+            .iter()
+            .find_map(|k| v[*k].as_array().cloned())
+            .or_else(|| {
+                v.as_object()?
+                    .values()
+                    .find(|x| {
+                        x.as_array()
+                            .is_some_and(|a| a.iter().any(|e| e.is_object()))
+                    })
+                    .and_then(|x| x.as_array().cloned())
+            })
+    }
+    .unwrap_or_default();
+    let champ = |o: &Value, noms: &[&str]| -> Value {
+        noms.iter()
+            .map(|n| o[*n].clone())
+            .find(|x| !x.is_null())
+            .unwrap_or(Value::Null)
+    };
+    liste
+        .iter()
+        .filter(|o| o.is_object())
+        .filter_map(|o| {
+            let id = match champ(o, &["assetId", "asset_id", "id", "AssetId"]) {
+                Value::Number(n) => n.to_string(),
+                Value::String(s) if !s.trim().is_empty() => s.trim().to_string(),
+                _ => return None,
+            };
+            let vignette = o["thumbnailUrl"]
+                .as_str()
+                .map(String::from)
+                .unwrap_or_else(|| url_vignette(std::slice::from_ref(&id)));
+            let mut r = json!({
+                "asset_id": id,
+                "name": champ(o, &["name", "Name", "assetName"]),
+                "type": champ(o, &["assetType", "asset_type", "type"]),
+                "source": champ(o, &["source"]),
+                "price": champ(o, &["price", "priceCents", "priceInRobux"]),
+                "creator": champ(o, &["creatorName", "creator"]),
+                "thumbnail_url": vignette,
+            });
+            // Studio peut dire si le modèle contient des scripts (champ dont le nom contient « script »).
+            let scripts = o.as_object().and_then(|m| {
+                m.iter()
+                    .find(|(k, v)| k.to_lowercase().contains("script") && (v.is_boolean() || v.is_number()))
+                    .map(|(_, v)| v.as_bool().unwrap_or_else(|| v.as_f64().unwrap_or(0.0) > 0.0))
+            });
+            r["contient_scripts"] = match scripts {
+                Some(b) => json!(b),
+                None => json!("à vérifier après insertion (inserer_asset rend la liste des scripts de l'instance insérée)"),
+            };
+            Some(r)
+        })
+        .collect()
+}
+
+/// Images des vignettes (au plus `max`) : l'API Thumbnails de Roblox, puis chaque image (2 Mo au plus). Rend les
+/// contenus image MCP et, par identifiant, l'adresse de l'image.
+pub async fn vignettes(ids: &[String], max: usize) -> Result<(Vec<Value>, Vec<(String, String)>)> {
+    use base64::Engine;
+    let ids: Vec<String> = ids.iter().take(max).cloned().collect();
+    if ids.is_empty() {
+        return Ok((vec![], vec![]));
+    }
+    let c = reqwest::Client::builder()
+        .timeout(Duration::from_secs(15))
+        .build()?;
+    let v: Value = c
+        .get(url_vignette(&ids))
+        .send()
+        .await
+        .and_then(|r| r.error_for_status())
+        .context("API Thumbnails de Roblox injoignable")?
+        .json()
+        .await
+        .context("réponse de l'API Thumbnails illisible")?;
+    let urls = lire_vignettes(&v);
+    let mut images = vec![];
+    for (_, u) in &urls {
+        let Ok(r) = c.get(u).send().await.and_then(|r| r.error_for_status()) else {
+            continue;
+        };
+        let mime = r
+            .headers()
+            .get(reqwest::header::CONTENT_TYPE)
+            .and_then(|h| h.to_str().ok())
+            .filter(|m| m.starts_with("image/"))
+            .unwrap_or("image/png")
+            .to_string();
+        if let Ok(o) = r.bytes().await {
+            if o.len() <= 2 << 20 {
+                images.push(json!({ "type": "image", "data": base64::engine::general_purpose::STANDARD.encode(&o), "mimeType": mime }));
+            }
+        }
+    }
+    Ok((images, urls))
 }
 
 /// Arguments de `start_stop_play` d'après son schéma : un booléen, ou un texte (avec ou sans valeurs permises).
@@ -1827,6 +2408,14 @@ local function finir(x)
 	R.id = ident(x)
 	R.actors = { fiche(x) }
 	R.taille = vec(taille(x))
+	-- Scripts contenus dans l'asset (un modèle du Creator Store peut en cacher) : rendus à l'agent pour relecture.
+	R.scripts = {}
+	for _, d in ipairs(x:GetDescendants()) do
+		if d:IsA("LuaSourceContainer") and #R.scripts < 200 then
+			local ok, info = pcall(function() return infoScript(d, lireSource(d)) end)
+			if ok then table.insert(R.scripts, info) end
+		end
+	end
 end
 "##;
 
@@ -2052,6 +2641,95 @@ mod tests {
         );
         assert_eq!(args_jouer(&e, true), json!({ "mode": "start_play" }));
         assert_eq!(args_jouer(&e, false), json!({ "mode": "stop" }));
+    }
+
+    #[test]
+    fn capture_selon_le_schema() {
+        // Schéma de Studio sans caméra : capture simple permise, caméra refusée clairement.
+        let t = json!({ "inputSchema": { "properties": { "studio_id": {}, "capture_id": { "type": "string" } } } });
+        assert_eq!(
+            args_capture(&t, &json!({}), 3).unwrap(),
+            json!({ "capture_id": "POP_Capture_3" })
+        );
+        let e = args_capture(
+            &t,
+            &json!({ "camera_position": [0, 1, 2], "look_at_position": [0, 0, 0] }),
+            1,
+        )
+        .unwrap_err();
+        assert!(e.to_string().contains("ne permet pas de placer la caméra"));
+        // Variante en objets {x, y, z}.
+        let t = json!({ "inputSchema": { "properties": { "camera": { "type": "object" }, "look_at": { "type": "object" } } } });
+        let a = args_capture(
+            &t,
+            &json!({ "camera_position": [0, 1, 2], "look_at_position": [3, 4, 5] }),
+            1,
+        )
+        .unwrap();
+        assert_eq!(a["camera"], json!({ "x": 0.0, "y": 1.0, "z": 2.0 }));
+        assert_eq!(a["look_at"]["z"], 5.0);
+    }
+
+    #[test]
+    fn images_rendues_telles_quelles() {
+        let r = json!({ "content": [{ "type": "text", "text": "ok" }, { "type": "image", "data": "AAAA", "mimeType": "image/jpeg" }] });
+        let (i, s) = images_du_resultat(&r);
+        assert_eq!(
+            i,
+            vec![json!({ "type": "image", "data": "AAAA", "mimeType": "image/jpeg" })]
+        );
+        assert!(s.contains("image MCP"));
+        let r = json!({ "content": [{ "type": "text", "text": "{\"image\": \"data:image/png;base64,QUJD\"}" }] });
+        let (i, _) = images_du_resultat(&r);
+        assert_eq!(i[0]["data"], "QUJD");
+        assert_eq!(i[0]["mimeType"], "image/png");
+        let r = json!({ "content": [{ "type": "text", "text": "Saved to /introuvable/x.png" }] });
+        assert!(images_du_resultat(&r).0.is_empty());
+    }
+
+    #[test]
+    fn vignettes_et_assets_lus() {
+        let v = json!({ "data": [
+            { "targetId": 111, "state": "Completed", "imageUrl": "https://tr.rbxcdn.com/a/420/420/Image/Png" },
+            { "targetId": 222, "state": "Pending", "imageUrl": "" }
+        ] });
+        assert_eq!(
+            lire_vignettes(&v),
+            vec![(
+                "111".to_string(),
+                "https://tr.rbxcdn.com/a/420/420/Image/Png".to_string()
+            )]
+        );
+        assert_eq!(
+            url_vignette(&["1".into(), "2".into()]),
+            "https://thumbnails.roblox.com/v1/assets?assetIds=1,2&size=420x420&format=Png&isCircular=false"
+        );
+        // Tableau au premier niveau, champs à d'autres noms ; un résultat sans identifiant est ignoré.
+        let a = lire_assets(
+            r#"[{"id": 5, "Name": "Lampe", "containsScripts": 0}, {"name": "sans id"}]"#,
+        );
+        assert_eq!(a.len(), 1);
+        assert_eq!(a[0]["asset_id"], "5");
+        assert_eq!(a[0]["name"], "Lampe");
+        assert_eq!(a[0]["contient_scripts"], false);
+        assert!(lire_assets("aucun résultat").is_empty());
+    }
+
+    #[test]
+    fn entrees_verifiees() {
+        let t = json!({ "inputSchema": { "properties": { "datamodel_type": { "enum": ["Client"] }, "actions": { "type": "array", "items": { "properties": { "action": { "enum": ["keyPress", "wait"] } } } } } } });
+        let (a, d) = args_entrees(
+            &t,
+            &json!({ "actions": [{ "action": "keyPress", "key_code": "W" }, { "action": "wait", "wait_time_ms": 1500 }] }),
+        )
+        .unwrap();
+        assert_eq!(a["datamodel_type"], "Client");
+        assert_eq!(a["actions"].as_array().unwrap().len(), 2);
+        assert_eq!(d, Duration::from_millis(1500));
+        let e = args_entrees(&t, &json!({ "actions": [{ "action": "jump" }] })).unwrap_err();
+        assert!(e.to_string().contains("action « jump » inconnue"), "{e}");
+        let e = args_navigation(&t, &json!({})).unwrap_err();
+        assert!(e.to_string().contains("instance"));
     }
 
     #[test]

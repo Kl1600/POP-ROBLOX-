@@ -17,6 +17,8 @@ const COMMUNS: &[&str] = &[
     "list_scripts",
     "read_script",
     "session_output",
+    "screenshot",
+    "search_assets",
     "list_tasks",
     "get_task",
     "next_task",
@@ -63,7 +65,13 @@ const CONCEPTION: &[&str] = &[
     "set_style_brief",
 ];
 
-const SESSION: &[&str] = &["start_session", "stop_session"];
+const SESSION: &[&str] = &[
+    "start_session",
+    "stop_session",
+    "playtest_navigate",
+    "playtest_keyboard",
+    "playtest_mouse",
+];
 
 pub struct Role {
     pub id: &'static str,

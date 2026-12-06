@@ -367,7 +367,17 @@ pub async fn inserer(st: &AppState, o: Origin<'_>, a: &Value) -> Result<Value, A
     }
     let mut r = exec(st, o, "asset_insert", args).await?;
     if r.get("message").is_none() {
-        r["message"] = json!("Asset inséré dans la place (journalisé ; undo_action le retire, avec la validation d'un humain si une IA le demande). Vérifiez la taille (taille_studs) et l'aspect avec une capture.");
+        r["message"] = json!("Asset inséré dans la place (journalisé ; undo_action le retire, avec la validation d'un humain si une IA le demande). Vérifiez la taille (taille_studs) et l'aspect avec une capture (screenshot).");
+    }
+    // Scripts de l'instance insérée (un modèle du Creator Store peut en cacher) : à relire avant tout test.
+    match r["scripts"].as_array().map(|a| a.len()) {
+        Some(0) => r["scripts_message"] = json!("Aucun script dans l'instance insérée."),
+        Some(n) => {
+            r["scripts_message"] = json!(format!("L'instance insérée contient {n} script(s) : lisez-les (read_script avec leur path) avant de lancer un test. Un script inconnu qui appelle require(<nombre>), getfenv, loadstring ou des services réseau est suspect : prévenez votre humain et proposez de le supprimer (delete_instances)."))
+        }
+        None => {
+            r["scripts_message"] = json!("Scripts contenus : inconnus (POP Roblox trop ancien) ; vérifiez avec list_scripts.")
+        }
     }
     Ok(r)
 }

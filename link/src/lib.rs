@@ -524,6 +524,50 @@ impl Link {
                 self.need_studio()?;
                 out["result"] = json!(self.studio.enregistrer().await?);
             }
+            // Voir le jeu : capture de Studio, rendue en images MCP (`_images`).
+            "screen_capture" => {
+                self.need_studio()?;
+                out = self.studio.capture(a).await?;
+            }
+            // Jouer pendant un test : outils de joueur de Studio, refusés si aucun test ne tourne.
+            "play_navigate" | "play_keyboard" | "play_mouse" => {
+                self.need_studio()?;
+                let outil = match action {
+                    "play_navigate" => "character_navigation",
+                    "play_keyboard" => "user_keyboard_input",
+                    _ => "user_mouse_input",
+                };
+                out = self.studio.joueur(outil, a).await?;
+            }
+            // Recherche d'assets (Creator Store) ; vignettes en images si l'agent les demande (6 au plus).
+            "asset_search" => {
+                self.need_studio()?;
+                out = self.studio.chercher_assets(a).await?;
+                if a["images"].as_bool() == Some(true) {
+                    let ids: Vec<String> = out["results"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|r| r["asset_id"].as_str().map(String::from))
+                        .collect();
+                    match studio::vignettes(&ids, 6).await {
+                        Ok((images, urls)) => {
+                            for r in out["results"].as_array_mut().into_iter().flatten() {
+                                if let Some((_, u)) = urls.iter().find(|(i, _)| r["asset_id"] == *i)
+                                {
+                                    r["image_url"] = json!(u);
+                                }
+                            }
+                            out["_images"] = json!(images);
+                        }
+                        Err(e) => out["vignettes_erreur"] = json!(format!("{e:#}")),
+                    }
+                }
+            }
+            // Blender installé ? Sans réseau, même sans Studio (studio_status, avant blender_build).
+            "blender_etat" => {
+                out = blender::etat_local();
+            }
             // Bibliothèque (#955) : POP lit en morceaux un modèle de la galerie Blender, puis note sa publication.
             "blender_galerie_lire" => {
                 let o = a["offset"].as_u64().unwrap_or(0) as usize;
@@ -570,8 +614,10 @@ const MODIFICATIONS: &[&str] = &[
 /// `server/src/uefn.rs`, chaque fois que le relais apprend une action : un relais plus ancien est alors signalé
 /// « périmé » dans POP. 1 = relais d'avant #158, qui n'annonce rien. 4 : relais de Roblox Studio (étape 2). 5 : scripts
 /// (`script_list`, `script_read`, `script_write`, `luau_run`). 6 : `asset_insert` (Blender → Roblox). 7 : vérification de
-/// syntaxe, refus pendant un test de jeu, sortie par test (`tout`), `studio_info` et `trash_empty` (corbeille).
-pub const PROTO: u32 = 7;
+/// syntaxe, refus pendant un test de jeu, sortie par test (`tout`), `studio_info` et `trash_empty` (corbeille). 8 : voir
+/// et jouer (`screen_capture`, `play_navigate`, `play_keyboard`, `play_mouse`), `asset_search`, `blender_etat`,
+/// scripts d'un asset inséré.
+pub const PROTO: u32 = 8;
 
 /// Commande externe lancée sans fenêtre (#410) : depuis POP Roblox (application fenêtrée), Windows ouvrirait sinon une
 /// console noire à chaque appel, ce qui ressemble à un virus.
