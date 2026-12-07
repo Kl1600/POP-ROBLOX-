@@ -1561,7 +1561,7 @@ pub fn lire_studios(txt: &str) -> Vec<StudioOuvert> {
                 o,
                 &["name", "place_name", "placeName", "title", "studio_name"],
             )
-            .and_then(|n| n.as_str().map(String::from))
+            .and_then(|n| n.as_str().map(nom_sans_suffixe))
             .unwrap_or_default();
             let place_id = champ(o, &["place_id", "placeId", "PlaceId"]).map(|p| match p {
                 Value::String(s) => s,
@@ -1632,9 +1632,45 @@ local r = "POPJSON:" .. H:JSONEncode({ nom = game.Name, place_id = game.PlaceId,
 print(r)
 return r"#;
 
+/// Nom d'un Studio sans ce que Studio ajoute au bout : « Ma place (placeId: 123) » → « Ma place ».
+pub fn nom_sans_suffixe(n: &str) -> String {
+    let t = n.trim();
+    match t.rfind(" (") {
+        Some(i)
+            if t.ends_with(')') && {
+                let dedans = t[i + 2..t.len() - 1].to_lowercase();
+                dedans.starts_with("placeid")
+                    || dedans.starts_with("file")
+                    || dedans.starts_with("fichier")
+            } =>
+        {
+            t[..i].trim().to_string()
+        }
+        _ => t.to_string(),
+    }
+}
+
+/// Identifiant de place écrit dans un texte (« 123 », « … (placeId: 123) »).
+fn place_id_dans(t: &str) -> Option<String> {
+    let t = t.trim();
+    if !t.is_empty() && t.chars().all(|c| c.is_ascii_digit()) {
+        return Some(t.to_string());
+    }
+    let i = t.to_lowercase().find("placeid")?;
+    let chiffres: String = t[i + 7..]
+        .chars()
+        .skip_while(|c| !c.is_ascii_digit())
+        .take_while(|c| c.is_ascii_digit())
+        .collect();
+    (!chiffres.is_empty()).then_some(chiffres)
+}
+
+/// Studio de la place d'une liaison, dans cet ordre : identifiant de place, même nom (sans « .rbxl » ni
+/// « (placeId: …) »), un nom qui contient l'autre ; enfin, si un seul Studio est ouvert, celui-là (le nom affiché
+/// par Studio peut être traduit ou renommé : la liaison ne doit pas casser pour autant).
 pub fn choisir(studios: &[StudioOuvert], place: &str) -> Option<StudioOuvert> {
     let norm = |s: &str| {
-        let s = s.trim().to_lowercase();
+        let s = nom_sans_suffixe(s).to_lowercase();
         s.strip_suffix(".rbxl")
             .or_else(|| s.strip_suffix(".rbxlx"))
             .map(String::from)
@@ -1643,11 +1679,29 @@ pub fn choisir(studios: &[StudioOuvert], place: &str) -> Option<StudioOuvert> {
     if place.trim().is_empty() {
         return (studios.len() == 1).then(|| studios[0].clone());
     }
+    if let Some(id) = place_id_dans(place) {
+        if let Some(s) = studios
+            .iter()
+            .find(|s| s.place_id.as_deref() == Some(id.as_str()))
+        {
+            return Some(s.clone());
+        }
+    }
     let p = norm(place);
-    studios
+    if let Some(s) = studios.iter().find(|s| norm(&s.nom) == p) {
+        return Some(s.clone());
+    }
+    let proches: Vec<_> = studios
         .iter()
-        .find(|s| norm(&s.nom) == p || s.place_id.as_deref() == Some(place.trim()))
-        .cloned()
+        .filter(|s| {
+            let n = norm(&s.nom);
+            !n.is_empty() && !p.is_empty() && (n.contains(&p) || p.contains(&n))
+        })
+        .collect();
+    if proches.len() == 1 {
+        return Some(proches[0].clone());
+    }
+    (studios.len() == 1).then(|| studios[0].clone())
 }
 
 /// JSON rendu par un script de POP : après le repère `POPJSON:`, même si Studio a mis la valeur rendue entre
@@ -2547,6 +2601,33 @@ pub async fn places_ouvertes(commande: Vec<String>) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn studio_au_nom_traduit_et_suffixe() {
+        // Réponse réelle de Studio (Mac de Kl1600, 07/12/2026).
+        let l = lire_studios(
+            r#"{"studios":[{"id":"270dc1ee-912b-44b5-8e93-fad74cce3bfe","mode":"Edit","name":"Courir pour les chaussures (placeId: 89808685030975)","persistedToCloud":true,"placeId":89808685030975,"universeId":10782165301}]}"#,
+        );
+        assert_eq!(l[0].nom, "Courir pour les chaussures");
+        assert_eq!(l[0].place_id.as_deref(), Some("89808685030975"));
+        // Liaison faite sous un autre nom : le seul Studio ouvert est pris.
+        assert_eq!(
+            choisir(&l, "Sprint for Shoes").unwrap().id,
+            json!("270dc1ee-912b-44b5-8e93-fad74cce3bfe")
+        );
+        // Ancien nom complet, ou identifiant de place.
+        assert!(choisir(&l, "Courir pour les chaussures (placeId: 89808685030975)").is_some());
+        assert!(choisir(&l, "89808685030975").is_some());
+        // Deux Studios : pas de devinette.
+        let mut deux = l.clone();
+        deux.push(StudioOuvert {
+            id: json!("b"),
+            nom: "Autre".into(),
+            place_id: Some("1".into()),
+        });
+        assert!(choisir(&deux, "Sprint for Shoes").is_none());
+        assert_eq!(choisir(&deux, "autre").unwrap().id, json!("b"));
+    }
 
     #[test]
     fn studios_lus_en_texte() {
