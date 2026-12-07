@@ -639,6 +639,16 @@ fn appel(place: &mut Place, nom: &str, a: &Value) -> Value {
                 return texte("[]", false);
             }
             let p = std::env::var("FAUX_STUDIO_PLACE").unwrap_or_else(|_| "Place de test".into());
+            if std::env::var("FAUX_STUDIO_DEUX").as_deref() == Ok("1") {
+                return texte(
+                    &json!({ "studios": [
+                        { "studio_id": STUDIO_ID, "name": p, "place_id": 0 },
+                        { "studio_id": "studio-2", "name": "Deuxième place", "place_id": 0 }
+                    ] })
+                    .to_string(),
+                    false,
+                );
+            }
             texte(
                 json!({ "studios": [{ "studio_id": STUDIO_ID, "name": p, "place_id": 0 }] })
                     .to_string(),

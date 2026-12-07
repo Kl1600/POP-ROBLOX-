@@ -364,7 +364,14 @@ async fn ecrire_relire_annuler_un_script() {
 async fn place_pas_ouverte() {
     let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = l.local_addr().unwrap().port();
-    let h = pop_link::start(config(port, "Une autre place")).unwrap();
+    // Deux Studios ouverts, aucun de cette place : rien n'est deviné.
+    let mut c = config(port, "Une autre place");
+    c.studio_mcp = vec![
+        "env".into(),
+        "FAUX_STUDIO_DEUX=1".into(),
+        env!("CARGO_BIN_EXE_faux-studio-mcp").into(),
+    ];
+    let h = pop_link::start(c).unwrap();
     let (tcp, _) = tokio::time::timeout(Duration::from_secs(10), l.accept())
         .await
         .unwrap()
@@ -394,8 +401,9 @@ async fn diagnostic_avec_le_faux_studio() {
         .as_str()
         .unwrap()
         .contains("Current Studio Mode: Edit"));
+    // Liaison sous un autre nom, un seul Studio ouvert : c'est lui (nom traduit ou renommé dans Studio).
     let d = pop_link::studio::diagnostic(cmd.clone(), "Absente").await;
-    assert_eq!(d["place_ouverte"], false);
+    assert_eq!(d["place_ouverte"], true);
     assert_eq!(
         pop_link::studio::places_ouvertes(cmd).await,
         vec!["Place de test"]
