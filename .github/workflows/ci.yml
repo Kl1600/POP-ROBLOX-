@@ -6,6 +6,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      tous:
+        description: "Construire aussi Windows et Linux"
+        type: boolean
+        default: false
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -58,30 +63,13 @@ jobs:
   application:
     name: Application ${{ matrix.nom }}
     needs: web
+    # Priorité de Kl1600 (07/12/2026) : seule la version macOS Apple Silicon est construite à chaque modification.
+    # Windows, macOS Intel et Linux : « Run workflow » avec « tous ».
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - nom: Windows
-            os: windows-latest
-            bundles: nsis
-            sortie: forge/target/release/bundle/nsis/*.exe
-          # Apple Silicon (machine du CI) et Intel (compilé pour x86_64 sur la même machine, sans tests).
-          - nom: macOS
-            os: macos-latest
-            bundles: dmg
-            sortie: forge/target/release/bundle/dmg/*.dmg
-          - nom: macOS-Intel
-            os: macos-latest
-            cible: x86_64-apple-darwin
-            bundles: dmg
-            sortie: forge/target/x86_64-apple-darwin/release/bundle/dmg/*.dmg
-          - nom: Linux
-            os: ubuntu-22.04
-            bundles: appimage,deb
-            sortie: |
-              forge/target/release/bundle/appimage/*.AppImage
-              forge/target/release/bundle/deb/*.deb
+        include: >-
+          ${{ fromJSON(inputs.tous && '[{"nom": "macOS", "os": "macos-latest", "bundles": "dmg", "sortie": "forge/target/release/bundle/dmg/*.dmg"}, {"nom": "Windows", "os": "windows-latest", "bundles": "nsis", "sortie": "forge/target/release/bundle/nsis/*.exe"}, {"nom": "macOS-Intel", "os": "macos-latest", "cible": "x86_64-apple-darwin", "bundles": "dmg", "sortie": "forge/target/x86_64-apple-darwin/release/bundle/dmg/*.dmg"}, {"nom": "Linux", "os": "ubuntu-22.04", "bundles": "appimage,deb", "sortie": "forge/target/release/bundle/appimage/*.AppImage\nforge/target/release/bundle/deb/*.deb"}]' || '[{"nom": "macOS", "os": "macos-latest", "bundles": "dmg", "sortie": "forge/target/release/bundle/dmg/*.dmg"}]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
